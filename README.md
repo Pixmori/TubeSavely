@@ -9,9 +9,9 @@
 [English](./README.en.md) | 简体中文
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.35-02569B?logo=flutter)](https://flutter.dev)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-brightgreen)](https://github.com/Cosymentx/TubeSavely)
-[![License](https://img.shields.io/github/license/Cosymentx/TubeSavely)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/Cosymentx/TubeSavely?style=social)](https://github.com/Cosymentx/TubeSavely)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-brightgreen)](https://github.com/Pixmori/TubeSavely)
+[![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
 
 </div>
 
@@ -23,9 +23,9 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 
 | 项目 / 客户端 | 技术栈 | 职责与定位 | 仓库地址 | 在线体验 / 交付物 |
 | :--- | :--- | :--- | :--- | :--- |
-| **TubeSavely** (当前仓库) | Flutter 3 + Dart | iOS / Android / Windows / macOS / Linux 客户端，提供原生交互与桌面端视频转换/压缩 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Cosymentx/TubeSavely) | [Releases 下载](https://github.com/Cosymentx/TubeSavely/releases) |
-| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | 现代化响应式 Web 端，无须安装即开即用，支持在线解析、格式筛选与下载 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Cosymentx/TubeSavely-Vue) | [访问 Web 演示站](https://tube-savely-vue.vercel.app) |
-| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | 核心音视频解析引擎、任务队列、多平台提取、支付积分与下载分发 API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Cosymentx/TubeSavely-Server) | [Swagger API 文档](https://tube-savely-server.vercel.app/docs) |
+| **TubeSavely** (当前仓库) | Flutter 3 + Dart | iOS / Android / Windows / macOS / Linux 客户端，提供原生交互与桌面端视频转换/压缩 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases 下载](https://github.com/Pixmori/TubeSavely/releases) |
+| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | 现代化响应式 Web 端，无须安装即开即用，支持在线解析、格式筛选与下载 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [访问 Web 演示站](https://tube-savely-vue.vercel.app) |
+| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | 核心音视频解析引擎、任务队列、多平台提取、支付积分与下载分发 API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API 文档](https://tube-savely-server.vercel.app/docs) |
 
 ---
 
@@ -46,7 +46,7 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 ### 🖥️ 跨平台无缝支持
 - **桌面端**：Windows、macOS、Linux — 原生桌面交互与现代化胶囊风格布局
 - **移动端**：iOS、Android
-- **网页端**：通过 [TubeSavely-Vue](https://github.com/Cosymentx/TubeSavely-Vue) 直接在浏览器中使用
+- **网页端**：通过 [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) 直接在浏览器中使用
 
 ### 🔒 安全合规，尊重版权
 严格遵守各平台使用条款，所有下载合法合规；不保存、不传输任何用户个人隐私数据。
@@ -56,16 +56,16 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 ## 📸 客户端截图
 
 ### macOS 桌面端
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/macos/WX20240625-182915%402x.png)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/macos/WX20240625-183008%402x.png)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/macos/WX20240625-183054%402x.png)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/macos/WX20240625-183128%402x.png)
+![](screenshots/macos/WX20240625-182915%402x.png)
+![](screenshots/macos/WX20240625-183008%402x.png)
+![](screenshots/macos/WX20240625-183054%402x.png)
+![](screenshots/macos/WX20240625-183128%402x.png)
 
 ### iOS 移动端
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0154.PNG)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0155.PNG)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0156.PNG)
-![](https://github.com/Cosyment/TubeSavely/blob/master/screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0157.PNG)
+![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0154.PNG)
+![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0155.PNG)
+![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0156.PNG)
+![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0157.PNG)
 
 ---
 
@@ -79,7 +79,7 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 ### 💻 本地运行
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/Cosymentx/TubeSavely.git
+git clone https://github.com/Pixmori/TubeSavely.git
 cd TubeSavely
 
 # 2. 安装 Flutter 依赖
