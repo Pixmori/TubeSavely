@@ -4,12 +4,11 @@
 
 # TubeSavely
 
-**全平台极速视频下载与音画处理工具 — 支持 YouTube、TikTok、抖音、B站、Instagram 等 1800+ 平台**
+**Cross-platform video downloader — supports YouTube, TikTok, Douyin, Bilibili, Instagram and 1800+ platforms**
 
-[English](./README.en.md) | 简体中文
+English | [简体中文](./README.zh-CN.md)
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.35-02569B?logo=flutter)](https://flutter.dev)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-brightgreen)](https://github.com/Pixmori/TubeSavely)
 [![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
 
@@ -17,98 +16,120 @@
 
 ---
 
-## 🌐 TubeSavely 系列项目生态
+## 🌐 TubeSavely Ecosystem
 
-TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由三个独立且深度联动的核心项目协同构成：
+TubeSavely is a complete cross-platform audio and video download solution composed of three deeply integrated core projects:
 
-| 项目 / 客户端 | 技术栈 | 职责与定位 | 仓库地址 | 在线体验 / 交付物 |
+| Project / Client | Tech Stack | Role & Responsibility | Repository | Live Demo / Artifacts |
 | :--- | :--- | :--- | :--- | :--- |
-| **TubeSavely** (当前仓库) | Flutter 3 + Dart | iOS / Android / Windows / macOS / Linux 客户端，提供原生交互与桌面端视频转换/压缩 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases 下载](https://github.com/Pixmori/TubeSavely/releases) |
-| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | 现代化响应式 Web 端，无须安装即开即用，支持在线解析、格式筛选与下载 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [访问 Web 演示站](https://tube-savely-vue.vercel.app) |
-| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | 核心音视频解析引擎、任务队列、多平台提取、支付积分与下载分发 API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API 文档](https://tube-savely-server.vercel.app/docs) |
+| **TubeSavely** (Current) | Flutter 3 + Dart | Native iOS / Android / Windows / macOS / Linux client with video conversion and compression | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases](https://github.com/Pixmori/TubeSavely/releases) |
+| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | Modern responsive Web client for instant parsing, format filtering, and downloading | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [Live Web App](https://tube-savely-vue.vercel.app) |
+| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | Core media parsing engine, background task queue, multi-platform extractors, credits and payment API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API Docs](https://tube-savely-server.vercel.app/docs) |
 
 ---
 
-## ✨ 功能亮点
+## ✨ Features
 
-### 🌍 海量平台支持，一网打尽
-支持国内外超过 **1800 个主流及小众视频平台**，覆盖 YouTube、Instagram、TikTok、抖音、Bilibili、Vimeo 等热门站点，无论你钟情于哪个角落的精彩，一键下载，轻松收藏。
+### 🌍 Extensive Platform Support — All in One
+Proudly supports **1800+ mainstream and niche video platforms** worldwide, including YouTube, Instagram, TikTok, Bilibili, Vimeo, and many more. No matter where you find great content, TubeSavely is your exclusive bridge — one-click download.
 
-### 🎬 高清画质，随心选择
-提供从标清到超高清的多种分辨率选项，满足不同场景的观看需求，每一帧都清晰流畅。
+### 🎬 High Definition, Your Choice
+Multiple resolutions from standard to ultra-high definition. Every frame you download is crisp and smooth, whether on mobile or a large desktop screen.
 
-### ⚡ 高速下载，省时省心
-采用先进的多线程下载技术，即使面对超大体积的视频文件也能迅速完成。告别漫长等待，享受即下即看的畅快体验。
+### ⚡ High-Speed Downloading
+Advanced multi-threaded downloading technology. Even massive video files are completed in no time. Say goodbye to long waits.
 
-### 🎞 视频转换 & 压缩
-内置 FFmpeg 引擎，支持视频格式转换（MP4 / MKV / MOV / AVI / WEBM / MP3 等）以及多档预设视频压缩，桌面端全原生 UI，丝滑体验。
+### 🎞 Video Convert & Compress
+Built-in FFmpeg engine — convert between formats (MP4 / MKV / MOV / AVI / WEBM / MP3 and more) and compress videos with multiple presets. Native desktop UI for a seamless experience.
 
-### 🖥️ 跨平台无缝支持
-- **桌面端**：Windows、macOS、Linux — 原生桌面交互与现代化胶囊风格布局
-- **移动端**：iOS、Android
-- **网页端**：通过 [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) 直接在浏览器中使用
+### 🖥️ Cross-Platform
+- **Desktop**: Windows, macOS, Linux — native desktop layout
+- **Mobile**: iOS, Android
+- **Web**: [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) — browser-based
 
-### 🔒 安全合规，尊重版权
-严格遵守各平台使用条款，所有下载合法合规；不保存、不传输任何用户个人隐私数据。
+### 🔒 Safe & Compliant
+Strictly adheres to each platform's terms of use. No personal data is stored or transmitted.
 
 ---
 
-## 📸 客户端截图
+## 📸 Screenshots
 
-### macOS 桌面端
+### macOS
+
 ![](screenshots/macos/WX20240625-182915%402x.png)
+
 ![](screenshots/macos/WX20240625-183008%402x.png)
+
 ![](screenshots/macos/WX20240625-183054%402x.png)
+
 ![](screenshots/macos/WX20240625-183128%402x.png)
 
-### iOS 移动端
+### iOS
+
 ![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0154.PNG)
+
 ![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0155.PNG)
+
 ![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0156.PNG)
+
 ![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0157.PNG)
 
 ---
 
-## 🚀 快速开始
+## 🚀 Getting Started
 
-### 🛠️ 环境要求
-- Flutter SDK 3.24+ (`flutter doctor` 检查环境)
-- macOS 构建需 Xcode 15+
-- Windows 构建需 Visual Studio 2022+ (安装 C++ 桌面开发工作负载)
+### Prerequisites
+- Flutter 3.x (run `flutter doctor` to verify)
+- Xcode 14+ for macOS/iOS builds
 
-### 💻 本地运行
+### Run Locally
 ```bash
-# 1. 克隆仓库
+# Clone the repo
 git clone https://github.com/Pixmori/TubeSavely.git
 cd TubeSavely
 
-# 2. 安装 Flutter 依赖
+# Install dependencies
 flutter pub get
 
-# 3. 本地调试运行
-flutter run -d macos     # macOS 桌面端
-flutter run -d windows   # Windows 桌面端
-flutter run -d ios       # iOS 模拟器/真机
-flutter run -d android   # Android 模拟器/真机
-```
+# Run on macOS
+flutter run -d macos
 
-### 📦 产物打包
-```bash
-flutter build apk --release        # Android Release APK
-flutter build macos --release      # macOS 产物 (配合 build-dmg.sh 打包 DMG)
-flutter build windows --release    # Windows Release 绿色包
+# Run on Windows
+flutter run -d windows
+
+# Run on iOS
+flutter run -d ios
+
+# Run on Android
+flutter run -d android
 ```
 
 ---
 
-## 📄 开源协议
+## 🔗 Related Projects
 
-Copyright © 2023-2026 TubeSavely. All rights reserved.
+- 🌐 **Web**: [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) — Vue 3 web client
+- 🐍 **Backend**: [TubeSavely-Server](https://github.com/Pixmori/TubeSavely-Server) — Python parsing service
 
-### Python API 数据与支付
+---
 
-登录后优先通过 Python 后端解析，兼容字符串秒数、数值历史 ID，以及 `format_id`、`ext`、分辨率和文件大小字段。下载后端解析的格式时使用 Bearer Token 和 `/api/v1/videos/download`，不会重新解析或重复扣分；本地直链继续使用普通 GET 下载。
+## 📄 License
 
-积分套餐、价格和可用支付渠道从后端获取。Stripe、Creem 和支付宝使用后端返回的收银台链接，支付成功以服务器确认的订单状态为准，等待中的订单显示为待确认。客户端不使用模拟套餐、模拟订单或本地增加余额。
+Copyright © 2023 TubeSavely. All rights reserved.
 
-验证命令：`flutter test`、`flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`、`flutter build apk --debug`、`flutter build macos --debug`。
+## Release Builds
+
+```bash
+flutter build macos --release
+flutter build windows --release
+```
+
+On macOS, use `build-dmg.sh` to package the release as a DMG.
+
+## Python API and Payments
+
+After sign-in, the client prefers the Python backend for parsing. It accepts durations in seconds as strings, numeric history IDs, and the `format_id`, `ext`, resolution, and file-size fields. Backend downloads use a bearer token and `/api/v1/videos/download`, reusing the existing parse and credit charge. Direct media URLs use a standard GET request.
+
+Credit packages, prices, and payment providers come from the server. Stripe, Creem, and Alipay use server-provided checkout links. The server confirms orders and updates balances. The client shows orders that still await confirmation as pending.
+
+Local checks include `flutter test`, `flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`, `flutter build apk --debug`, and `flutter build macos --debug`.
