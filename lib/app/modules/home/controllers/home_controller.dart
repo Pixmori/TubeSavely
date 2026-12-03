@@ -123,6 +123,12 @@ class HomeController extends GetxController {
 
   // 下载视频
   Future<void> downloadVideo() async {
+    final userService = Get.find<UserService>();
+    if (!userService.isLoggedIn.value) {
+      Utils.showSnackbar('需要登录', '请先登录后再下载视频', isError: true);
+      Get.toNamed(Routes.LOGIN);
+      return;
+    }
     if (currentVideo.value == null) {
       Utils.showSnackbar('错误', '请先解析视频链接', isError: true);
       return;
