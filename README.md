@@ -4,7 +4,7 @@
 
 # TubeSavely
 
-**Cross-platform video downloader — supports YouTube, TikTok, Douyin, Bilibili, Instagram and 1800+ platforms**
+**A free, open-source cross-platform media downloader — supports YouTube, TikTok, Douyin, Bilibili, Instagram and 1,800+ sites.**
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -23,8 +23,8 @@ TubeSavely is a complete cross-platform audio and video download solution compos
 | Project / Client | Tech Stack | Role & Responsibility | Repository | Live Demo / Artifacts |
 | :--- | :--- | :--- | :--- | :--- |
 | **TubeSavely** (Current) | Flutter 3 + Dart | Native iOS / Android / Windows / macOS / Linux client with video conversion and compression | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases](https://github.com/Pixmori/TubeSavely/releases) |
-| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | Modern responsive Web client for instant parsing, format filtering, and downloading | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [Live Web App](https://tube-savely-vue.vercel.app) |
-| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | Core media parsing engine, background task queue, multi-platform extractors, credits and payment API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API Docs](https://tube-savely-server.vercel.app/docs) |
+| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | Responsive web client for parsing, format selection, and downloads | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [Official website](https://tubesavely.com) |
+| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | Core media parsing engine, background task queue, multi-platform extractors, and download API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API Docs](https://tube-savely-server.vercel.app/docs) |
 
 ---
 
@@ -126,10 +126,10 @@ flutter build windows --release
 
 On macOS, use `build-dmg.sh` to package the release as a DMG.
 
-## Python API and Payments
+## Backend Integration
 
-After sign-in, the client prefers the Python backend for parsing. It accepts durations in seconds as strings, numeric history IDs, and the `format_id`, `ext`, resolution, and file-size fields. Backend downloads use a bearer token and `/api/v1/videos/download`, reusing the existing parse and credit charge. Direct media URLs use a standard GET request.
+After sign-in, the client uses the Python backend for media parsing and authenticated downloads. It accepts durations in seconds as strings, numeric history IDs, and the `format_id`, `ext`, resolution, and file-size fields. Backend downloads use a bearer token and `/api/v1/videos/download`, reusing the existing parse record. Direct media URLs use a standard GET request.
 
-Credit packages, prices, and payment providers come from the server. Stripe, Creem, and Alipay use server-provided checkout links. The server confirms orders and updates balances. The client shows orders that still await confirmation as pending.
+TubeSavely is moving to a free-to-use model: parsing and downloads do not require credits or paid subscriptions. Account sign-in remains available for account-linked history and related features. Payment and credit modules are retained only for compatibility with legacy data while the free-mode rollout is completed.
 
 Local checks include `flutter test`, `flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`, `flutter build apk --debug`, and `flutter build macos --debug`.
