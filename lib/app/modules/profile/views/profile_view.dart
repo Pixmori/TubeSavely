@@ -69,27 +69,13 @@ class ProfileView extends GetView<ProfileController> {
                       const SizedBox(height: AppSpacing.lg),
 
                       // 核心资产卡片 (已登录状态展示)
-                      _buildAssetOverview(context),
+                      _buildFreePlanNotice(context),
 
                       // 业务特权功能组
                       _buildSectionCard(
                         context: context,
                         title: '特权与服务',
                         items: [
-                          _ProfileItemConfig(
-                            icon: Icons.workspace_premium_rounded,
-                            iconColor: const Color(0xFF8B5CF6),
-                            title: '会员中心',
-                            subtitle: '解锁超清画质与批量解析特权',
-                            onTap: controller.goToMembership,
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.stars_rounded,
-                            iconColor: const Color(0xFF3B82F6),
-                            title: '积分中心',
-                            subtitle: '每日签到领取极速解析积分',
-                            onTap: controller.goToCredits,
-                          ),
                           _ProfileItemConfig(
                             icon: Icons.history_rounded,
                             iconColor: const Color(0xFF10B981),
@@ -359,6 +345,31 @@ class ProfileView extends GetView<ProfileController> {
   }
 
   // ==================== 2. 核心资产概览卡片 ====================
+  Widget _buildFreePlanNotice(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Free downloads', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Video parsing and downloads are free. Your download history stays linked to your account.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAssetOverview(BuildContext context) {
     return Obx(() {
       if (!controller.isLoggedIn.value) return const SizedBox.shrink();
