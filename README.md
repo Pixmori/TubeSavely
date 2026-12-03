@@ -8,7 +8,7 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.35-02569B?logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.41.2-02569B?logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
 
