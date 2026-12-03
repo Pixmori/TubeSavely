@@ -70,6 +70,13 @@ class HomeController extends GetxController {
 
   // 解析视频链接
   Future<void> parseVideo() async {
+    final userService = Get.find<UserService>();
+    if (!userService.isLoggedIn.value) {
+      Utils.showSnackbar('需要登录', '请先登录后再解析视频', isError: true);
+      Get.toNamed(Routes.LOGIN);
+      return;
+    }
+
     final url = urlController.text.trim();
 
     if (url.isEmpty) {
@@ -179,39 +186,12 @@ class HomeController extends GetxController {
     Get.toNamed(Routes.VIDEO_DETAIL, arguments: video);
   }
 
-  // 跳转到会员页面
+  // TubeSavely is free; keep legacy entry points from opening checkout.
   void goToMembership() {
-    try {
-      // 检查用户是否已登录
-      final userService = Get.find<UserService>();
-      if (userService.isLoggedIn.value) {
-        // 跳转到支付页面，并选择会员标签
-        Get.toNamed(Routes.PAYMENT, arguments: {'initialTab': 0});
-      } else {
-        // 未登录，先跳转到登录页面
-        Get.toNamed(Routes.LOGIN);
-      }
-    } catch (e) {
-      Logger.e('导航到会员页面时出错: $e');
-      Utils.showSnackbar('错误', '导航到会员页面失败', isError: true);
-    }
+    Utils.showSnackbar('免费使用', 'TubeSavely 的视频解析和下载现已免费开放');
   }
 
-  // 跳转到积分页面
   void goToCredits() {
-    try {
-      // 检查用户是否已登录
-      final userService = Get.find<UserService>();
-      if (userService.isLoggedIn.value) {
-        // 跳转到支付页面，并选择积分标签
-        Get.toNamed(Routes.PAYMENT, arguments: {'initialTab': 1});
-      } else {
-        // 未登录，先跳转到登录页面
-        Get.toNamed(Routes.LOGIN);
-      }
-    } catch (e) {
-      Logger.e('导航到积分页面时出错: $e');
-      Utils.showSnackbar('错误', '导航到积分页面失败', isError: true);
-    }
+    Utils.showSnackbar('免费使用', '无需积分，登录后即可解析和下载视频');
   }
 }
