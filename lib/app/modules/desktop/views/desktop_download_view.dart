@@ -11,6 +11,8 @@ import '../../../data/providers/api_provider.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/download_service.dart';
+import '../../../services/user_service.dart';
+import '../../../routes/app_pages.dart';
 import '../../../services/media_download_request.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
@@ -53,6 +55,11 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   bool get wantKeepAlive => true;
 
   Future<void> _pasteAndParseLink() async {
+    if (!Get.find<UserService>().isLoggedIn.value) {
+      Utils.showSnackbar('需要登录', '请先登录后再解析视频', isError: true);
+      Get.toNamed(Routes.LOGIN);
+      return;
+    }
     try {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       final text = clipboardData?.text?.trim() ?? '';
