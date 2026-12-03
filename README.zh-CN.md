@@ -103,7 +103,7 @@ flutter build windows --release    # Windows Release 绿色包
 
 ## 📄 开源协议
 
-Copyright © 2023-2026 TubeSavely. All rights reserved.
+本项目采用 [MIT 许可证](LICENSE)。
 
 ### Python API 数据与支付
 

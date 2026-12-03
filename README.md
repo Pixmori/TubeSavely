@@ -115,7 +115,7 @@ flutter run -d android
 
 ## 📄 License
 
-Copyright © 2023 TubeSavely. All rights reserved.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Release Builds
 
