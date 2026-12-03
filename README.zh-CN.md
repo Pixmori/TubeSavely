@@ -4,7 +4,7 @@
 
 # TubeSavely
 
-**全平台极速视频下载与音画处理工具 — 支持 YouTube、TikTok、抖音、B站、Instagram 等 1800+ 平台**
+**免费开源的跨平台媒体下载工具 — 支持 YouTube、TikTok、抖音、B站、Instagram 等 1,800+ 个站点**
 
 [English](./README.md) | 简体中文
 
@@ -24,8 +24,8 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 | 项目 / 客户端 | 技术栈 | 职责与定位 | 仓库地址 | 在线体验 / 交付物 |
 | :--- | :--- | :--- | :--- | :--- |
 | **TubeSavely** (当前仓库) | Flutter 3 + Dart | iOS / Android / Windows / macOS / Linux 客户端，提供原生交互与桌面端视频转换/压缩 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases 下载](https://github.com/Pixmori/TubeSavely/releases) |
-| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | 现代化响应式 Web 端，无须安装即开即用，支持在线解析、格式筛选与下载 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [访问 Web 演示站](https://tube-savely-vue.vercel.app) |
-| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | 核心音视频解析引擎、任务队列、多平台提取、支付积分与下载分发 API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API 文档](https://tube-savely-server.vercel.app/docs) |
+| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | 响应式 Web 客户端，支持在线解析、格式筛选与下载 | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [官方网站](https://tubesavely.com) |
+| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | 核心音视频解析引擎、任务队列、多平台提取与下载分发 API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API 文档](https://tube-savely-server.vercel.app/docs) |
 
 ---
 
@@ -105,10 +105,10 @@ flutter build windows --release    # Windows Release 绿色包
 
 本项目采用 [MIT 许可证](LICENSE)。
 
-### Python API 数据与支付
+### 后端接入与免费模式
 
-登录后优先通过 Python 后端解析，兼容字符串秒数、数值历史 ID，以及 `format_id`、`ext`、分辨率和文件大小字段。下载后端解析的格式时使用 Bearer Token 和 `/api/v1/videos/download`，不会重新解析或重复扣分；本地直链继续使用普通 GET 下载。
+登录后通过 Python 后端解析和下载，兼容字符串秒数、数值历史 ID，以及 `format_id`、`ext`、分辨率和文件大小字段。下载后端解析的格式时使用 Bearer Token 和 `/api/v1/videos/download`，复用已有解析记录；本地直链继续使用普通 GET 下载。
 
-积分套餐、价格和可用支付渠道从后端获取。Stripe、Creem 和支付宝使用后端返回的收银台链接，支付成功以服务器确认的订单状态为准，等待中的订单显示为待确认。客户端不使用模拟套餐、模拟订单或本地增加余额。
+TubeSavely 正在转向免费使用模式：解析和下载不再要求积分或付费订阅。用户仍可登录，以使用账号关联的历史记录等功能。支付与积分模块仅为兼容历史数据而暂时保留，免费化改造完成后不再作为用户购买入口。
 
 验证命令：`flutter test`、`flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`、`flutter build apk --debug`、`flutter build macos --debug`。
