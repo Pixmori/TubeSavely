@@ -140,38 +140,13 @@ class ProfileController extends GetxController {
     }
   }
 
-  /// 跳转到会员页面
+  /// Legacy entry point: membership and credit purchases are no longer available.
   void goToMembership() {
-    try {
-      // 检查用户是否已登录
-      if (isLoggedIn.value) {
-        // 跳转到支付页面，并选择会员标签
-        Get.toNamed(Routes.PAYMENT, arguments: {'initialTab': 0});
-      } else {
-        // 未登录，先跳转到登录页面
-        Get.toNamed(Routes.LOGIN);
-      }
-    } catch (e) {
-      Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到会员页面失败', isError: true);
-    }
+    Utils.showSnackbar('免费使用', 'TubeSavely 的视频解析和下载现已免费开放');
   }
 
-  /// 跳转到积分页面
   void goToCredits() {
-    try {
-      // 检查用户是否已登录
-      if (isLoggedIn.value) {
-        // 跳转到支付页面，并选择积分标签
-        Get.toNamed(Routes.PAYMENT, arguments: {'initialTab': 1});
-      } else {
-        // 未登录，先跳转到登录页面
-        Get.toNamed(Routes.LOGIN);
-      }
-    } catch (e) {
-      Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到积分页面失败', isError: true);
-    }
+    Utils.showSnackbar('免费使用', '无需积分，登录后即可解析和下载视频');
   }
 
   /// 跳转到设置页面
