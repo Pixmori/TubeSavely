@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 1 # 极速浅克隆，大幅节省拉取时间
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -37,7 +37,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          flutter-version: '3.41.2'
           cache: true # 自动缓存 Flutter SDK 与 Pub 依赖
 
       - name: Install Dependencies
