@@ -23,8 +23,8 @@ TubeSavely is a complete cross-platform audio and video download solution compos
 | Project / Client | Tech Stack | Role & Responsibility | Repository | Live Demo / Artifacts |
 | :--- | :--- | :--- | :--- | :--- |
 | **TubeSavely** (Current) | Flutter 3 + Dart | Native iOS / Android / Windows / macOS / Linux client with video conversion and compression | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely-02569B?logo=flutter)](https://github.com/Pixmori/TubeSavely) | [Releases](https://github.com/Pixmori/TubeSavely/releases) |
-| **TubeSavely-Vue** | Vue 3 + TypeScript + Vite | Responsive web client for parsing, format selection, and downloads | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [Official website](https://tubesavely.com) |
-| **TubeSavely-Server** | Python 3 + FastAPI + yt-dlp | Core media parsing engine, background task queue, multi-platform extractors, and download API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API Docs](https://tube-savely-server.vercel.app/docs) |
+| **TubeSavely-Web** | Vue 3 + TypeScript + Vite | Responsive web client for parsing, format selection, and downloads | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Vue-4FC08D?logo=vuedotjs)](https://github.com/Pixmori/TubeSavely-Vue) | [Official website](https://tubesavely.com) |
+| **TubeSavely-Backend** | Python 3 + FastAPI + yt-dlp | Core media parsing engine, background task queue, multi-platform extractors, and download API | [![GitHub](https://img.shields.io/badge/GitHub-TubeSavely--Server-3776AB?logo=python)](https://github.com/Pixmori/TubeSavely-Server) | [Swagger API Docs](https://tube-savely-server.vercel.app/docs) |
 
 ---
 
@@ -45,7 +45,7 @@ Built-in FFmpeg engine — convert between formats (MP4 / MKV / MOV / AVI / WEBM
 ### 🖥️ Cross-Platform
 - **Desktop**: Windows, macOS, Linux — native desktop layout
 - **Mobile**: iOS, Android
-- **Web**: [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) — browser-based
+- **Web**: [TubeSavely-Web](https://github.com/Pixmori/TubeSavely-Vue) — browser-based
 
 ### 🔒 Safe & Compliant
 Strictly adheres to each platform's terms of use. No personal data is stored or transmitted.
@@ -108,8 +108,8 @@ flutter run -d android
 
 ## 🔗 Related Projects
 
-- 🌐 **Web**: [TubeSavely-Vue](https://github.com/Pixmori/TubeSavely-Vue) — Vue 3 web client
-- 🐍 **Backend**: [TubeSavely-Server](https://github.com/Pixmori/TubeSavely-Server) — Python parsing service
+- 🌐 **Web**: [TubeSavely-Web](https://github.com/Pixmori/TubeSavely-Vue) — Vue 3 web client
+- 🐍 **Backend**: [TubeSavely-Backend](https://github.com/Pixmori/TubeSavely-Server) — Python parsing service
 
 ---
 
