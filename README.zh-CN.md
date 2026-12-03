@@ -8,7 +8,7 @@
 
 [English](./README.md) | 简体中文
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.35-02569B?logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.41.2-02569B?logo=flutter)](https://flutter.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-brightgreen)](https://github.com/Pixmori/TubeSavely)
 [![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
