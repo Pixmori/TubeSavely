@@ -2,8 +2,14 @@ class Constants {
   Constants._();
 
   // API
-  static const String API_BASE_URL = 'https://api.tubesavely.com';
-  static const String PARSE_API_BASE_URL = 'https://api.tubesavely.com';
+  static const String API_BASE_URL = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api.tubesavely.com',
+  );
+  static const String PARSE_API_BASE_URL = String.fromEnvironment(
+    'PARSE_API_BASE_URL',
+    defaultValue: API_BASE_URL,
+  );
   static const String WEB_URL = 'https://tubesavely.vercel.app/';
   static const String PRIVACY_URL = 'https://tubesavely.vercel.app/privacy';
   static const String TERMS_URL = 'https://tubesavely.vercel.app/terms';
