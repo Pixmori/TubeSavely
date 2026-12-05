@@ -2,8 +2,6 @@ import 'package:get/get.dart';
 
 import '../modules/api_test/bindings/api_test_binding.dart';
 import '../modules/api_test/views/api_test_view.dart';
-import '../modules/credit/bindings/credit_binding.dart';
-import '../modules/credit/views/credit_view.dart';
 import '../modules/developer/bindings/developer_binding.dart';
 import '../modules/developer/views/developer_view.dart';
 import '../modules/feedback/bindings/feedback_binding.dart';
@@ -20,11 +18,6 @@ import '../modules/main/bindings/main_binding.dart';
 import '../modules/main/views/main_view.dart';
 import '../modules/more/bindings/more_binding.dart';
 import '../modules/more/views/more_view.dart';
-import '../modules/payment/bindings/payment_binding.dart';
-import '../modules/payment/bindings/transaction_history_binding.dart';
-import '../modules/payment/views/payment_view.dart';
-import '../modules/payment/views/payment_result_view.dart';
-import '../modules/payment/views/transaction_history_view.dart';
 import '../modules/profile/bindings/profile_binding.dart';
 import '../modules/profile/views/profile_view.dart';
 import '../modules/settings/bindings/settings_binding.dart';
@@ -112,21 +105,6 @@ class AppPages {
       binding: ConvertBinding(),
     ),
     GetPage(
-      name: _Paths.PAYMENT,
-      page: () => const PaymentView(),
-      binding: PaymentBinding(),
-    ),
-    GetPage(
-      name: _Paths.PAYMENT_RESULT,
-      page: () => const PaymentResultView(),
-      binding: PaymentBinding(),
-    ),
-    GetPage(
-      name: _Paths.TRANSACTION_HISTORY,
-      page: () => const TransactionHistoryView(),
-      binding: TransactionHistoryBinding(),
-    ),
-    GetPage(
       name: _Paths.MORE,
       page: () => const MoreView(),
       binding: MoreBinding(),
@@ -145,11 +123,6 @@ class AppPages {
       name: _Paths.TASK,
       page: () => const TaskView(),
       binding: TaskBinding(),
-    ),
-    GetPage(
-      name: _Paths.CREDIT,
-      page: () => const CreditView(),
-      binding: CreditBinding(),
     ),
     GetPage(
       name: _Paths.COMPRESS,

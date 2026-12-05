@@ -109,6 +109,6 @@ flutter build windows --release    # Windows Release 绿色包
 
 登录后通过 Python 后端解析和下载，兼容字符串秒数、数值历史 ID，以及 `format_id`、`ext`、分辨率和文件大小字段。下载后端解析的格式时使用 Bearer Token 和 `/api/v1/videos/download`，复用已有解析记录；本地直链继续使用普通 GET 下载。
 
-TubeSavely 正在转向免费使用模式：解析和下载不再要求积分或付费订阅。用户仍可登录，以使用账号关联的历史记录等功能。支付与积分模块仅为兼容历史数据而暂时保留，免费化改造完成后不再作为用户购买入口。
+TubeSavely 现已免费开放：解析和下载不再要求积分或付费订阅，登录后即可使用下载及账号关联的历史记录等功能。遗留的支付与积分页面、路由及服务已移除，仅保留数据模型用于兼容历史接口数据。
 
 验证命令：`flutter test`、`flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`、`flutter build apk --debug`、`flutter build macos --debug`。

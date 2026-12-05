@@ -275,58 +275,6 @@ class UserService extends GetxService {
         currentUser.value!.isMembershipActive;
   }
 
-  /// 获取会员套餐
-  Future<List<Map<String, dynamic>>> getMembershipPlans() async {
-    try {
-      Logger.d('Getting membership plans');
-
-      final response = await _apiProvider.getMembershipPlans();
-
-      if (response.status.isOk && response.body != null) {
-        return List<Map<String, dynamic>>.from(response.body);
-      }
-
-      return [];
-    } catch (e) {
-      Logger.e('Get membership plans error: $e');
-      return [];
-    }
-  }
-
-  /// 获取积分套餐
-  Future<List<Map<String, dynamic>>> getCreditsPackages() async {
-    try {
-      Logger.d('Getting credits packages');
-
-      final response = await _apiProvider.getCreditsPackages();
-
-      if (response.status.isOk && response.body != null) {
-        return List<Map<String, dynamic>>.from(response.body);
-      }
-
-      return [];
-    } catch (e) {
-      Logger.e('Get credits packages error: $e');
-      return [];
-    }
-  }
-
-  /// 验证支付
-  ///
-  /// [data] 支付数据
-  Future<bool> verifyPayment(Map<String, dynamic> data) async {
-    try {
-      Logger.d('Verifying payment');
-
-      final response = await _apiProvider.verifyPayment(data);
-
-      return response.status.isOk;
-    } catch (e) {
-      Logger.e('Verify payment error: $e');
-      return false;
-    }
-  }
-
   /// 发送重置密码邮件
   ///
   /// [email] 邮箱

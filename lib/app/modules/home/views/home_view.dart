@@ -54,8 +54,6 @@ class HomeView extends GetView<HomeController> {
         _buildHeroSearchInput(context),
         const SizedBox(height: AppSpacing.xl),
         _buildDownloadOptions(context),
-        _buildQuickActions(context),
-        const SizedBox(height: AppSpacing.xl),
         _buildVideoTools(context),
         const SizedBox(height: AppSpacing.xl),
         _buildTrendingVideos(context),
@@ -96,15 +94,13 @@ class HomeView extends GetView<HomeController> {
             ),
             const SizedBox(width: AppSpacing.xl),
 
-            // 右列（工具侧边）：快捷工具箱与账户特权
+            // 右列（工具侧边）：快捷工具箱
             Expanded(
               flex: 2,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildVideoTools(context),
-                  const SizedBox(height: AppSpacing.lg),
-                  _buildQuickActions(context),
                 ],
               ),
             ),
@@ -674,86 +670,7 @@ class HomeView extends GetView<HomeController> {
     });
   }
 
-  // ==================== 5. 会员与充值快捷卡片 ====================
-  Widget _buildQuickActions(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildActionCard(
-            title: '升级高级特权',
-            subtitle: '不限速 · 批量下载',
-            icon: Icons.workspace_premium_rounded,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
-            ),
-            onTap: controller.goToMembership,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: _buildActionCard(
-            title: '账户积分充值',
-            subtitle: '极速转码与专属解析',
-            icon: Icons.stars_rounded,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-            ),
-            onTap: controller.goToCredits,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required LinearGradient gradient,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(gradient: gradient),
-          child: Row(
-            children: [
-              Icon(icon, color: Colors.white, size: 28),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ==================== 6. 支持的平台徽章 ====================
+  // ==================== 5. 支持的平台徽章 ====================
   Widget _buildSupportedPlatforms(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;

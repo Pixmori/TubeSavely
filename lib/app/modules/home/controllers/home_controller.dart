@@ -191,13 +191,4 @@ class HomeController extends GetxController {
   void openVideoDetail(VideoModel video) {
     Get.toNamed(Routes.VIDEO_DETAIL, arguments: video);
   }
-
-  // TubeSavely is free; keep legacy entry points from opening checkout.
-  void goToMembership() {
-    Utils.showSnackbar('免费使用', 'TubeSavely 的视频解析和下载现已免费开放');
-  }
-
-  void goToCredits() {
-    Utils.showSnackbar('免费使用', '无需积分，登录后即可解析和下载视频');
-  }
 }

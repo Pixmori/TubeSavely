@@ -159,59 +159,33 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
             ),
           ],
           const SizedBox(height: 16),
-          // 会员/积分信息卡片
+          // 免费开放说明卡片
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: primaryColor.withOpacity(0.06),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: primaryColor.withOpacity(0.15)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  children: [
-                    Text(
-                      '${user.credits}',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: primaryColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'my_points'.tr,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                  ],
+                Text(
+                  '已登录 · 免费开放',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: primaryColor,
+                  ),
                 ),
-                Container(width: 1, height: 28, color: theme.dividerColor.withOpacity(0.3)),
-                Column(
-                  children: [
-                    Text(
-                      user.membershipExpiry != null && user.membershipExpiry!.isAfter(DateTime.now())
-                          ? 'vip_member'.tr
-                          : 'free_user'.tr,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'membership_status'.tr,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  '视频解析与下载功能已全部免费开放，下载记录将与当前账号关联。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurface.withOpacity(0.65),
+                  ),
                 ),
               ],
             ),

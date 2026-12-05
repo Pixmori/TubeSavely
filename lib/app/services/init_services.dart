@@ -5,9 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import '../utils/logger.dart';
 import '../data/providers/api_provider.dart';
 import '../data/providers/storage_provider.dart';
-import '../data/repositories/credit_repository.dart';
 import '../data/repositories/download_repository.dart';
-import '../data/repositories/payment_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/repositories/video_repository.dart';
@@ -17,9 +15,6 @@ import 'theme_service.dart';
 import 'translation_service.dart';
 import 'video_parser_service.dart';
 import 'download_service.dart';
-import 'payment_service.dart';
-import 'stripe_service.dart';
-import 'apple_payment_service.dart';
 import 'video_converter_service.dart';
 import 'video_compress_service.dart';
 import 'video_player_service.dart';
@@ -114,39 +109,11 @@ Future<void> initAsyncServices() async {
       }
     }();
 
-    // 并行组 4：支付通道
-    final paymentFuture = () async {
-      try {
-        final stripeService = await StripeService().init();
-        Get.put(stripeService, permanent: true);
-      } catch (e) {
-        Logger.e('初始化Stripe服务失败: $e');
-        Get.put(StripeService(), permanent: true);
-      }
-
-      try {
-        final applePaymentService = await ApplePaymentService().init();
-        Get.put(applePaymentService, permanent: true);
-      } catch (e) {
-        Logger.e('初始化Apple支付服务失败: $e');
-        Get.put(ApplePaymentService(), permanent: true);
-      }
-
-      try {
-        final paymentService = await PaymentService().init();
-        Get.put(paymentService, permanent: true);
-      } catch (e) {
-        Logger.e('初始化支付服务失败: $e');
-        Get.put(PaymentService(), permanent: true);
-      }
-    }();
-
     // 等待所有服务并行初始化完成
     await Future.wait([
       mediaFuture,
       videoFuture,
       userFuture,
-      paymentFuture,
     ]);
 
     // 注册仓库（依赖上述服务）
@@ -165,14 +132,8 @@ Future<void> initAsyncServices() async {
     if (!Get.isRegistered<VideoPlayerRepository>()) {
       Get.put(VideoPlayerRepository(), permanent: true);
     }
-    if (!Get.isRegistered<PaymentRepository>()) {
-      Get.put(PaymentRepository(), permanent: true);
-    }
     if (!Get.isRegistered<TaskRepository>()) {
       Get.put(TaskRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<CreditRepository>()) {
-      Get.put(CreditRepository(), permanent: true);
     }
 
     Logger.i('所有后台业务服务与仓库已就绪');

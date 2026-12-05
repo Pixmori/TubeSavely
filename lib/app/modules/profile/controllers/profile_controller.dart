@@ -81,7 +81,7 @@ class ProfileController extends GetxController {
           ),
         ),
         content: Text(
-          '您确定要退出登录吗？退出后需要重新登录才能使用会员功能。',
+          '您确定要退出登录吗？退出后需要重新登录才能解析和下载视频。',
           style: TextStyle(fontSize: 14),
         ),
         shape: RoundedRectangleBorder(
@@ -138,15 +138,6 @@ class ProfileController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  /// Legacy entry point: membership and credit purchases are no longer available.
-  void goToMembership() {
-    Utils.showSnackbar('免费使用', 'TubeSavely 的视频解析和下载现已免费开放');
-  }
-
-  void goToCredits() {
-    Utils.showSnackbar('免费使用', '无需积分，登录后即可解析和下载视频');
   }
 
   /// 跳转到设置页面
@@ -229,29 +220,6 @@ class ProfileController extends GetxController {
   /// 是否显示开发者选项
   bool isDevModeEnabled() {
     return DevUtils.isDevMode;
-  }
-
-  /// 获取会员状态文本
-  String getMembershipStatus() {
-    if (user.value == null) return '未登录';
-
-    if (user.value!.isPro && user.value!.isMembershipActive) {
-      return '专业会员';
-    } else if (user.value!.isPremium && user.value!.isMembershipActive) {
-      return '高级会员';
-    } else {
-      return '免费用户';
-    }
-  }
-
-  /// 获取会员到期时间
-  String getMembershipExpiry() {
-    if (user.value == null || user.value!.membershipExpiry == null) {
-      return '无';
-    }
-
-    final expiry = user.value!.membershipExpiry!;
-    return '${expiry.year}-${expiry.month.toString().padLeft(2, '0')}-${expiry.day.toString().padLeft(2, '0')}';
   }
 
   /// 获取注册时间

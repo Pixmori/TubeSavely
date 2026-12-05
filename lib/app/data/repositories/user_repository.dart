@@ -88,27 +88,4 @@ class UserRepository {
     final user = _storageProvider.getUserInfo();
     return user != null && user.isPremium && user.isMembershipActive;
   }
-
-  // 获取会员套餐
-  Future<List<Map<String, dynamic>>> getMembershipPlans() async {
-    try {
-      final response = await _apiProvider.getMembershipPlans();
-      if (response.status.isOk) {
-        return List<Map<String, dynamic>>.from(response.body);
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  // 验证支付
-  Future<bool> verifyPayment(Map<String, dynamic> data) async {
-    try {
-      final response = await _apiProvider.verifyPayment(data);
-      return response.status.isOk;
-    } catch (e) {
-      return false;
-    }
-  }
 }

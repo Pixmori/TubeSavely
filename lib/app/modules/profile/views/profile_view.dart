@@ -71,10 +71,10 @@ class ProfileView extends GetView<ProfileController> {
                       // 核心资产卡片 (已登录状态展示)
                       _buildFreePlanNotice(context),
 
-                      // 业务特权功能组
+                      // 常用服务功能组
                       _buildSectionCard(
                         context: context,
-                        title: '特权与服务',
+                        title: '我的服务',
                         items: [
                           _ProfileItemConfig(
                             icon: Icons.history_rounded,
@@ -237,13 +237,13 @@ class ProfileView extends GetView<ProfileController> {
                   ),
                   const SizedBox(width: AppSpacing.lg),
 
-                  // 用户名与会员角标
+                  // 用户名与免费版标识
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          user?.username ?? '尊贵会员',
+                          user?.username ?? 'TubeSavely 用户',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -255,15 +255,13 @@ class ProfileView extends GetView<ProfileController> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
-                            ),
+                            color: AppColors.primary.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            controller.getMembershipStatus(),
-                            style: const TextStyle(
-                              color: Colors.white,
+                          child: const Text(
+                            '免费开放',
+                            style: TextStyle(
+                              color: AppColors.primary,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -271,20 +269,6 @@ class ProfileView extends GetView<ProfileController> {
                         ),
                       ],
                     ),
-                  ),
-
-                  // 会员续费快捷入口
-                  OutlinedButton(
-                    onPressed: controller.goToMembership,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                      ),
-                    ),
-                    child: const Text('特权升级', style: TextStyle(fontSize: 12)),
                   ),
                 ],
               )
@@ -317,7 +301,7 @@ class ProfileView extends GetView<ProfileController> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '登录同步多端下载记录并享高速特权',
+                          '登录后即可解析和下载视频，并同步下载记录',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: AppColors.textSecondary,
                             fontSize: 12,
@@ -366,97 +350,6 @@ class ProfileView extends GetView<ProfileController> {
             style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAssetOverview(BuildContext context) {
-    return Obx(() {
-      if (!controller.isLoggedIn.value) return const SizedBox.shrink();
-      final user = controller.user.value;
-      if (user == null) return const SizedBox.shrink();
-
-      final theme = Theme.of(context);
-      final isDark = theme.brightness == Brightness.dark;
-
-      return Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
-          ),
-          boxShadow: AppSpacing.shadowSm,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildAssetMetric(
-                context: context,
-                label: '可用积分',
-                value: '${user.credits}',
-                onTap: controller.goToCredits,
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 36,
-              color: theme.colorScheme.outlineVariant,
-            ),
-            Expanded(
-              child: _buildAssetMetric(
-                context: context,
-                label: '会员到期',
-                value: controller.getMembershipExpiry(),
-                onTap: controller.goToMembership,
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _buildAssetMetric({
-    required BuildContext context,
-    required String label,
-    required String value,
-    required VoidCallback onTap,
-  }) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: AppTextStyles.dataLarge.copyWith(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

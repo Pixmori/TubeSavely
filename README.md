@@ -130,6 +130,6 @@ On macOS, use `build-dmg.sh` to package the release as a DMG.
 
 After sign-in, the client uses the Python backend for media parsing and authenticated downloads. It accepts durations in seconds as strings, numeric history IDs, and the `format_id`, `ext`, resolution, and file-size fields. Backend downloads use a bearer token and `/api/v1/videos/download`, reusing the existing parse record. Direct media URLs use a standard GET request.
 
-TubeSavely is moving to a free-to-use model: parsing and downloads do not require credits or paid subscriptions. Account sign-in remains available for account-linked history and related features. Payment and credit modules are retained only for compatibility with legacy data while the free-mode rollout is completed.
+TubeSavely is free to use: parsing and downloads do not require credits or paid subscriptions. Account sign-in remains required for downloads and account-linked history. Legacy payment and credit UI/routes/services have been removed, while data models are retained only for compatibility with legacy payloads.
 
 Local checks include `flutter test`, `flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/`, `flutter build apk --debug`, and `flutter build macos --debug`.

@@ -9,9 +9,6 @@ abstract class Routes {
   static const SETTINGS = _Paths.SETTINGS;
   static const HISTORY = _Paths.HISTORY;
   static const TASKS = _Paths.TASKS;
-  static const PAYMENT = _Paths.PAYMENT;
-  static const PAYMENT_RESULT = _Paths.PAYMENT_RESULT;
-  static const TRANSACTION_HISTORY = _Paths.TRANSACTION_HISTORY;
   static const MORE = _Paths.MORE;
   static const VIDEO_PLAYER = _Paths.VIDEO_PLAYER;
   static const LOGIN = _Paths.LOGIN;
@@ -21,7 +18,6 @@ abstract class Routes {
   static const FEEDBACK = _Paths.FEEDBACK;
   static const API_TEST = _Paths.API_TEST;
   static const TASK = _Paths.TASK;
-  static const CREDIT = _Paths.CREDIT;
   static const COMPRESS = _Paths.COMPRESS;
   static const DESKTOP_HOME = _Paths.DESKTOP_HOME;
 }
@@ -35,9 +31,6 @@ abstract class _Paths {
   static const SETTINGS = '/settings';
   static const HISTORY = '/history';
   static const TASKS = '/tasks';
-  static const PAYMENT = '/payment';
-  static const PAYMENT_RESULT = '/payment-result';
-  static const TRANSACTION_HISTORY = '/transaction-history';
   static const MORE = '/more';
   static const VIDEO_PLAYER = '/video-player';
   static const LOGIN = '/login';
@@ -47,7 +40,6 @@ abstract class _Paths {
   static const FEEDBACK = '/feedback';
   static const API_TEST = '/api-test';
   static const TASK = '/task';
-  static const CREDIT = '/credit';
   static const COMPRESS = '/compress';
   static const DESKTOP_HOME = '/desktop-home';
 }
