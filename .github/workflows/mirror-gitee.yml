@@ -60,8 +60,8 @@ jobs:
           git push "https://gitee.com/raccoonet/TubeSavely.git" FETCH_HEAD:refs/heads/dev
 
           if [[ -n "$GITLAB_TOKEN" ]]; then
-            echo "Pushing to GitLab: https://gitlab.com/cosyment/TubeSavely.git"
-            git push "https://gitlab.com/cosyment/TubeSavely.git" FETCH_HEAD:refs/heads/dev
+            echo "Pushing to GitLab: https://gitlab.com/tubesavely/TubeSavely.git"
+            git push "https://gitlab.com/tubesavely/TubeSavely.git" FETCH_HEAD:refs/heads/dev
           else
             echo "::warning::GITLAB_TOKEN is not configured; GitLab mirror was skipped."
           fi
