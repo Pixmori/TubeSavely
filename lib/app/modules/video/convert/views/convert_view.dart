@@ -247,13 +247,26 @@ class ConvertView extends GetView<ConvertController> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              TextButton.icon(
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('添加视频', style: TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: controller.pickVideoFiles,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    icon: const Icon(Icons.download_done_rounded, size: 16),
+                    label: const Text('已下载', style: TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _showDownloadedPicker(context),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('添加视频', style: TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: controller.pickVideoFiles,
+                  ),
+                ],
               ),
             ],
           ),
@@ -659,5 +672,66 @@ class ConvertView extends GetView<ConvertController> {
       case ConversionStatus.canceled:
         return '已取消';
     }
+  }
+
+  void _showDownloadedPicker(BuildContext context) {
+    final completed = controller.getCompletedDownloads();
+    if (completed.isEmpty) {
+      Get.snackbar('提示', '暂无可导入的已完成下载视频');
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '从已下载视频导入',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: completed.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final item = completed[index];
+                      return ListTile(
+                        leading: const Icon(Icons.video_file_rounded),
+                        title: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${(item.format ?? 'mp4').toUpperCase()} · ${item.quality ?? ''}',
+                        ),
+                        trailing: const Icon(Icons.add_circle_outline_rounded),
+                        onTap: () {
+                          controller.addDownloadedFile(item.savePath!);
+                          Navigator.of(ctx).pop();
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

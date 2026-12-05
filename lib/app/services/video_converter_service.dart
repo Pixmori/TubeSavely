@@ -708,9 +708,9 @@ class VideoConverterService extends GetxService {
 
     if (!isAudioCompatible) return false;
 
-    // 分辨率检查：如果源视频高度与目标分辨率预设高度基本一致（误差不超过 32 像素），则无需重采样缩放
+    // 分辨率检查：'原画质' 或源视频高度与目标分辨率预设高度基本一致（误差不超过 32 像素），则无需重采样缩放
     final sourceHeight = int.tryParse(mediaInfo['height']?.toString() ?? '0') ?? 0;
-    if (sourceHeight > 0) {
+    if (task.resolution != '原画质' && sourceHeight > 0) {
       int targetHeight = 720;
       switch (task.resolution) {
         case '480p':
@@ -747,9 +747,11 @@ class VideoConverterService extends GetxService {
       };
     }
 
-    // 解析分辨率
-    int width, height;
+    // 解析分辨率（'原画质' 不强制缩放宽高）
+    int? width, height;
     switch (task.resolution) {
+      case '原画质':
+        break;
       case '480p':
         width = 854;
         height = 480;
@@ -778,8 +780,8 @@ class VideoConverterService extends GetxService {
 
     // 创建选项映射，默认预设从 medium 优化为 faster，大幅提升转换性能
     final Map<String, dynamic> options = {
-      'width': width,
-      'height': height,
+      if (width != null && height != null) 'width': width,
+      if (width != null && height != null) 'height': height,
       'videoBitrate': '${task.bitrate}k',
       'audioBitrate': '128k',
       'preset': 'faster',

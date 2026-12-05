@@ -5,6 +5,8 @@ import 'package:open_file/open_file.dart';
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../services/download_service.dart';
+import '../../video/convert/controllers/convert_controller.dart';
+import '../../../routes/app_pages.dart';
 import '../../../utils/utils.dart';
 import '../../../utils/logger.dart';
 
@@ -207,6 +209,34 @@ class TasksController extends GetxController {
       return;
     }
     await OpenFile.open(path);
+  }
+
+  /// 一键发送已下载文件到格式转换页
+  void convertTaskFile(DownloadTaskModel task) {
+    final path = task.savePath;
+    if (path == null || path.isEmpty || !File(path).existsSync()) {
+      Utils.showSnackbar('提示', '本地文件不存在，无法转换', isError: true);
+      return;
+    }
+    if (Get.isRegistered<ConvertController>()) {
+      Get.find<ConvertController>().addDownloadedFile(path);
+    }
+    Get.toNamed(Routes.CONVERT, arguments: {'filePath': path});
+  }
+
+  /// 重试失败/已取消的下载任务
+  Future<void> retryTask(String taskId) async {
+    try {
+      final result = await _downloadService.retryTask(taskId);
+      if (result) {
+        Utils.showSnackbar('成功', '已重新加入下载队列');
+      } else {
+        Utils.showSnackbar('错误', '重试任务失败', isError: true);
+      }
+    } catch (e) {
+      Logger.e('重试任务时出错: $e');
+      Utils.showSnackbar('错误', '重试任务时出错: $e', isError: true);
+    }
   }
 
   /// 复制原链接（便于分享）

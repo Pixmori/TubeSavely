@@ -15,25 +15,81 @@ class DownloadService extends GetxService {
   final Map<String, Task> _taskCache = {};
 
   Future<DownloadService> init() async {
-    FileDownloader().updates.listen((update) {
+    _loadPersistedTasks();
+    FileDownloader().updates.listen((update) async {
       _taskCache[update.task.taskId] = update.task;
       final index = tasks.indexWhere((task) => task.id == update.task.taskId);
       if (index != -1) {
         final existingTask = tasks[index];
         if (update is TaskStatusUpdate) {
+          final newStatus = _convertStatus(update.status);
+          String? resolvedPath = existingTask.savePath;
+          int total = existingTask.totalBytes;
+          int downloaded = existingTask.downloadedBytes;
+
+          if (update.status == TaskStatus.complete) {
+            try {
+              final filePath = await update.task.filePath();
+              if (filePath.isNotEmpty) {
+                resolvedPath = filePath;
+                final file = File(filePath);
+                if (await file.exists()) {
+                  final len = await file.length();
+                  if (len > 0) {
+                    total = len;
+                    downloaded = len;
+                  }
+                }
+              }
+            } catch (_) {}
+          }
+
           tasks[index] = existingTask.copyWith(
-            status: _convertStatus(update.status),
+            status: newStatus,
+            savePath: resolvedPath,
+            totalBytes: total,
+            downloadedBytes: downloaded,
+            completedAt: newStatus == DownloadStatus.completed
+                ? DateTime.now()
+                : existingTask.completedAt,
           );
+          await _persistTasks();
         } else if (update is TaskProgressUpdate) {
+          final expected = update.expectedFileSize > 0
+              ? update.expectedFileSize
+              : existingTask.totalBytes;
+          final downloaded = expected > 0 && update.progress >= 0
+              ? (expected * update.progress).toInt()
+              : existingTask.downloadedBytes;
           tasks[index] = existingTask.copyWith(
-            downloadedBytes:
-                (update.expectedFileSize * update.progress).toInt(),
-            totalBytes: update.expectedFileSize,
+            downloadedBytes: downloaded,
+            totalBytes: expected,
           );
         }
       }
     });
     return this;
+  }
+
+  void _loadPersistedTasks() {
+    try {
+      final saved = Get.find<StorageProvider>().getDownloadTasks();
+      if (saved.isNotEmpty) {
+        // 将上次遗留的 downloading 状态重置为 paused，避免假活跃状态
+        tasks.assignAll(saved.map((t) {
+          if (t.status == DownloadStatus.downloading) {
+            return t.copyWith(status: DownloadStatus.paused);
+          }
+          return t;
+        }));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistTasks() async {
+    try {
+      await Get.find<StorageProvider>().saveDownloadTasks(tasks.toList());
+    } catch (_) {}
   }
 
   DownloadStatus _convertStatus(TaskStatus status) {
@@ -56,8 +112,14 @@ class DownloadService extends GetxService {
     }
   }
 
-  Future<String> getDefaultDownloadPath() async =>
-      (await getApplicationCacheDirectory()).path;
+  Future<String> getDefaultDownloadPath() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}${Platform.pathSeparator}downloads');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir.path;
+  }
 
   Future<DownloadTaskModel?> enqueueNewTask(
     VideoModel video, {
@@ -96,6 +158,30 @@ class DownloadService extends GetxService {
       }
       final String fileName = '${cleanTitle}_$quality.$format';
 
+      // 确保默认下载目录在 applicationDocuments/downloads 下，与 FileDownloader baseDirectory 一致
+      final docsDir = await getApplicationDocumentsDirectory();
+      String subDirectory = 'downloads';
+      String resolvedDirPath =
+          '${docsDir.path}${Platform.pathSeparator}$subDirectory';
+      if (savePath != null && savePath.isNotEmpty) {
+        if (Directory(savePath).existsSync()) {
+          resolvedDirPath = savePath;
+        } else if (savePath.endsWith('.$format')) {
+          resolvedDirPath = File(savePath).parent.path;
+        }
+        if (resolvedDirPath.startsWith(docsDir.path)) {
+          subDirectory = resolvedDirPath
+              .substring(docsDir.path.length)
+              .replaceAll(RegExp(r'^[/\\]+'), '');
+        }
+      }
+      final targetDir = Directory(resolvedDirPath);
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+      final fullFilePath =
+          '$resolvedDirPath${Platform.pathSeparator}$fileName';
+
       final DownloadTaskModel taskModel = DownloadTaskModel(
         id: taskId,
         videoId: video.id ?? '',
@@ -105,22 +191,13 @@ class DownloadService extends GetxService {
         platform: video.platform,
         quality: quality,
         format: format,
-        savePath: savePath,
+        savePath: fullFilePath,
         status: DownloadStatus.pending,
         createdAt: DateTime.now(),
       );
 
       tasks.add(taskModel);
-
-      // 确保 downloadDirectory 是目录而非文件路径
-      String downloadDirectory;
-      if (savePath != null && Directory(savePath).existsSync()) {
-        downloadDirectory = savePath;
-      } else if (savePath != null && savePath.endsWith('.$format')) {
-        downloadDirectory = File(savePath).parent.path;
-      } else {
-        downloadDirectory = savePath ?? await getDefaultDownloadPath();
-      }
+      await _persistTasks();
 
       final token = await Get.find<StorageProvider>().getUserToken();
       final mediaRequest = MediaDownloadRequest.forVideo(
@@ -132,7 +209,7 @@ class DownloadService extends GetxService {
         headers: mediaRequest.headers,
         post: mediaRequest.body,
         filename: fileName,
-        directory: downloadDirectory,
+        directory: subDirectory,
         baseDirectory: BaseDirectory.applicationDocuments,
         updates: Updates.statusAndProgress,
         requiresWiFi: false, // This should come from settings
@@ -141,6 +218,7 @@ class DownloadService extends GetxService {
         metaData: taskId,
       );
 
+      _taskCache[taskId] = bgTask;
       await FileDownloader().enqueue(bgTask);
       return taskModel;
     } catch (e) {
@@ -169,10 +247,50 @@ class DownloadService extends GetxService {
     return await FileDownloader().cancelTaskWithId(taskId);
   }
 
+  Future<bool> retryTask(String taskId) async {
+    final index = tasks.indexWhere((t) => t.id == taskId);
+    if (index == -1) return false;
+    final task = tasks[index];
+    final cached = _taskCache[taskId];
+    if (cached is DownloadTask) {
+      tasks[index] = task.copyWith(status: DownloadStatus.pending);
+      await _persistTasks();
+      return await FileDownloader().enqueue(cached);
+    }
+
+    final fileName = task.savePath != null && task.savePath!.isNotEmpty
+        ? task.savePath!.split(RegExp(r'[/\\]')).last
+        : '${task.title}_${task.quality}.${task.format}';
+    final source = Uri.tryParse(task.url);
+    final bgTask = DownloadTask(
+      taskId: task.id,
+      url: task.url,
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        if (source != null && source.host.isNotEmpty)
+          'Referer': '${source.scheme}://${source.host}/',
+      },
+      filename: fileName,
+      directory: 'downloads',
+      baseDirectory: BaseDirectory.applicationDocuments,
+      updates: Updates.statusAndProgress,
+      requiresWiFi: false,
+      retries: 3,
+      allowPause: true,
+      metaData: task.id,
+    );
+    _taskCache[task.id] = bgTask;
+    tasks[index] = task.copyWith(status: DownloadStatus.pending);
+    await _persistTasks();
+    return await FileDownloader().enqueue(bgTask);
+  }
+
   Future<bool> deleteTask(String taskId) async {
     await cancelTask(taskId);
     tasks.removeWhere((task) => task.id == taskId);
     _taskCache.remove(taskId);
+    await _persistTasks();
     return true;
   }
 }

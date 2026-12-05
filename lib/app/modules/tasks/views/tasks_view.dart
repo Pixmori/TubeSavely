@@ -281,14 +281,22 @@ class TasksView extends GetView<TasksController> {
                   tooltip: '暂停',
                   onTap: () => controller.pauseTask(task.id),
                 ),
-              if (task.status == DownloadStatus.paused ||
-                  task.status == DownloadStatus.failed)
+              if (task.status == DownloadStatus.paused)
                 _actionIcon(
                   context,
                   icon: Icons.play_arrow_rounded,
                   tooltip: '继续',
                   color: AppColors.primary,
                   onTap: () => controller.resumeTask(task.id),
+                ),
+              if (task.status == DownloadStatus.failed ||
+                  task.status == DownloadStatus.canceled)
+                _actionIcon(
+                  context,
+                  icon: Icons.refresh_rounded,
+                  tooltip: '重试',
+                  color: AppColors.primary,
+                  onTap: () => controller.retryTask(task.id),
                 ),
               if (task.status == DownloadStatus.completed) ...[
                 _actionIcon(
@@ -297,6 +305,13 @@ class TasksView extends GetView<TasksController> {
                   tooltip: '打开文件',
                   color: AppColors.success,
                   onTap: () => controller.openTaskFile(task),
+                ),
+                _actionIcon(
+                  context,
+                  icon: Icons.transform_rounded,
+                  tooltip: '去转换',
+                  color: AppColors.primary,
+                  onTap: () => controller.convertTaskFile(task),
                 ),
                 _actionIcon(
                   context,

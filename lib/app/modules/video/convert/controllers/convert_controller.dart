@@ -5,7 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/repositories/video_converter_repository.dart';
+import 'package:tubesavely/app/services/download_service.dart';
 import 'package:tubesavely/app/services/video_converter_service.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 import 'package:tubesavely/app/utils/utils.dart';
@@ -26,7 +28,7 @@ class ConvertController extends GetxController {
   final RxString selectedFormat = 'mp4'.obs;
 
   // 选择的分辨率
-  final RxString selectedResolution = '720p'.obs;
+  final RxString selectedResolution = '原画质'.obs;
 
   // 可用的格式
   final List<String> availableFormats = [
@@ -40,6 +42,7 @@ class ConvertController extends GetxController {
 
   // 可用的分辨率
   final List<String> availableResolutions = [
+    '原画质',
     '480p',
     '720p',
     '1080p',
@@ -54,6 +57,34 @@ class ConvertController extends GetxController {
   void onInit() {
     super.onInit();
     _loadConversionTasks();
+    final args = Get.arguments;
+    if (args is Map && args['filePath'] is String) {
+      addDownloadedFile(args['filePath'] as String);
+    }
+  }
+
+  /// 获取本地已下载且文件存在的任务列表
+  List<DownloadTaskModel> getCompletedDownloads() {
+    if (!Get.isRegistered<DownloadService>()) return [];
+    return Get.find<DownloadService>().tasks.where((task) {
+      final path = task.savePath;
+      return task.status == DownloadStatus.completed &&
+          path != null &&
+          path.isNotEmpty &&
+          File(path).existsSync();
+    }).toList();
+  }
+
+  /// 从已下载任务中导入文件（去重）
+  void addDownloadedFile(String filePath) {
+    final file = File(filePath);
+    if (!file.existsSync()) {
+      Utils.showSnackbar('提示', '文件不存在，无法导入', isError: true);
+      return;
+    }
+    if (!selectedFiles.any((f) => f.path == filePath)) {
+      selectedFiles.add(file);
+    }
   }
 
   // 加载转换任务
