@@ -1,10 +1,7 @@
 name: Dev CI - Test & Build Check
 
-# Validate development changes on PRs; run once again after merge to dev.
+# Validate changes on PRs into master; push builds are handled by build-release.yml.
 on:
-  push:
-    branches:
-      - master
   pull_request:
     branches:
       - master
@@ -32,6 +29,14 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: 'gradle'
+
+      - name: Cache Dart pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
