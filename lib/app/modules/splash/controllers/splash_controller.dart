@@ -43,7 +43,7 @@ class SplashController extends GetxController
       await Future.wait([
         Future.delayed(const Duration(milliseconds: 800)),
         servicesReady.timeout(
-          const Duration(milliseconds: 1500),
+          const Duration(milliseconds: 3000),
           onTimeout: () {
             Logger.w('后台服务初始化已达安全超时上限，立即放行跳转主页');
           },

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../data/models/video_model.dart';
 import '../../../data/repositories/video_repository.dart';
@@ -15,6 +16,12 @@ class HomeController extends GetxController {
 
   // 视频链接输入控制器
   final TextEditingController urlController = TextEditingController();
+
+  // 剪贴板检测到的候选链接
+  final RxnString clipboardUrl = RxnString();
+
+  // 输入框文本是否非空
+  final RxBool hasUrlText = false.obs;
 
   // 解析状态
   final RxBool isLoading = false.obs;
@@ -37,12 +44,58 @@ class HomeController extends GetxController {
   void onInit() {
     super.onInit();
     Logger.d('HomeController initialized');
+    urlController.addListener(() {
+      hasUrlText.value = urlController.text.trim().isNotEmpty;
+    });
     _loadSupportedPlatforms();
     _loadTrendingVideos();
+    checkClipboard();
 
     if (DevUtils.isDevMode) {
       urlController.text = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
     }
+  }
+
+  /// 检测剪贴板中的有效视频链接
+  Future<void> checkClipboard() async {
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text?.trim() ?? '';
+      if (text.isNotEmpty &&
+          Utils.isValidUrl(text) &&
+          text != urlController.text.trim()) {
+        clipboardUrl.value = text;
+      } else {
+        clipboardUrl.value = null;
+      }
+    } catch (_) {
+      clipboardUrl.value = null;
+    }
+  }
+
+  /// 一键粘贴并解析
+  Future<void> pasteAndParse() async {
+    if (clipboardUrl.value != null && clipboardUrl.value!.isNotEmpty) {
+      urlController.text = clipboardUrl.value!;
+      clipboardUrl.value = null;
+      await parseVideo();
+      return;
+    }
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isNotEmpty) {
+      urlController.text = text;
+      clipboardUrl.value = null;
+      await parseVideo();
+    } else {
+      Utils.showSnackbar('提示', '剪切板中暂无有效链接');
+    }
+  }
+
+  /// 清空输入框
+  void clearUrl() {
+    urlController.clear();
+    currentVideo.value = null;
   }
 
   @override

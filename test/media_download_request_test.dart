@@ -24,7 +24,7 @@ void main() {
         quality: '1080p', format: 'mp4');
     expect(request.method, 'POST');
     expect(request.url,
-        'https://tubesavely-server.vercel.app/api/v1/videos/download');
+        'https://api.tubesavely.com/api/v1/videos/download');
     expect(request.body, {'url': video.url, 'format_id': 'bitrate-1-2'});
     expect(request.headers['Authorization'], 'Bearer fixture-token');
   });

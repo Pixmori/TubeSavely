@@ -1,49 +1,31 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../routes/app_pages.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../../../utils/constants.dart';
-import '../../../utils/utils.dart';
-import '../../../widgets/adaptive/adaptive_scaffold.dart';
-import '../../../widgets/adaptive/responsive_layout.dart';
+import '../../../utils/dev_utils.dart';
+import '../../../widgets/studio_widgets.dart';
 import '../controllers/profile_controller.dart';
 
-/// 现代化响应式个人中心视图（移动端 & 桌面端通用，移除 ScreenUtil 强依赖）
+/// 个人中心视图 (Studio Obsidian & Alabaster)
 class ProfileView extends GetView<ProfileController> {
   const ProfileView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AdaptiveScaffold(
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(
-          '个人中心',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: true,
-        elevation: 0,
+        title: const Text('我的'),
         actions: [
           IconButton(
             tooltip: '应用设置',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_outlined, size: 21),
             onPressed: controller.goToSettings,
           ),
         ],
-      ),
-      cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('个人中心'),
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: controller.goToSettings,
-          child: const Icon(CupertinoIcons.settings, size: 22),
-        ),
       ),
       body: SafeArea(
         top: false,
@@ -51,126 +33,106 @@ class ProfileView extends GetView<ProfileController> {
           onRefresh: controller.refreshUserInfo,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            child: ResponsiveBuilder(
-              builder: (context, screenType) {
-                final isCompact = screenType == AppScreenType.compact;
-                return ResponsiveContainer(
-                  maxWidth: 800,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isCompact
-                        ? AppSpacing.pagePaddingHorizontal
-                        : AppSpacing.desktopContentPadding,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: Column(
-                    children: [
-                      // 用户主体信息舱
-                      _buildUserHeader(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // 核心资产卡片 (已登录状态展示)
-                      _buildFreePlanNotice(context),
-
-                      // 常用服务功能组
-                      _buildSectionCard(
-                        context: context,
-                        title: '我的服务',
-                        items: [
-                          _ProfileItemConfig(
-                            icon: Icons.history_rounded,
-                            iconColor: const Color(0xFF10B981),
-                            title: '下载历史',
-                            onTap: controller.goToHistory,
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.download_rounded,
-                            iconColor: AppColors.primary,
-                            title: '下载任务',
-                            onTap: controller.goToTasks,
-                          ),
-                        ],
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.pagePaddingHorizontal,
+              vertical: AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildAccountCard(context),
+                const SizedBox(height: AppSpacing.lg),
+                _buildMenuGroup(
+                  context,
+                  title: '媒体与记录',
+                  items: [
+                    _MenuItem(
+                      icon: Icons.download_outlined,
+                      title: '下载队列',
+                      subtitle: '管理进行中与暂停任务',
+                      color: AppColors.primary,
+                      onTap: controller.goToTasks,
+                    ),
+                    _MenuItem(
+                      icon: Icons.history_rounded,
+                      title: '解析历史',
+                      subtitle: '查看最近解析与下载记录',
+                      color: AppColors.info,
+                      onTap: controller.goToHistory,
+                    ),
+                    _MenuItem(
+                      icon: Icons.auto_fix_high_outlined,
+                      title: '媒体工具箱',
+                      subtitle: '格式转换与视频压缩',
+                      color: AppColors.success,
+                      onTap: controller.goToMore,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _buildMenuGroup(
+                  context,
+                  title: '系统与支持',
+                  items: [
+                    _MenuItem(
+                      icon: Icons.tune_rounded,
+                      title: '应用设置',
+                      subtitle: '主题、语言、下载路径与清晰度',
+                      color: context.appTextPrimary,
+                      onTap: controller.goToSettings,
+                    ),
+                    _MenuItem(
+                      icon: Icons.feedback_outlined,
+                      title: '意见反馈',
+                      subtitle: '提交问题或功能建议',
+                      color: AppColors.warning,
+                      onTap: () => Get.toNamed(Routes.FEEDBACK),
+                    ),
+                    if (DevUtils.isDevMode)
+                      _MenuItem(
+                        icon: Icons.developer_mode_rounded,
+                        title: '开发者选项',
+                        subtitle: '接口调试与运行日志',
+                        color: AppColors.info,
+                        onTap: controller.goToDeveloper,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // 系统通用设置组
-                      _buildSectionCard(
-                        context: context,
-                        title: '应用与系统',
-                        items: [
-                          _ProfileItemConfig(
-                            icon: Icons.settings_rounded,
-                            iconColor: const Color(0xFF64748B),
-                            title: '通用设置',
-                            subtitle: '存储路径、外观主题及下载线程',
-                            onTap: controller.goToSettings,
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.widgets_rounded,
-                            iconColor: const Color(0xFF64748B),
-                            title: '媒体工具库',
-                            onTap: controller.goToMore,
-                          ),
-                          if (controller.isDevModeEnabled())
-                            _ProfileItemConfig(
-                              icon: Icons.developer_mode_rounded,
-                              iconColor: const Color(0xFFEF4444),
-                              title: '开发者调试中心',
-                              onTap: controller.goToDeveloper,
-                            ),
-                        ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Obx(() {
+                  if (!controller.isLoggedIn.value) {
+                    return const SizedBox.shrink();
+                  }
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: controller.logout,
+                      icon: const Icon(
+                        Icons.logout_rounded,
+                        size: 18,
+                        color: AppColors.error,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // 关于与协议组
-                      _buildSectionCard(
-                        context: context,
-                        title: '关于 TubeSavely',
-                        items: [
-                          _ProfileItemConfig(
-                            icon: Icons.info_outline_rounded,
-                            iconColor: const Color(0xFF64748B),
-                            title: '关于应用',
-                            onTap: () => _showAboutDialog(context),
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.system_update_alt_rounded,
-                            iconColor: const Color(0xFF64748B),
-                            title: '检查版本更新',
-                            trailing: Text(
-                              'v1.0.0',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            onTap: () => Utils.showSnackbar('提示', '当前已是最新稳定版本'),
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.shield_outlined,
-                            iconColor: const Color(0xFF64748B),
-                            title: '隐私政策',
-                            onTap: () => Utils.launchURL(Constants.PRIVACY_URL),
-                          ),
-                          _ProfileItemConfig(
-                            icon: Icons.description_outlined,
-                            iconColor: const Color(0xFF64748B),
-                            title: '用户服务协议',
-                            onTap: () => Utils.launchURL(Constants.TERMS_URL),
-                          ),
-                        ],
+                      label: const Text(
+                        '退出登录',
+                        style: TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-
-                      // 退出登录按钮
-                      _buildLogoutButton(context),
-                      const SizedBox(height: AppSpacing.xxl),
-
-                      // 底部版权标识
-                      _buildFooter(context),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                  ),
-                );
-              },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: AppColors.error.withValues(alpha: 0.35),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: AppSpacing.xl),
+              ],
             ),
           ),
         ),
@@ -178,451 +140,237 @@ class ProfileView extends GetView<ProfileController> {
     );
   }
 
-  // ==================== 1. 用户头部信息舱 ====================
-  Widget _buildUserHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
+  Widget _buildAccountCard(BuildContext context) {
     return Obx(() {
       final isLoggedIn = controller.isLoggedIn.value;
       final user = controller.user.value;
 
-      return Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
-          ),
-          boxShadow: AppSpacing.shadowMd,
-        ),
-        child: isLoggedIn
-            ? Row(
-                children: [
-                  // 头像环
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.primary,
-                        width: 2,
-                      ),
-                      image: user?.avatar != null
-                          ? DecorationImage(
-                              image: NetworkImage(user!.avatar!),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: user?.avatar == null
-                        ? Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: AppColors.primaryGradient,
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 36,
-                                color: Colors.white,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-
-                  // 用户名与免费版标识
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.username ?? 'TubeSavely 用户',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Text(
-                            '免费开放',
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colorScheme.surfaceContainerLow,
-                      border: Border.all(color: colorScheme.outlineVariant),
-                    ),
-                    child: Icon(
-                      Icons.account_circle_outlined,
-                      size: 36,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '未登录 TubeSavely',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '登录后即可解析和下载视频，并同步下载记录',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: controller.login,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                      ),
-                    ),
-                    child: const Text('点击登录'),
-                  ),
-                ],
+      if (!isLoggedIn || user == null) {
+        return StudioCard(
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.appBorder),
+                ),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: 26,
+                  color: context.appTextSecondary,
+                ),
               ),
-      );
-    });
-  }
-
-  // ==================== 2. 核心资产概览卡片 ====================
-  Widget _buildFreePlanNotice(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Free downloads', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Video parsing and downloads are free. Your download history stays linked to your account.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==================== 3. 功能分区卡片 ====================
-  Widget _buildSectionCard({
-    required BuildContext context,
-    required String title,
-    required List<_ProfileItemConfig> items,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-          width: 1,
-        ),
-        boxShadow: AppSpacing.shadowSm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.lg,
-              top: AppSpacing.md,
-              bottom: AppSpacing.xs,
-            ),
-            child: Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          ...List.generate(items.length, (index) {
-            final item = items[index];
-            final isLast = index == items.length - 1;
-
-            return Column(
-              children: [
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: item.onTap,
-                    borderRadius: isLast
-                        ? const BorderRadius.vertical(
-                            bottom: Radius.circular(AppSpacing.radiusLg),
-                          )
-                        : BorderRadius.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: item.iconColor.withValues(alpha: 0.12),
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.radiusSm),
-                            ),
-                            child: Icon(
-                              item.icon,
-                              size: 18,
-                              color: item.iconColor,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                if (item.subtitle != null) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    item.subtitle!,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (item.trailing != null) ...[
-                            item.trailing!,
-                            const SizedBox(width: AppSpacing.xs),
-                          ],
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: AppColors.textTertiary,
-                          ),
-                        ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '登录 TubeSavely 账号',
+                      style: AppTextStyles.titleSmall.copyWith(
+                        color: context.appTextPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '开源免费，登录后即可解析并下载全网媒体',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: context.appTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              ElevatedButton(
+                onPressed: controller.login,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
                   ),
                 ),
-                if (!isLast)
-                  Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: colorScheme.outlineVariant,
-                    indent: 58,
-                  ),
-              ],
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  // ==================== 4. 退出登录按钮 ====================
-  Widget _buildLogoutButton(BuildContext context) {
-    return Obx(() {
-      if (!controller.isLoggedIn.value) return const SizedBox.shrink();
-
-      final isLoading = controller.isLoading.value;
-
-      return SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: OutlinedButton.icon(
-          icon: isLoading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.error,
-                  ),
-                )
-              : const Icon(Icons.logout_rounded, size: 18),
-          label: Text(isLoading ? '正在退出...' : '退出当前账号'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.error,
-            side: BorderSide(
-              color: AppColors.error.withValues(alpha: 0.3),
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-            ),
+                child: const Text('登录'),
+              ),
+            ],
           ),
-          onPressed: isLoading ? null : controller.logout,
+        );
+      }
+
+      final username = user.username ?? '';
+      final email = user.email ?? '';
+
+      return StudioCard(
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  username.isNotEmpty
+                      ? username.characters.first.toUpperCase()
+                      : 'U',
+                  style: AppTextStyles.titleLarge.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          username.isNotEmpty ? username : 'TubeSavely 用户',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: context.appTextPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const StudioStatusBadge(
+                        label: '开源免费',
+                        color: AppColors.success,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    email.isNotEmpty
+                        ? email
+                        : '注册时间 ${controller.getRegistrationDate()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.appTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     });
   }
 
-  // ==================== 5. 底部版权与标志 ====================
-  Widget _buildFooter(BuildContext context) {
-    final theme = Theme.of(context);
-
+  Widget _buildMenuGroup(
+    BuildContext context, {
+    required String title,
+    required List<_MenuItem> items,
+  }) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'TubeSavely Cross-Platform Media Suite',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textSecondary,
-            fontSize: 11,
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: AppSpacing.sm),
+          child: Text(
+            title,
+            style: AppTextStyles.labelMedium.copyWith(
+              color: context.appTextSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '© 2024-2026 TubeSavely Team. All Rights Reserved.',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textTertiary,
-            fontSize: 10,
+        StudioCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (int i = 0; i < items.length; i++) ...[
+                _buildMenuTile(context, items[i]),
+                if (i < items.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 54,
+                    color: context.appBorder,
+                  ),
+              ],
+            ],
           ),
         ),
       ],
     );
   }
 
-  // ==================== 6. 关于应用弹窗 ====================
-  void _showAboutDialog(BuildContext context) {
-    final theme = Theme.of(context);
-
-    Get.dialog(
-      AlertDialog(
-        title: Row(
+  Widget _buildMenuTile(BuildContext context, _MenuItem item) {
+    return InkWell(
+      onTap: item.onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                color: item.color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
-                Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 18,
+              child: Icon(item.icon, color: item.color, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.appTextPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    item.subtitle,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: context.appTextSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            const Text('关于 TubeSavely'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'TubeSavely 是一款现代化全平台多媒体下载与处理工具箱，支持超高清视频解析下载、无损格式转换与极速压缩。',
-              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: context.appTextSecondary,
             ),
-            const SizedBox(height: AppSpacing.md),
-            const Divider(),
-            const SizedBox(height: AppSpacing.sm),
-            _buildFeatureBullet('全网主流视频平台智能无损解析'),
-            _buildFeatureBullet('多线程并行加速与断点续传支持'),
-            _buildFeatureBullet('音视频格式转换与智能轻量化压缩'),
-            _buildFeatureBullet('移动端与桌面端自适应双端流畅体验'),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('我知道了'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeatureBullet(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle_rounded, size: 14, color: AppColors.success),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
-        ],
       ),
     );
   }
 }
 
-class _ProfileItemConfig {
+class _MenuItem {
   final IconData icon;
-  final Color iconColor;
   final String title;
-  final String? subtitle;
-  final Widget? trailing;
+  final String subtitle;
+  final Color color;
   final VoidCallback onTap;
 
-  _ProfileItemConfig({
+  const _MenuItem({
     required this.icon,
-    required this.iconColor,
     required this.title,
-    this.subtitle,
-    this.trailing,
+    required this.subtitle,
+    required this.color,
     required this.onTap,
   });
 }

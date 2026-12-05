@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -19,7 +22,12 @@ class VideoCompressService extends GetxService {
   /// 正在运行的进程字典 (taskId -> Process)
   final Map<String, Process> _runningProcesses = {};
 
-  bool get isAvailable => _ffmpegPath != null;
+  /// 移动端正在运行的 FFmpegKit 会话 ID (taskId -> sessionId)
+  final Map<String, int> _runningMobileSessions = {};
+
+  bool get _isMobile => Platform.isAndroid || Platform.isIOS;
+
+  bool get isAvailable => _isMobile ? _isInitialized : _ffmpegPath != null;
 
   @override
   void onInit() {
@@ -30,6 +38,14 @@ class VideoCompressService extends GetxService {
   /// 初始化并检测系统中的 FFmpeg / FFprobe
   Future<bool> initEnvironment() async {
     try {
+      if (_isMobile) {
+        final session = await FFmpegKit.execute('-version');
+        final rc = await session.getReturnCode();
+        _isInitialized = ReturnCode.isSuccess(rc);
+        Logger.d('VideoCompressService mobile FFmpegKit ready: $_isInitialized');
+        return _isInitialized;
+      }
+
       final installer = FFmpegInstallerService();
       _ffmpegPath = await installer.getFFmpegPath();
       _ffprobePath = await installer.getFFprobePath();
@@ -91,6 +107,31 @@ class VideoCompressService extends GetxService {
     int height = 1080;
     double duration = 0.0;
 
+    if (_isMobile) {
+      try {
+        final session = await FFprobeKit.getMediaInformation(filePath);
+        final info = session.getMediaInformation();
+        if (info != null) {
+          duration = double.tryParse(info.getDuration() ?? '0') ?? 0.0;
+          for (final s in info.getStreams()) {
+            if (s.getType() == 'video') {
+              width = s.getWidth() ?? 1920;
+              height = s.getHeight() ?? 1080;
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        Logger.w('Failed to probe video via mobile FFprobeKit: $e');
+      }
+      return {
+        'size': size,
+        'width': width,
+        'height': height,
+        'duration': duration,
+      };
+    }
+
     if (_ffprobePath == null) {
       await initEnvironment();
     }
@@ -142,7 +183,7 @@ class VideoCompressService extends GetxService {
     required CompressTask task,
     required void Function(double progress, String? speed, String? eta) onProgress,
   }) async {
-    if (_ffmpegPath == null) {
+    if (!_isMobile && _ffmpegPath == null) {
       final ready = await initEnvironment();
       if (!ready || _ffmpegPath == null) {
         final installed = await promptInstallFFmpeg();
@@ -172,6 +213,15 @@ class VideoCompressService extends GetxService {
       originalWidth: task.width,
       originalHeight: task.height,
     );
+
+    if (_isMobile) {
+      return _compressVideoMobile(
+        task: task,
+        args: args,
+        targetFile: targetFile,
+        onProgress: onProgress,
+      );
+    }
 
     Logger.d('Starting compression: $_ffmpegPath ${args.join(" ")}');
 
@@ -232,8 +282,72 @@ class VideoCompressService extends GetxService {
     return null;
   }
 
+  /// 移动端基于 FFmpegKit 执行压缩
+  Future<int?> _compressVideoMobile({
+    required CompressTask task,
+    required List<String> args,
+    required File targetFile,
+    required void Function(double progress, String? speed, String? eta)
+        onProgress,
+  }) async {
+    Logger.d('Starting mobile compression: ffmpeg ${args.join(" ")}');
+    final completer = Completer<int?>();
+
+    final session = await FFmpegKit.executeWithArgumentsAsync(
+      args,
+      (completedSession) async {
+        _runningMobileSessions.remove(task.id);
+        final rc = await completedSession.getReturnCode();
+        if (ReturnCode.isSuccess(rc)) {
+          if (await targetFile.exists()) {
+            completer.complete(await targetFile.length());
+          } else {
+            completer.complete(null);
+          }
+        } else {
+          completer.completeError(
+            Exception('FFmpeg 压缩异常终止 (退出码: ${rc?.getValue()})'),
+          );
+        }
+      },
+      null,
+      (statistics) {
+        if (task.durationSeconds > 0) {
+          final currentSec = statistics.getTime() / 1000.0;
+          final progress =
+              (currentSec / task.durationSeconds).clamp(0.0, 0.99);
+          final speedVal = statistics.getSpeed();
+          final speedStr =
+              speedVal > 0 ? '${speedVal.toStringAsFixed(2)}x' : null;
+          String? etaStr;
+          if (speedVal > 0) {
+            final rem = (task.durationSeconds - currentSec) / speedVal;
+            if (rem > 0) {
+              final m = (rem / 60).floor();
+              final s = (rem % 60).round();
+              etaStr = m > 0 ? '$m分$s秒' : '$s秒';
+            }
+          }
+          onProgress(progress, speedStr, etaStr);
+        }
+      },
+    );
+
+    final sessionId = session.getSessionId();
+    if (sessionId != null) {
+      _runningMobileSessions[task.id] = sessionId;
+    }
+
+    return completer.future;
+  }
+
   /// 取消压缩任务
   void cancelTask(String taskId) {
+    final sessionId = _runningMobileSessions.remove(taskId);
+    if (sessionId != null) {
+      FFmpegKit.cancel(sessionId);
+      Logger.d('Mobile FFmpeg session $sessionId for task $taskId cancelled');
+    }
     final process = _runningProcesses.remove(taskId);
     if (process != null) {
       process.kill();

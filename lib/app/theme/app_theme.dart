@@ -6,16 +6,16 @@ class AppTheme {
   // 主色调 - 保持与 AppColors 严格对齐
   static const Color primaryColor = AppColors.primary;
   static const Color accentColor = AppColors.accent;
-  static const Color lightBackground = Color(0xFFF8FAFC);
-  static const Color darkBackground = Color(0xFF0B0F19);
+  static const Color lightBackground = Color(0xFFFAFAFA);
+  static const Color darkBackground = Color(0xFF09090B);
   static const Color lightCardBackground = Color(0xFFFFFFFF);
-  static const Color darkCardBackground = Color(0xFF151D2C);
-  static const Color lightTextColor = Color(0xFF0F172A);
-  static const Color darkTextColor = Color(0xFFF8FAFC);
-  static const Color lightTextSecondaryColor = Color(0xFF64748B);
-  static const Color darkTextSecondaryColor = Color(0xFF94A3B8);
-  static const Color lightBorderColor = Color(0xFFE2E8F0);
-  static const Color darkBorderColor = Color(0xFF1E293B);
+  static const Color darkCardBackground = Color(0xFF121216);
+  static const Color lightTextColor = Color(0xFF09090B);
+  static const Color darkTextColor = Color(0xFFFAFAFA);
+  static const Color lightTextSecondaryColor = Color(0xFF71717A);
+  static const Color darkTextSecondaryColor = Color(0xFFA1A1AA);
+  static const Color lightBorderColor = Color(0xFFE4E4E7);
+  static const Color darkBorderColor = Color(0xFF27272A);
   static const Color successColor = AppColors.success;
   static const Color warningColor = AppColors.warning;
   static const Color errorColor = AppColors.error;
@@ -35,11 +35,11 @@ class AppTheme {
           surface: lightCardBackground,
           onSurface: lightTextColor,
           surfaceContainerLowest: Color(0xFFFFFFFF),
-          surfaceContainerLow: Color(0xFFF8FAFC),
-          surfaceContainer: Color(0xFFF1F5F9),
-          surfaceContainerHigh: Color(0xFFE2E8F0),
+          surfaceContainerLow: Color(0xFFFAFAFA),
+          surfaceContainer: Color(0xFFF4F4F5),
+          surfaceContainerHigh: Color(0xFFE4E4E7),
           outline: lightBorderColor,
-          outlineVariant: Color(0xFFF1F5F9),
+          outlineVariant: Color(0xFFF4F4F5),
           error: errorColor,
           onError: Colors.white,
         ),
@@ -134,7 +134,7 @@ class AppTheme {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFF1F5F9),
+          fillColor: const Color(0xFFF4F4F5),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -202,12 +202,12 @@ class AppTheme {
           onSecondary: Colors.white,
           surface: darkCardBackground,
           onSurface: darkTextColor,
-          surfaceContainerLowest: Color(0xFF070A11),
-          surfaceContainerLow: Color(0xFF0F1522),
-          surfaceContainer: Color(0xFF151D2C),
-          surfaceContainerHigh: Color(0xFF1E293B),
+          surfaceContainerLowest: Color(0xFF050507),
+          surfaceContainerLow: Color(0xFF101014),
+          surfaceContainer: Color(0xFF1A1A22),
+          surfaceContainerHigh: Color(0xFF27272A),
           outline: darkBorderColor,
-          outlineVariant: Color(0xFF162032),
+          outlineVariant: Color(0xFF1E1E24),
           error: errorColor,
           onError: Colors.white,
         ),

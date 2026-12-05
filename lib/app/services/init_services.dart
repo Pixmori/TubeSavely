@@ -57,55 +57,75 @@ Future<void> initAsyncServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
+    const initTimeout = Duration(milliseconds: 1200);
+
     // 并行组 1：播放器与 MediaKit
     final mediaFuture = () async {
       try {
         MediaKit.ensureInitialized();
-        final videoPlayerService = await VideoPlayerService().init();
+        final videoPlayerService =
+            await VideoPlayerService().init().timeout(initTimeout);
         Get.put(videoPlayerService, permanent: true);
       } catch (e) {
         Logger.e('MediaKit / VideoPlayerService 初始化失败: $e');
-        Get.put(VideoPlayerService(), permanent: true);
+        if (!Get.isRegistered<VideoPlayerService>()) {
+          Get.put(VideoPlayerService(), permanent: true);
+        }
       }
     }();
 
-    // 并行组 2：视频解析、下载与格式转换
-    final videoFuture = () async {
-      try {
-        final videoParserService = await VideoParserService().init();
-        Get.put(videoParserService, permanent: true);
-      } catch (e) {
-        Logger.e('VideoParserService 初始化失败: $e');
-        Get.put(VideoParserService(), permanent: true);
-      }
+    // 并行组 2：视频解析、下载与格式转换（内部也并行，避免串行累加耗时）
+    final videoFuture = Future.wait([
+      () async {
+        try {
+          final videoParserService =
+              await VideoParserService().init().timeout(initTimeout);
+          Get.put(videoParserService, permanent: true);
+        } catch (e) {
+          Logger.e('VideoParserService 初始化失败: $e');
+          if (!Get.isRegistered<VideoParserService>()) {
+            Get.put(VideoParserService(), permanent: true);
+          }
+        }
+      }(),
+      () async {
+        try {
+          final downloadService =
+              await DownloadService().init().timeout(initTimeout);
+          Get.put(downloadService, permanent: true);
+        } catch (e) {
+          Logger.e('DownloadService 初始化失败: $e');
+          if (!Get.isRegistered<DownloadService>()) {
+            Get.put(DownloadService(), permanent: true);
+          }
+        }
+      }(),
+      () async {
+        try {
+          final videoConverterService =
+              await VideoConverterService().init().timeout(initTimeout);
+          Get.put(videoConverterService, permanent: true);
+        } catch (e) {
+          Logger.e('VideoConverterService 初始化失败: $e');
+          if (!Get.isRegistered<VideoConverterService>()) {
+            Get.put(VideoConverterService(), permanent: true);
+          }
+        }
+      }(),
+    ]);
 
-      try {
-        final downloadService = await DownloadService().init();
-        Get.put(downloadService, permanent: true);
-      } catch (e) {
-        Logger.e('DownloadService 初始化失败: $e');
-        Get.put(DownloadService(), permanent: true);
-      }
-
-      try {
-        final videoConverterService = await VideoConverterService().init();
-        Get.put(videoConverterService, permanent: true);
-      } catch (e) {
-        Logger.e('VideoConverterService 初始化失败: $e');
-        Get.put(VideoConverterService(), permanent: true);
-      }
-
-      Get.put(VideoCompressService(), permanent: true);
-    }();
+    Get.put(VideoCompressService(), permanent: true);
 
     // 并行组 3：用户服务
     final userFuture = () async {
       try {
-        final userService = await UserService().init();
+        final userService = await UserService().init().timeout(initTimeout);
         Get.put(userService, permanent: true);
       } catch (e) {
         Logger.e('UserService 初始化失败: $e');
-        Get.put(UserService(), permanent: true);
+        if (!Get.isRegistered<UserService>()) {
+          Get.put(UserService(), permanent: true);
+        }
       }
     }();
 
@@ -116,7 +136,11 @@ Future<void> initAsyncServices() async {
       userFuture,
     ]);
 
-    // 注册仓库（依赖上述服务）
+    Logger.i('所有后台业务服务已就绪');
+  } catch (e) {
+    Logger.e('后台服务初始化异常: $e');
+  } finally {
+    // 无论前面是否超时/异常，确保所有仓库均已注册再放行首页
     if (!Get.isRegistered<UserRepository>()) {
       Get.put(UserRepository(), permanent: true);
     }
@@ -136,10 +160,6 @@ Future<void> initAsyncServices() async {
       Get.put(TaskRepository(), permanent: true);
     }
 
-    Logger.i('所有后台业务服务与仓库已就绪');
-  } catch (e) {
-    Logger.e('后台服务初始化异常: $e');
-  } finally {
     if (!_servicesReadyCompleter.isCompleted) {
       _servicesReadyCompleter.complete();
     }

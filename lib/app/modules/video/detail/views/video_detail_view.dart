@@ -1,646 +1,494 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:tubesavely/app/services/video_player_service.dart';
-import 'package:tubesavely/app/theme/app_theme.dart';
-import 'package:tubesavely/app/widgets/adaptive/adaptive_scaffold.dart';
 
+import '../../../../routes/app_pages.dart';
+import '../../../../theme/app_colors.dart';
+import '../../../../theme/app_spacing.dart';
+import '../../../../theme/app_text_styles.dart';
+import '../../../../utils/utils.dart';
+import '../../../../widgets/studio_widgets.dart';
 import '../controllers/video_detail_controller.dart';
 
+/// 视频详情与下载规格选择页 (Studio Obsidian & Alabaster)
 class VideoDetailView extends GetView<VideoDetailController> {
-  const VideoDetailView({Key? key}) : super(key: key);
+  const VideoDetailView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return AdaptiveScaffold(
-      appBar: _buildAppBar(),
-      cupertinoNavBar: _buildCupertinoNavBar(),
-      body: SafeArea(
-        child: Obx(() {
-          if (controller.video.value == null) {
-            return Center(
-              child: Text(
-                '没有视频信息',
-                style: TextStyle(
-                  fontSize: 16.sp,
-                  color: Get.theme.colorScheme.onSurface,
-                ),
-              ),
-            );
-          }
+    final theme = Theme.of(context);
 
-          return Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildVideoPreview(),
-                      SizedBox(height: 16.h),
-                      _buildVideoInfo(),
-                      SizedBox(height: 16.h),
-                      _buildDownloadOptions(),
-                      SizedBox(height: 16.h),
-                      _buildActionButtons(),
-                      SizedBox(height: 16.h),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-
-  CupertinoNavigationBar _buildCupertinoNavBar() {
-    return CupertinoNavigationBar(
-      middle: const Text('视频详情'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CupertinoButton(
-            padding: EdgeInsets.zero,
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('视频详情'),
+        actions: [
+          IconButton(
+            tooltip: '分享',
+            icon: const Icon(Icons.ios_share_rounded, size: 20),
             onPressed: controller.shareVideo,
-            child: const Icon(CupertinoIcons.share, size: 20),
           ),
-          SizedBox(width: 8.w),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
+          IconButton(
+            tooltip: '收藏',
+            icon: const Icon(Icons.bookmark_border_rounded, size: 21),
             onPressed: controller.favoriteVideo,
-            child: const Icon(CupertinoIcons.heart, size: 20),
           ),
         ],
       ),
+      body: Obx(() {
+        final video = controller.video.value;
+        if (video == null) {
+          return Center(
+            child: Text(
+              '暂无视频信息',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.appTextSecondary,
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.pagePaddingHorizontal),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildMediaPreview(context),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildVideoMetaCard(context),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildOptionsCard(context),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                ),
+              ),
+            ),
+            _buildStickyBottomBar(context),
+          ],
+        );
+      }),
     );
   }
 
-  // 顶部导航栏
-  AppBar _buildAppBar() {
-    return AppBar(
-      title: Text(
-        '视频详情',
-        style: TextStyle(
-          fontSize: 18.sp,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      centerTitle: true,
-      elevation: 0,
-      actions: [
-        IconButton(
-          icon: Icon(
-            Icons.share,
-            size: 20.sp,
-            color: Get.theme.colorScheme.onSurface,
-          ),
-          onPressed: controller.shareVideo,
-        ),
-        IconButton(
-          icon: Icon(
-            Icons.favorite_border,
-            size: 20.sp,
-            color: Get.theme.colorScheme.onSurface,
-          ),
-          onPressed: controller.favoriteVideo,
-        )
-      ],
-    );
-  }
-
-  // 视频预览/播放区域
-  Widget _buildVideoPreview() {
+  // ==================== 1. 16:9 媒体预览 / 播放器 ====================
+  Widget _buildMediaPreview(BuildContext context) {
     final video = controller.video.value!;
 
-    return Obx(() {
-      if (controller.isPlaying.value) {
-        // 显示视频播放器
-        return Container(
-          width: double.infinity,
-          height: 220.h,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
           color: Colors.black,
-          child: Stack(
-            children: [
-              // 视频播放器
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Video(controller: controller.videoController),
-              ),
-
-              // 点击区域，用于显示/隐藏控制器和双击暂停/播放
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: controller.toggleControls,
-                  onDoubleTap: controller.togglePlayPause,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    color: Colors.transparent,
+          child: Obx(() {
+            if (controller.isPlaying.value) {
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: Video(controller: controller.videoController),
                   ),
-                ),
-              ),
-
-              // 控制器
-              if (controller.showControls.value) _buildVideoControls(),
-
-              // 加载指示器
-              if (controller.playerStatus.value == PlayerStatus.loading)
-                const Center(
-                  child: CircularProgressIndicator(
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: controller.toggleControls,
+                      onDoubleTap: controller.togglePlayPause,
+                      behavior: HitTestBehavior.opaque,
+                      child: const SizedBox.expand(),
+                    ),
                   ),
-                ),
-            ],
-          ),
-        );
-      } else {
-        // 显示缩略图和播放按钮
-        return GestureDetector(
-          onTap: () => controller.playVideo(),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: double.infinity,
-                height: 220.h,
-                color: Colors.black,
-                child: video.thumbnail != null
-                    ? CachedNetworkImage(
-                        imageUrl: video.thumbnail!,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => const Center(
-                          child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                                AppTheme.primaryColor),
-                          ),
+                  if (controller.showControls.value)
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
-                        errorWidget: (context, url, error) => Center(
-                          child: Icon(
-                            Icons.error,
-                            color: Colors.white,
-                            size: 40.sp,
-                          ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.video_library,
-                          color: Colors.white,
-                          size: 40.sp,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              icon: Icon(
+                                controller.isPlaying.value
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                              onPressed: controller.togglePlayPause,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              controller.getFormattedPosition(),
+                              style: AppTextStyles.dataSmall.copyWith(
+                                color: Colors.white,
+                                fontSize: 11,
+                              ),
+                            ),
+                            Expanded(
+                              child: SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 2.5,
+                                  thumbShape: const RoundSliderThumbShape(
+                                    enabledThumbRadius: 5,
+                                  ),
+                                ),
+                                child: Slider(
+                                  value: controller.duration.value > 0
+                                      ? (controller.position.value /
+                                              controller.duration.value)
+                                          .clamp(0.0, 1.0)
+                                      : 0.0,
+                                  activeColor: AppColors.primary,
+                                  inactiveColor: Colors.white24,
+                                  onChanged: (v) {
+                                    controller.seekTo(
+                                      v * controller.duration.value,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                            Text(
+                              controller.getFormattedDuration(),
+                              style: AppTextStyles.dataSmall.copyWith(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              icon: Icon(
+                                controller.isMuted.value
+                                    ? Icons.volume_off_rounded
+                                    : Icons.volume_up_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              onPressed: controller.toggleMute,
+                            ),
+                          ],
                         ),
                       ),
-              ),
-              Container(
-                width: 60.w,
-                height: 60.w,
-                decoration: BoxDecoration(
-                  color: Colors.black.withAlpha(128), // 0.5 透明度
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.play_arrow,
-                  color: Colors.white,
-                  size: 40.sp,
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    });
-  }
+                    ),
+                ],
+              );
+            }
 
-  // 视频控制器
-  Widget _buildVideoControls() {
-    return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              Colors.black.withAlpha(204),
-              Colors.transparent,
-            ],
-          ),
-        ),
-        child: Row(
-          children: [
-            // 当前时间
-            Text(
-              controller.getFormattedPosition(),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 12.sp,
-              ),
-            ),
-
-            SizedBox(width: 8.w),
-
-            // 进度条
-            Expanded(
-              child: _buildProgressBar(),
-            ),
-
-            SizedBox(width: 8.w),
-
-            // 静音按钮
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: controller.toggleMute,
-                borderRadius: BorderRadius.circular(15.r),
-                child: Container(
-                  width: 30.w,
-                  height: 30.h,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    controller.isMuted.value
-                        ? Icons.volume_off
-                        : Icons.volume_up,
-                    color: Colors.white,
-                    size: 20.sp,
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                CachedNetworkImage(
+                  imageUrl: video.thumbnail ?? '',
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => Container(
+                    color: const Color(0xFF121216),
+                    child: const Icon(
+                      Icons.movie_outlined,
+                      color: Colors.white54,
+                      size: 40,
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ],
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.55),
+                      ],
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Material(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: controller.playVideo,
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.35),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if ((video.duration ?? 0) > 0)
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        Utils.formatDuration(
+                          Duration(seconds: video.duration!),
+                        ),
+                        style: AppTextStyles.dataSmall.copyWith(
+                          color: Colors.white,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
         ),
       ),
     );
   }
 
-  // 进度条
-  Widget _buildProgressBar() {
-    return Obx(() {
-      double value = 0.0;
-
-      if (controller.duration.value > 0) {
-        if (controller.isDraggingProgress.value) {
-          value = controller.dragProgress.value;
-        } else {
-          value = controller.position.value / controller.duration.value;
-        }
-      }
-
-      return SliderTheme(
-        data: SliderThemeData(
-          trackHeight: 3.h,
-          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 5.r),
-          overlayShape: RoundSliderOverlayShape(overlayRadius: 10.r),
-          activeTrackColor: AppTheme.primaryColor,
-          inactiveTrackColor: Colors.white.withAlpha(77), // 0.3 透明度
-          thumbColor: AppTheme.primaryColor,
-          overlayColor: AppTheme.primaryColor.withAlpha(77), // 0.3 透明度
-        ),
-        child: Slider(
-          value: value.clamp(0.0, 1.0),
-          onChanged: (value) {
-            if (controller.duration.value > 0) {
-              controller.updateDragProgress(value);
-            }
-          },
-          onChangeStart: (value) {
-            controller.startDraggingProgress(value);
-          },
-          onChangeEnd: (value) {
-            controller.endDraggingProgress();
-          },
-        ),
-      );
-    });
-  }
-
-  // 视频信息
-  Widget _buildVideoInfo() {
+  // ==================== 2. 视频信息卡 ====================
+  Widget _buildVideoMetaCard(BuildContext context) {
     final video = controller.video.value!;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
+    return StudioCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            video.title,
-            style: TextStyle(
-              fontSize: 18.sp,
-              fontWeight: FontWeight.bold,
-              color: Get.theme.colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: 8.h),
           Row(
             children: [
-              Icon(
-                Icons.videocam,
-                size: 16.sp,
-                color: Get.theme.colorScheme.onSurface.withAlpha(153),
-              ),
-              SizedBox(width: 4.w),
-              Text(
-                video.platform ?? '未知平台',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  color: Get.theme.colorScheme.onSurface.withAlpha(153),
+              if (video.platform != null && video.platform!.isNotEmpty) ...[
+                StudioStatusBadge(
+                  label: video.platform!,
+                  color: AppColors.primary,
                 ),
-              ),
-              SizedBox(width: 16.w),
-              Icon(
-                Icons.access_time,
-                size: 16.sp,
-                color: Get.theme.colorScheme.onSurface.withAlpha(153),
-              ),
-              SizedBox(width: 4.w),
-              Text(
-                video.formattedDuration,
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  color: Get.theme.colorScheme.onSurface.withAlpha(153),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          if (video.author != null) ...[
-            Row(
-              children: [
-                Icon(
-                  Icons.person,
-                  size: 16.sp,
-                  color: Get.theme.colorScheme.onSurface.withAlpha(153),
-                ),
-                SizedBox(width: 4.w),
-                Text(
-                  '作者: ${video.author}',
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: Get.theme.colorScheme.onSurface.withAlpha(153),
+                const SizedBox(width: 8),
+              ],
+              if (video.author != null && video.author!.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    video.author!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: context.appTextSecondary,
+                    ),
                   ),
                 ),
-              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            video.title,
+            style: AppTextStyles.titleMedium.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w700,
+              height: 1.35,
             ),
-          ],
-          SizedBox(height: 16.h),
-          Divider(
-            color: Get.theme.colorScheme.onSurface.withAlpha(26),
-            thickness: 1,
           ),
         ],
       ),
     );
   }
 
-  // 下载选项
-  Widget _buildDownloadOptions() {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
+  // ==================== 3. 清晰度与格式选择 ====================
+  Widget _buildOptionsCard(BuildContext context) {
+    final video = controller.video.value!;
+    final qualityLabels = video.qualities.isNotEmpty
+        ? video.qualities.map((q) => q.label).toSet().toList()
+        : const ['1080P', '720P', '480P'];
+    final formatLabels = video.formats.isNotEmpty
+        ? video.formats.map((f) => f.label).toSet().toList()
+        : const ['MP4', 'MKV', 'MP3'];
+
+    return StudioCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '下载选项',
-            style: TextStyle(
-              fontSize: 16.sp,
-              fontWeight: FontWeight.bold,
-              color: Get.theme.colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: 16.h),
-          // 清晰度选择
-          Text(
-            '清晰度',
-            style: TextStyle(
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w500,
-              color: Get.theme.colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          _buildQualityOptions(),
-          SizedBox(height: 16.h),
-          // 格式选择
-          Text(
-            '格式',
-            style: TextStyle(
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w500,
-              color: Get.theme.colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          _buildFormatOptions(),
-        ],
-      ),
-    );
-  }
-
-  // 清晰度选项
-  Widget _buildQualityOptions() {
-    return Obx(() {
-      return Wrap(
-        spacing: 8.w,
-        runSpacing: 8.h,
-        children: [
-          _buildOptionButton(
-            label: '1080P',
-            isSelected: controller.selectedQuality.value == '1080P',
-            onTap: () => controller.setQuality('1080P'),
-          ),
-          _buildOptionButton(
-            label: '720P',
-            isSelected: controller.selectedQuality.value == '720P',
-            onTap: () => controller.setQuality('720P'),
-          ),
-          _buildOptionButton(
-            label: '480P',
-            isSelected: controller.selectedQuality.value == '480P',
-            onTap: () => controller.setQuality('480P'),
-          ),
-        ],
-      );
-    });
-  }
-
-  // 格式选项
-  Widget _buildFormatOptions() {
-    return Obx(() {
-      return Wrap(
-        spacing: 8.w,
-        runSpacing: 8.h,
-        children: [
-          _buildOptionButton(
-            label: 'MP4',
-            isSelected: controller.selectedFormat.value == 'MP4',
-            onTap: () => controller.setFormat('MP4'),
-          ),
-          _buildOptionButton(
-            label: 'MKV',
-            isSelected: controller.selectedFormat.value == 'MKV',
-            onTap: () => controller.setFormat('MKV'),
-          ),
-          _buildOptionButton(
-            label: 'MP3',
-            isSelected: controller.selectedFormat.value == 'MP3',
-            onTap: () => controller.setFormat('MP3'),
-          ),
-        ],
-      );
-    });
-  }
-
-  // 选项按钮
-  Widget _buildOptionButton({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: 16.w,
-          vertical: 10.h,
-        ),
-        decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: const [
-                    AppTheme.primaryColor,
-                    AppTheme.accentColor,
-                  ],
-                )
-              : null,
-          color: isSelected ? null : Get.theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(12.r),
-          border: isSelected
-              ? null
-              : Border.all(
-                  color: Get.theme.colorScheme.onSurface.withAlpha(26),
-                ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppTheme.primaryColor.withAlpha(77),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : Get.theme.colorScheme.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // 操作按钮
-  Widget _buildActionButtons() {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
-      child: Column(
-        children: [
-          SizedBox(height: 12.h),
-          // 下载按钮
-          SizedBox(
-            width: double.infinity,
-            child: Obx(() {
-              return ElevatedButton(
-                onPressed: controller.isDownloading.value
-                    ? null
-                    : controller.downloadVideo,
-                style: ElevatedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(vertical: 12.h),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                  backgroundColor: AppTheme.primaryColor,
-                ),
-                child: controller.isDownloading.value
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 20.w,
-                            height: 20.w,
-                            child: CircularProgressIndicator(
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                              strokeWidth: 2.w,
-                            ),
-                          ),
-                          SizedBox(width: 8.w),
-                          Text(
-                            '正在下载...',
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      )
-                    : Text(
-                        '开始下载',
-                        style: TextStyle(
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-              );
-            }),
-          ),
-          SizedBox(height: 12.h),
-          // 转换按钮
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Get.toNamed('/convert'),
-              style: ElevatedButton.styleFrom(
-                padding: EdgeInsets.symmetric(vertical: 12.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                backgroundColor: Colors.deepPurple,
-              ),
+          if (controller.isParsing.value)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.transform,
-                    size: 20.sp,
-                    color: Colors.white,
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(width: 8.w),
+                  const SizedBox(width: 8),
                   Text(
-                    '视频格式转换',
-                    style: TextStyle(
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                    '正在解析可用画质与播放流...',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.primary,
                     ),
                   ),
                 ],
               ),
             ),
+          Text(
+            '清晰度',
+            style: AppTextStyles.titleSmall.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          SizedBox(height: 12.h),
+          const SizedBox(height: AppSpacing.sm),
+          Obx(() {
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: qualityLabels.map((label) {
+                final selected = controller.selectedQuality.value == label;
+                return _buildOptionChip(
+                  context: context,
+                  label: label,
+                  isSelected: selected,
+                  onTap: () => controller.setQuality(label),
+                );
+              }).toList(),
+            );
+          }),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            '封装格式',
+            style: AppTextStyles.titleSmall.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Obx(() {
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: formatLabels.map((label) {
+                final selected = controller.selectedFormat.value == label;
+                return _buildOptionChip(
+                  context: context,
+                  label: label,
+                  isSelected: selected,
+                  onTap: () => controller.setFormat(label),
+                );
+              }).toList(),
+            );
+          }),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOptionChip({
+    required BuildContext context,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: AppSpacing.durationFast,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.14)
+              : (isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : context.appBorder,
+            width: isSelected ? 1.4 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.dataSmall.copyWith(
+            color: isSelected ? AppColors.primary : context.appTextPrimary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==================== 4. 吸底下载操作栏 ====================
+  Widget _buildStickyBottomBar(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pagePaddingHorizontal,
+        AppSpacing.md,
+        AppSpacing.pagePaddingHorizontal,
+        AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: context.appBorder, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            IconButton.outlined(
+              tooltip: '格式转换',
+              onPressed: () => Get.toNamed(Routes.CONVERT),
+              icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+              style: IconButton.styleFrom(
+                side: BorderSide(color: context.appBorder),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                minimumSize: const Size(46, 46),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Obx(() {
+                final q = controller.selectedQuality.value;
+                final f = controller.selectedFormat.value;
+                return StudioPrimaryButton(
+                  height: 46,
+                  label: controller.isDownloading.value
+                      ? '正在加入队列...'
+                      : '下载 · $f · $q',
+                  icon: Icons.download_rounded,
+                  isLoading: controller.isDownloading.value,
+                  onPressed: controller.downloadVideo,
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }

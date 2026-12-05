@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-// 临时使用存根实现，避免编译错误
-import 'ffmpeg_stub.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+import 'package:ffmpeg_kit_flutter_new/stream_information.dart';
 import 'package:path/path.dart' as path;
 import 'package:tubesavely/app/utils/logger.dart';
 import 'video_processing_service.dart';

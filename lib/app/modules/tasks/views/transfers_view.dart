@@ -3,11 +3,13 @@ import 'package:get/get.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../theme/app_text_styles.dart';
+import '../../history/controllers/history_controller.dart';
 import '../../history/views/history_view.dart';
 import '../controllers/tasks_controller.dart';
 import 'tasks_view.dart';
 
-/// 移动端统一传输中心视图 (Option A: 整合下载任务与已完成历史)
+/// 移动端统一传输中心视图 (进行中任务 + 已完成历史)
 class TransfersView extends StatefulWidget {
   const TransfersView({super.key});
 
@@ -15,14 +17,24 @@ class TransfersView extends StatefulWidget {
   State<TransfersView> createState() => _TransfersViewState();
 }
 
-class _TransfersViewState extends State<TransfersView> with SingleTickerProviderStateMixin {
+class _TransfersViewState extends State<TransfersView>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TasksController _tasksController = Get.find<TasksController>();
+  final HistoryController _historyController = Get.find<HistoryController>();
+  int _currentTab = 0;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.index != _currentTab) {
+        setState(() {
+          _currentTab = _tabController.index;
+        });
+      }
+    });
   }
 
   @override
@@ -37,17 +49,38 @@ class _TransfersViewState extends State<TransfersView> with SingleTickerProvider
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: _buildSegmentedHeader(context, isDark),
         centerTitle: true,
-        elevation: 0,
-        backgroundColor: theme.scaffoldBackgroundColor,
+        actions: [
+          Obx(() {
+            final isEditing = _currentTab == 0
+                ? _tasksController.isEditing.value
+                : _historyController.isEditing.value;
+            return IconButton(
+              tooltip: isEditing ? '完成管理' : '批量管理',
+              icon: Icon(
+                isEditing ? Icons.check_rounded : Icons.checklist_rounded,
+                size: 21,
+                color: isEditing ? AppColors.primary : context.appTextPrimary,
+              ),
+              onPressed: () {
+                if (_currentTab == 0) {
+                  _tasksController.toggleEditMode();
+                } else {
+                  _historyController.toggleEditMode();
+                }
+              },
+            );
+          }),
+        ],
       ),
       body: TabBarView(
         controller: _tabController,
         children: const [
-          TasksView(),
-          HistoryView(),
+          TasksView(embedded: true),
+          HistoryView(embedded: true),
         ],
       ),
     );
@@ -55,14 +88,15 @@ class _TransfersViewState extends State<TransfersView> with SingleTickerProvider
 
   Widget _buildSegmentedHeader(BuildContext context, bool isDark) {
     return Container(
+      width: 220,
       height: 36,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        color: isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5),
         borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-          width: 0.8,
+          color: context.appBorder,
+          width: 1,
         ),
       ),
       child: TabBar(
@@ -70,49 +104,21 @@ class _TransfersViewState extends State<TransfersView> with SingleTickerProvider
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
         indicator: BoxDecoration(
-          color: AppColors.primary,
+          gradient: AppColors.primaryGradient,
           borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.25),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
         ),
         labelColor: Colors.white,
-        unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-        unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+        unselectedLabelColor: context.appTextSecondary,
+        labelStyle: AppTextStyles.labelMedium.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: AppTextStyles.labelMedium,
         tabs: [
           Obx(() {
-            final activeCount = _tasksController.downloadTasks
-                .where((t) => t.status.index <= 2)
-                .length;
-            return Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('下载中'),
-                  if (activeCount > 0) ...[
-                    const SizedBox(width: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$activeCount',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
+            final count = _tasksController.downloadingTasksCount;
+            return Tab(text: count > 0 ? '进行中 ($count)' : '进行中');
           }),
-          const Tab(text: '已完成'),
+          const Tab(text: '历史记录'),
         ],
       ),
     );

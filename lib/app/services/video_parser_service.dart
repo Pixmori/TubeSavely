@@ -317,6 +317,73 @@ class VideoParserService extends GetxService {
             if (json['code'] == 0 && json['data'] != null) {
               final data = json['data'];
               final idStr = (bvid ?? aid)!;
+              final List<VideoQuality> qualities = [];
+              final List<VideoFormat> formats = [];
+
+              final cid = data['cid'] ??
+                  (data['pages'] is List && (data['pages'] as List).isNotEmpty
+                      ? data['pages'][0]['cid']
+                      : null);
+              if (cid != null) {
+                try {
+                  final playApi =
+                      'https://api.bilibili.com/x/player/playurl?$queryParam&cid=$cid&qn=64&fnval=1&platform=html5&high_quality=1';
+                  final playResp = await http.get(Uri.parse(playApi), headers: {
+                    'User-Agent':
+                        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Referer': 'https://www.bilibili.com/video/$idStr',
+                  }).timeout(const Duration(seconds: 6));
+
+                  if (playResp.statusCode == 200) {
+                    final playJson = jsonDecode(playResp.body);
+                    if (playJson['code'] == 0 && playJson['data'] != null) {
+                      final playData = playJson['data'];
+                      final durl = playData['durl'];
+                      if (durl is List && durl.isNotEmpty) {
+                        final first = durl.first;
+                        final streamUrl = first['url']?.toString() ?? '';
+                        if (streamUrl.isNotEmpty) {
+                          final qn = _number(playData['quality']) ?? 64;
+                          final qLabel = qn >= 80
+                              ? '1080P'
+                              : qn >= 64
+                                  ? '720P'
+                                  : qn >= 32
+                                      ? '480P'
+                                      : '360P';
+                          final h = qn >= 80
+                              ? 1080
+                              : qn >= 64
+                                  ? 720
+                                  : qn >= 32
+                                      ? 480
+                                      : 360;
+                          final w = (h * 16 / 9).round();
+                          final size = _number(first['size']);
+                          qualities.add(VideoQuality(
+                            label: qLabel,
+                            height: h,
+                            width: w,
+                            bitrate: 0,
+                            url: streamUrl,
+                          ));
+                          formats.add(VideoFormat(
+                            label: 'MP4',
+                            mimeType: 'video/mp4',
+                            url: streamUrl,
+                            fileSize: size,
+                            width: w,
+                            height: h,
+                          ));
+                        }
+                      }
+                    }
+                  }
+                } catch (e) {
+                  Logger.w('Bilibili playurl error: $e');
+                }
+              }
+
               return VideoModel(
                 id: idStr,
                 title: data['title'] ?? 'Bilibili Video',
@@ -328,6 +395,8 @@ class VideoParserService extends GetxService {
                     ? 'https://space.bilibili.com/${data['owner']['mid']}'
                     : null,
                 duration: _number(data['duration']),
+                qualities: qualities,
+                formats: formats,
                 createdAt: DateTime.now(),
               );
             }

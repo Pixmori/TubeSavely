@@ -7,6 +7,8 @@ import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_repository.dart';
+import 'package:tubesavely/app/routes/app_pages.dart';
+import 'package:tubesavely/app/services/user_service.dart';
 import 'package:tubesavely/app/services/video_parser_service.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/utils/utils.dart';
@@ -25,6 +27,9 @@ class VideoDetailController extends GetxController {
   // 选中的清晰度和格式
   final RxString selectedQuality = '1080P'.obs;
   final RxString selectedFormat = 'MP4'.obs;
+
+  // 解析状态
+  final RxBool isParsing = false.obs;
 
   // 下载状态
   final RxBool isDownloading = false.obs;
@@ -85,6 +90,11 @@ class VideoDetailController extends GetxController {
       if (video.value!.formats.isNotEmpty) {
         selectedFormat.value = video.value!.formats.first.label;
       }
+
+      // 若来自热门榜单/历史且尚未解析出流地址，自动尝试解析
+      if (video.value!.formats.isEmpty && video.value!.qualities.isEmpty) {
+        ensureParsed(silent: true);
+      }
     }
 
     // 定时更新播放状态和进度
@@ -136,15 +146,82 @@ class VideoDetailController extends GetxController {
     selectedFormat.value = format;
   }
 
+  bool _isDirectMediaUrl(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('.mp4') ||
+        lower.contains('.m3u8') ||
+        lower.contains('.webm') ||
+        lower.contains('.mp3') ||
+        lower.contains('.m4a');
+  }
+
+  /// 确保当前视频已解析出可用流与格式
+  Future<bool> ensureParsed({bool silent = false}) async {
+    final current = video.value;
+    if (current == null) return false;
+
+    if (current.formats.isNotEmpty ||
+        current.qualities.isNotEmpty ||
+        _isDirectMediaUrl(current.url)) {
+      return true;
+    }
+
+    if (isParsing.value) return false;
+    try {
+      isParsing.value = true;
+      final parsed = await _videoRepository.parseVideo(current.url);
+      if (parsed != null &&
+          (parsed.formats.isNotEmpty || parsed.qualities.isNotEmpty)) {
+        video.value = parsed;
+        if (parsed.qualities.isNotEmpty) {
+          selectedQuality.value = parsed.qualities.first.label;
+        }
+        if (parsed.formats.isNotEmpty) {
+          selectedFormat.value = parsed.formats.first.label;
+        }
+        return true;
+      }
+      if (!silent) {
+        final loggedIn = Get.find<UserService>().isLoggedIn.value;
+        Utils.showSnackbar(
+          '解析提示',
+          loggedIn ? '暂未获取到可用视频流，请稍后重试' : '请先登录后再解析此平台视频',
+          isError: true,
+        );
+      }
+      return false;
+    } catch (e) {
+      Logger.e('自动解析视频失败: $e');
+      if (!silent) {
+        Utils.showSnackbar('错误', '解析视频失败: $e', isError: true);
+      }
+      return false;
+    } finally {
+      isParsing.value = false;
+    }
+  }
+
   // 下载视频
   Future<void> downloadVideo() async {
+    Logger.d('downloadVideo tapped: ${video.value?.title}');
     if (video.value == null) {
       Utils.showSnackbar('错误', '视频信息不完整', isError: true);
       return;
     }
 
+    final userService = Get.find<UserService>();
+    if (!userService.isLoggedIn.value) {
+      Utils.showSnackbar('需要登录', '请先登录后再下载视频', isError: true);
+      Get.toNamed(Routes.LOGIN);
+      return;
+    }
+
     try {
       isDownloading.value = true;
+
+      // 若是未解析的榜单/网页链接，先解析真实流信息再下载
+      final parsedOk = await ensureParsed();
+      if (!parsedOk) return;
 
       final task = await _downloadRepository.addDownloadTask(
         video.value!,
@@ -156,10 +233,9 @@ class VideoDetailController extends GetxController {
         // 添加到下载历史
         await _videoRepository.addToDownloadHistory(video.value!);
 
-        Utils.showSnackbar('成功', '已添加到下载队列');
-
-        // 返回上一页
+        // 先返回上一页再弹出提示，避免 Get.back() 误关掉刚弹出的 Snackbar
         Get.back();
+        Utils.showSnackbar('成功', '已添加到下载队列');
       } else {
         Utils.showSnackbar('错误', '创建下载任务失败', isError: true);
       }
@@ -197,7 +273,16 @@ class VideoDetailController extends GetxController {
     try {
       Logger.d('开始播放视频: ${video.value!.title}');
 
-      // 获取直接可播放的视频URL（不是YouTube页面URL）
+      // 若尚未解析出流地址，先自动解析
+      if (video.value!.formats.isEmpty &&
+          video.value!.qualities.isEmpty &&
+          !_isDirectMediaUrl(video.value!.url)) {
+        Utils.showSnackbar('提示', '正在解析视频播放流...');
+        final ok = await ensureParsed();
+        if (!ok) return;
+      }
+
+      // 获取直接可播放的视频URL（不是网页URL）
       String videoUrl = '';
 
       // 检查是否有直接可播放的格式

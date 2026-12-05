@@ -174,6 +174,19 @@ class VideoPlayerService extends GetxService {
         // 对于YouTube链接，我们需要确保每次都重新加载
         // 使用普通的Media构造函数，但确保每次都是新的实例
         await _player!.open(Media(url));
+      } else if (url.contains('bilivideo.') ||
+          url.contains('bilibili.com') ||
+          video?.platform?.toLowerCase() == 'bilibili') {
+        await _player!.open(
+          Media(
+            url,
+            httpHeaders: {
+              'User-Agent':
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              'Referer': 'https://www.bilibili.com/',
+            },
+          ),
+        );
       } else {
         // 对于其他链接，使用普通的Media构造函数
         await _player!.open(Media(url));

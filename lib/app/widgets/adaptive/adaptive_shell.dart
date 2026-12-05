@@ -77,7 +77,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: widget.title != null || widget.actions != null
           ? AppBar(
               title: widget.title != null

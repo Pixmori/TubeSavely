@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
+  ffmpeg_kit_flutter_new
   flutter_secure_storage_windows
   media_kit_libs_windows_video
   url_launcher_windows

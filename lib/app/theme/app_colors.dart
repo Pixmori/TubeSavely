@@ -53,44 +53,43 @@ class AppColors {
   static const Color primaryLight20 = Color(0x33E11D48);  // 20%
   static const Color primaryLight25 = Color(0x40E11D48);  // 25%
 
-  // ==================== 浅色表面层级 (Light Surfaces) ====================
-  static const Color _lightBackground = Color(0xFFF8FAFC);         // Slate-50 基底
+  // ==================== 浅色表面层级 (Alabaster Studio) ====================
+  static const Color _lightBackground = Color(0xFFFAFAFA);         // Alabaster 基底
   static const Color _lightSurface = Color(0xFFFFFFFF);            // 纯白主卡片
-  static const Color _lightSurfaceContainerLow = Color(0xFFF1F5F9); // Slate-100 次级区域
-  static const Color _lightSurfaceVariant = Color(0xFFF1F5F9);     // 兼容原属性
-  static const Color _lightSurfaceContainer = Color(0xFFE2E8F0);    // Slate-200 边框/输入框衬底
-  static const Color _lightSurfaceContainerHigh = Color(0xFFCBD5E1);
+  static const Color _lightSurfaceContainerLow = Color(0xFFF4F4F5); // Zinc-100 次级区域
+  static const Color _lightSurfaceVariant = Color(0xFFF4F4F5);     // 兼容原属性
+  static const Color _lightSurfaceContainer = Color(0xFFE4E4E7);    // Zinc-200 边框/输入框衬底
+  static const Color _lightSurfaceContainerHigh = Color(0xFFD4D4D8);
 
   static const Color _lightOnPrimary = Color(0xFFFFFFFF);
-  static const Color _lightOnBackground = Color(0xFF0F172A);
-  static const Color _lightOnSurface = Color(0xFF1E293B);
-  static const Color _lightOnSurfaceVariant = Color(0xFF64748B);
-  static const Color _lightTextPrimary = Color(0xFF0F172A);        // Slate-900
-  static const Color _lightTextSecondary = Color(0xFF64748B);      // Slate-500
-  static const Color _lightTextTertiary = Color(0xFF94A3B8);       // Slate-400
-  static const Color _lightBorder = Color(0xFFE2E8F0);             // Slate-200
-  static const Color _lightBorderSubtle = Color(0xFFF1F5F9);
-  static const Color _lightDivider = Color(0xFFE2E8F0);
+  static const Color _lightOnBackground = Color(0xFF09090B);
+  static const Color _lightOnSurface = Color(0xFF18181B);
+  static const Color _lightOnSurfaceVariant = Color(0xFF71717A);
+  static const Color _lightTextPrimary = Color(0xFF09090B);        // Zinc-950
+  static const Color _lightTextSecondary = Color(0xFF71717A);      // Zinc-500
+  static const Color _lightTextTertiary = Color(0xFFA1A1AA);       // Zinc-400
+  static const Color _lightBorder = Color(0xFFE4E4E7);             // Zinc-200
+  static const Color _lightBorderSubtle = Color(0xFFF4F4F5);
+  static const Color _lightDivider = Color(0xFFE4E4E7);
 
-  // ==================== 深色表面层级 (Dark Surfaces) ====================
-  // 采用深黑岩系（Deep Void Slate）代替原灰，彻底告别沉闷浑浊感
-  static const Color _darkBackground = Color(0xFF0B0F19);          // 深邃太空灰底
-  static const Color _darkSurface = Color(0xFF151D2C);             // 主卡片表面
-  static const Color _darkSurfaceContainerLow = Color(0xFF101724); // 凹陷次级区域
-  static const Color _darkSurfaceVariant = Color(0xFF1E293B);      // 兼容原属性
-  static const Color _darkSurfaceContainer = Color(0xFF1E293B);    // 浮动卡片/控件
-  static const Color _darkSurfaceContainerHigh = Color(0xFF273549);
+  // ==================== 深色表面层级 (Obsidian Studio) ====================
+  static const Color _darkBackground = Color(0xFF09090B);          // Obsidian 纯粹暗黑基底
+  static const Color _darkSurface = Color(0xFF121216);             // 主卡片表面
+  static const Color _darkSurfaceContainerLow = Color(0xFF101014); // 凹陷次级区域
+  static const Color _darkSurfaceVariant = Color(0xFF1A1A22);      // 兼容原属性
+  static const Color _darkSurfaceContainer = Color(0xFF1A1A22);    // 浮动卡片/控件
+  static const Color _darkSurfaceContainerHigh = Color(0xFF27272A);
 
   static const Color _darkOnPrimary = Color(0xFFFFFFFF);
-  static const Color _darkOnBackground = Color(0xFFF8FAFC);
-  static const Color _darkOnSurface = Color(0xFFE2E8F0);
-  static const Color _darkOnSurfaceVariant = Color(0xFF94A3B8);
-  static const Color _darkTextPrimary = Color(0xFFF8FAFC);         // Slate-50
-  static const Color _darkTextSecondary = Color(0xFF94A3B8);       // Slate-400
-  static const Color _darkTextTertiary = Color(0xFF64748B);        // Slate-500
-  static const Color _darkBorder = Color(0xFF1E293B);              // Slate-800
-  static const Color _darkBorderSubtle = Color(0xFF162032);
-  static const Color _darkDivider = Color(0xFF1E293B);
+  static const Color _darkOnBackground = Color(0xFFFAFAFA);
+  static const Color _darkOnSurface = Color(0xFFF4F4F5);
+  static const Color _darkOnSurfaceVariant = Color(0xFFA1A1AA);
+  static const Color _darkTextPrimary = Color(0xFFFAFAFA);         // Zinc-50
+  static const Color _darkTextSecondary = Color(0xFFA1A1AA);       // Zinc-400
+  static const Color _darkTextTertiary = Color(0xFF71717A);        // Zinc-500
+  static const Color _darkBorder = Color(0xFF27272A);              // Zinc-800
+  static const Color _darkBorderSubtle = Color(0xFF1E1E24);
+  static const Color _darkDivider = Color(0xFF27272A);
 
   // ==================== 渐变 (Gradients) ====================
   static const LinearGradient primaryGradient = LinearGradient(

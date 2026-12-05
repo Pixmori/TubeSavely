@@ -1,4 +1,7 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:open_file/open_file.dart';
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../services/download_service.dart';
@@ -175,5 +178,40 @@ class TasksController extends GetxController {
       task.status == DownloadStatus.failed || 
       task.status == DownloadStatus.canceled
     ).length;
+  }
+
+  /// 全部暂停
+  Future<void> pauseAll() async {
+    final active = downloadTasks.where((t) =>
+        t.status == DownloadStatus.downloading ||
+        t.status == DownloadStatus.pending);
+    for (final t in active) {
+      await _downloadRepository.pauseDownloadTask(t.id);
+    }
+  }
+
+  /// 全部继续
+  Future<void> resumeAll() async {
+    final paused = downloadTasks.where((t) =>
+        t.status == DownloadStatus.paused || t.status == DownloadStatus.failed);
+    for (final t in paused) {
+      await _downloadRepository.resumeDownloadTask(t.id);
+    }
+  }
+
+  /// 打开本地已下载文件
+  Future<void> openTaskFile(DownloadTaskModel task) async {
+    final path = task.savePath;
+    if (path == null || path.isEmpty || !File(path).existsSync()) {
+      Utils.showSnackbar('提示', '本地文件不存在或已被移动', isError: true);
+      return;
+    }
+    await OpenFile.open(path);
+  }
+
+  /// 复制原链接（便于分享）
+  Future<void> copyTaskLink(DownloadTaskModel task) async {
+    await Clipboard.setData(ClipboardData(text: task.url));
+    Utils.showSnackbar('已复制', '视频链接已复制到剪贴板');
   }
 }

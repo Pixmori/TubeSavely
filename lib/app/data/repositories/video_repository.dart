@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 import '../models/video_model.dart';
 import '../providers/api_provider.dart';
 import '../providers/storage_provider.dart';
@@ -166,80 +168,145 @@ class VideoRepository {
     }
   }
 
-  // 获取热门视频
+  // 获取热门/示例视频（优先拉取公开热门榜单 -> 真实历史记录 -> 公开示例兜底）
   Future<List<VideoModel>> getTrendingVideos() async {
     try {
-      final response = await _apiProvider.getTrendingVideos();
-      if (response.status.isOk) {
-        return (response.body as List)
-            .map((item) => VideoModel.fromJson(item))
-            .toList();
+      final publicTrending = await _fetchBilibiliPopular();
+      if (publicTrending.isNotEmpty) {
+        return publicTrending;
+      }
+    } catch (e) {
+      Logger.w('Public trending fetch failed, falling back: $e');
+    }
+
+    try {
+      // 1. 已登录时拉取服务端真实历史记录
+      final token = await _storageProvider.getUserToken();
+      if (token != null && token.isNotEmpty) {
+        final remoteHistory = await getVideoHistory(limit: 10);
+        if (remoteHistory.isNotEmpty) {
+          return remoteHistory;
+        }
       }
 
-      // 如果API调用失败，返回模拟数据
-      return _getMockTrendingVideos();
+      // 2. 其次读取本地真实下载/解析历史
+      final localHistory = _storageProvider.getDownloadHistory();
+      if (localHistory.isNotEmpty) {
+        return localHistory.take(10).toList();
+      }
     } catch (e) {
-      Logger.e('Error getting trending videos: $e');
-      // 返回模拟数据
-      return _getMockTrendingVideos();
+      Logger.e('Error loading real recent videos: $e');
     }
+
+    // 3. 兜底返回真实可访问的公开示例
+    return _getRealSampleVideos();
   }
 
-  // 获取模拟热门视频数据
-  List<VideoModel> _getMockTrendingVideos() {
+  /// 从 Bilibili 公开热门榜单接口获取实时热门视频
+  Future<List<VideoModel>> _fetchBilibiliPopular() async {
+    final uri = Uri.parse(
+      'https://api.bilibili.com/x/web-interface/popular?ps=10&pn=1',
+    );
+    final res = await http
+        .get(uri, headers: const {'User-Agent': 'Mozilla/5.0'})
+        .timeout(const Duration(seconds: 6));
+
+    if (res.statusCode != 200) return [];
+    final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+    if (decoded is! Map<String, dynamic> || decoded['code'] != 0) return [];
+
+    final list = decoded['data']?['list'];
+    if (list is! List) return [];
+
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map((item) {
+          final bvid = item['bvid']?.toString() ?? '';
+          final title = item['title']?.toString() ?? '';
+          final rawPic = item['pic']?.toString() ?? '';
+          final pic = rawPic.startsWith('http://')
+              ? rawPic.replaceFirst('http://', 'https://')
+              : rawPic;
+          final owner = item['owner'];
+          final author =
+              owner is Map ? owner['name']?.toString() : null;
+          final duration = item['duration'] is int
+              ? item['duration'] as int
+              : int.tryParse(item['duration']?.toString() ?? '');
+          return VideoModel(
+            id: bvid.isNotEmpty ? bvid : (item['aid']?.toString() ?? ''),
+            title: title,
+            url: bvid.isNotEmpty ? 'https://www.bilibili.com/video/$bvid' : '',
+            platform: 'Bilibili',
+            thumbnail: pic,
+            author: author,
+            duration: duration,
+            qualities: const [],
+            formats: const [],
+          );
+        })
+        .where((v) => v.url.isNotEmpty && v.title.isNotEmpty)
+        .toList();
+  }
+
+  // 真实可访问的公开示例媒体（含直链 MP4 与真实 YouTube 示例）
+  List<VideoModel> _getRealSampleVideos() {
     return [
       VideoModel(
-        id: '1',
-        title: '如何使用Flutter构建跨平台应用',
-        url: 'https://www.youtube.com/watch?v=example1',
+        id: 'sample_bbb_mp4',
+        title: 'Big Buck Bunny (MP4 直链示例)',
+        url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+        platform: 'Direct',
+        thumbnail: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+        author: 'Blender Foundation',
+        duration: 10,
+        qualities: [
+          VideoQuality(
+            label: '480P',
+            width: 640,
+            height: 360,
+            bitrate: 800000,
+            url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+          ),
+        ],
+        formats: [
+          VideoFormat(
+            label: 'MP4',
+            mimeType: 'video/mp4',
+            url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+          ),
+        ],
+      ),
+      VideoModel(
+        id: 'aqz-KE-bpKQ',
+        title: 'Big Buck Bunny 60fps 4K (Blender Open Movie)',
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
         platform: 'YouTube',
-        thumbnail: 'https://i.ytimg.com/vi/example1/maxresdefault.jpg',
-        author: 'Flutter官方',
-        duration: 1245, // 20:45
+        thumbnail: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+        author: 'Blender Foundation',
+        duration: 634,
         qualities: [],
         formats: [],
       ),
       VideoModel(
-        id: '2',
-        title: '2023年最受欢迎的10款手机评测',
-        url: 'https://www.youtube.com/watch?v=example2',
+        id: 'M7lc1UVf-VE',
+        title: 'YouTube Developers Live: Embedded Player Demo',
+        url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
         platform: 'YouTube',
-        thumbnail: 'https://i.ytimg.com/vi/example2/maxresdefault.jpg',
-        author: '数码评测',
-        duration: 1532, // 25:32
+        thumbnail: 'https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg',
+        author: 'Google for Developers',
+        duration: 1353,
         qualities: [],
         formats: [],
       ),
       VideoModel(
-        id: '3',
-        title: '学习Dart语言的完整指南 - 从入门到精通',
-        url: 'https://www.bilibili.com/video/example3',
-        platform: 'Bilibili',
-        thumbnail: 'https://i0.hdslb.com/bfs/archive/example3.jpg',
-        author: '编程学习',
-        duration: 3600, // 60:00
-        qualities: [],
-        formats: [],
-      ),
-      VideoModel(
-        id: '4',
-        title: '如何提高工作效率 - 时间管理技巧分享',
-        url: 'https://www.youtube.com/watch?v=example4',
+        id: 'jNQXAC9IVRw',
+        title: 'Me at the zoo',
+        url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
         platform: 'YouTube',
-        thumbnail: 'https://i.ytimg.com/vi/example4/maxresdefault.jpg',
-        author: '个人成长',
-        duration: 845, // 14:05
-        qualities: [],
-        formats: [],
-      ),
-      VideoModel(
-        id: '5',
-        title: '2023年最佳旅游目的地推荐',
-        url: 'https://www.bilibili.com/video/example5',
-        platform: 'Bilibili',
-        thumbnail: 'https://i0.hdslb.com/bfs/archive/example5.jpg',
-        author: '旅行日记',
-        duration: 1120, // 18:40
+        thumbnail: 'https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg',
+        author: 'jawed',
+        duration: 19,
         qualities: [],
         formats: [],
       ),
