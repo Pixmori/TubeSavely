@@ -225,7 +225,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
                 const SizedBox(width: 6),
                 InkWell(
                   onTap: () async {
-                    final result = await FilePicker.platform.getDirectoryPath(
+                    final result = await FilePicker.getDirectoryPath(
                       initialDirectory: _cacheDir,
                       lockParentWindow: true,
                     );
@@ -438,9 +438,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
     return DropdownButtonHideUnderline(
       child: DropdownButton2<String>(
-        value: items.contains(value) ? value : items.first,
+        valueListenable:
+            ValueNotifier<String?>(items.contains(value) ? value : items.first),
         items: items
-            .map((item) => DropdownMenuItem<String>(
+            .map((item) => DropdownItem<String>(
                   value: item,
                   child: Text(
                     item,

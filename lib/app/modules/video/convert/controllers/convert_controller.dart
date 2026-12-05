@@ -68,7 +68,7 @@ class ConvertController extends GetxController {
   // 选择视频文件
   Future<void> pickVideoFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.video,
         allowMultiple: true,
       );

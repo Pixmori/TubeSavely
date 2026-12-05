@@ -33,7 +33,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
 
   Future<void> _pickVideoFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         dialogTitle: 'pick_video'.tr,
         type: FileType.custom,
         allowedExtensions: [
@@ -256,9 +256,9 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
 
       return DropdownButtonHideUnderline(
         child: DropdownButton2<CompressPreset>(
-          value: currentPreset,
+          valueListenable: ValueNotifier<CompressPreset?>(currentPreset),
           items: [
-            DropdownMenuItem(
+            DropdownItem(
               value: CompressPreset.balanced,
               child: Text(
                 'preset_quick'.tr,
@@ -269,7 +269,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                 ),
               ),
             ),
-            DropdownMenuItem(
+            DropdownItem(
               value: CompressPreset.quality,
               child: Text(
                 'preset_normal'.tr,
@@ -280,7 +280,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                 ),
               ),
             ),
-            DropdownMenuItem(
+            DropdownItem(
               value: CompressPreset.small,
               child: Text(
                 'preset_extreme'.tr,
@@ -291,7 +291,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                 ),
               ),
             ),
-            DropdownMenuItem(
+            DropdownItem(
               value: CompressPreset.targetSize,
               child: Text(
                 'preset_custom'.tr,

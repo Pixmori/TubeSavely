@@ -51,7 +51,7 @@ class CompressController extends GetxController {
 
   /// 更改输出目录
   Future<void> chooseOutputDir() async {
-    final selectedDir = await FilePicker.platform.getDirectoryPath();
+    final selectedDir = await FilePicker.getDirectoryPath();
     if (selectedDir != null && selectedDir.isNotEmpty) {
       outputDir.value = selectedDir;
       config.value = config.value.copyWith(customOutputDir: selectedDir);
@@ -106,7 +106,7 @@ class CompressController extends GetxController {
   /// 从文件管理器选择一个或多个视频
   Future<void> pickVideos() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.video,
         allowMultiple: true,
       );

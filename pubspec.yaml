@@ -67,15 +67,15 @@ dependencies:
   media_kit_libs_video: ^1.0.1
   # ffmpeg_kit_flutter: ^6.0.3  # 暂时注释掉，等待修复
   # image_gallery_saver: 1.7.1
-  file_picker: ^10.1.7
+  file_picker: ^11.0.3
   open_file: ^3.3.2
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
   webview_flutter: ^4.7.0
   in_app_review: ^2.0.9
   crypto: ^3.0.3
   shake_animation_widget: ^3.0.4
-  dropdown_button2: ^2.3.9
-  sign_in_with_apple: ^7.0.1
+  dropdown_button2: ^4.0.0
+  sign_in_with_apple: ^8.2.0
   google_sign_in: ^6.2.1
   volume_controller: ^3.3.3
 #  share_plus: ^7.2.1

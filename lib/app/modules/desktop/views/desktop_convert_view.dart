@@ -38,7 +38,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
 
   Future<void> _pickVideoFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         dialogTitle: 'pick_video'.tr,
         type: FileType.custom,
         allowedExtensions: [
@@ -172,9 +172,9 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   Widget _buildFormatDropdown() {
     return DropdownButtonHideUnderline(
       child: DropdownButton2<String>(
-        value: _targetFormat,
+        valueListenable: ValueNotifier<String?>(_targetFormat),
         items: _formats
-            .map((item) => DropdownMenuItem<String>(
+            .map((item) => DropdownItem<String>(
                   value: item,
                   child: Text(
                     item,
