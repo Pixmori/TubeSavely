@@ -74,7 +74,7 @@ dependencies:
   in_app_review: ^2.0.9
   crypto: ^3.0.3
   shake_animation_widget: ^3.0.4
-  dropdown_button2: ^2.3.9
+  dropdown_button2: ^4.0.0
   sign_in_with_apple: ^7.0.1
   google_sign_in: ^6.2.1
   volume_controller: ^3.3.3
