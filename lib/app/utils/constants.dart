@@ -41,23 +41,75 @@ class Constants {
   static const List<Map<String, dynamic>> SUPPORTED_PLATFORMS = [
     {
       'name': 'YouTube',
-      'icon': 'assets/images/youtube.png',
+      'key': 'youtube',
+      'color': 0xFFFF0000,
       'regex': r'(youtube\.com|youtu\.be)'
     },
     {
       'name': 'Bilibili',
-      'icon': 'assets/images/bilibili.png',
+      'key': 'bilibili',
+      'color': 0xFFFB7299,
       'regex': r'(bilibili\.com|b23\.tv)'
     },
     {
       'name': 'TikTok',
-      'icon': 'assets/images/tiktok.png',
-      'regex': r'(tiktok\.com|douyin\.com)'
+      'key': 'tiktok',
+      'color': 0xFF00C2B8,
+      'regex': r'tiktok\.com'
+    },
+    {
+      'name': '抖音',
+      'key': 'douyin',
+      'color': 0xFFFE2C55,
+      'regex': r'douyin\.com'
     },
     {
       'name': 'Instagram',
-      'icon': 'assets/images/instagram.png',
+      'key': 'instagram',
+      'color': 0xFFE1306C,
       'regex': r'instagram\.com'
+    },
+    {
+      'name': 'X / Twitter',
+      'key': 'twitter',
+      'color': 0xFF1DA1F2,
+      'regex': r'(twitter\.com|x\.com)'
+    },
+    {
+      'name': '小红书',
+      'key': 'xiaohongshu',
+      'color': 0xFFFF2442,
+      'regex': r'(xiaohongshu\.com|xhslink\.com)'
+    },
+    {
+      'name': '快手',
+      'key': 'kuaishou',
+      'color': 0xFFFF4906,
+      'regex': r'kuaishou\.com'
+    },
+    {
+      'name': 'Facebook',
+      'key': 'facebook',
+      'color': 0xFF1877F2,
+      'regex': r'(facebook\.com|fb\.watch)'
+    },
+    {
+      'name': 'Vimeo',
+      'key': 'vimeo',
+      'color': 0xFF1AB7EA,
+      'regex': r'vimeo\.com'
+    },
+    {
+      'name': 'Twitch',
+      'key': 'twitch',
+      'color': 0xFF9146FF,
+      'regex': r'twitch\.tv'
+    },
+    {
+      'name': '直链 MP4/M3U8',
+      'key': 'direct',
+      'color': 0xFF6366F1,
+      'regex': r'\.(mp4|webm|mkv|mov|m3u8)(\?|$)'
     },
   ];
 }

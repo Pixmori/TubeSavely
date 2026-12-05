@@ -6,6 +6,7 @@ import '../../../data/repositories/video_repository.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_service.dart';
+import '../../../utils/constants.dart';
 import '../../../utils/utils.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/dev_utils.dart';
@@ -108,16 +109,24 @@ class HomeController extends GetxController {
   Future<void> _loadSupportedPlatforms() async {
     try {
       Logger.d('Getting supported platforms');
-      supportedPlatforms.value = await _videoRepository.getSupportedPlatforms();
+      final remote = await _videoRepository.getSupportedPlatforms();
+      final merged = <Map<String, dynamic>>[
+        ...Constants.SUPPORTED_PLATFORMS,
+      ];
+      final existingNames = merged
+          .map((e) => (e['name']?.toString() ?? '').toLowerCase())
+          .toSet();
+      for (final item in remote) {
+        final name = item['name']?.toString() ?? '';
+        if (name.isNotEmpty && !existingNames.contains(name.toLowerCase())) {
+          merged.add(item);
+          existingNames.add(name.toLowerCase());
+        }
+      }
+      supportedPlatforms.value = merged;
     } catch (e) {
       Logger.e('加载支持的平台时出错: $e');
-      // 使用本地图标作为备用
-      supportedPlatforms.value = [
-        {'name': 'YouTube', 'icon': 'assets/images/youtube.png'},
-        {'name': 'TikTok', 'icon': 'assets/images/tiktok.png'},
-        {'name': 'Instagram', 'icon': 'assets/images/instagram.png'},
-        {'name': 'Bilibili', 'icon': 'assets/images/bilibili.png'},
-      ];
+      supportedPlatforms.value = Constants.SUPPORTED_PLATFORMS;
     }
   }
 

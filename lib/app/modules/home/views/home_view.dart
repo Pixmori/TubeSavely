@@ -689,12 +689,23 @@ class HomeView extends GetView<HomeController> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '支持平台',
-            style: AppTextStyles.titleSmall.copyWith(
-              color: context.appTextPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '支持平台',
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: context.appTextPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '${platforms.length}+ 平台与直链',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.appTextSecondary,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -702,9 +713,16 @@ class HomeView extends GetView<HomeController> {
             runSpacing: 8,
             children: platforms.map((platform) {
               final name = platform['name']?.toString() ?? 'Unknown';
+              final key = (platform['key']?.toString() ?? name).toLowerCase();
+              final rawColor = platform['color'];
+              final color = rawColor is int
+                  ? Color(rawColor)
+                  : _platformColor(key);
+              final icon = _platformIcon(key);
+
               return Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 10,
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
@@ -712,12 +730,27 @@ class HomeView extends GetView<HomeController> {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                   border: Border.all(color: context.appBorder, width: 1),
                 ),
-                child: Text(
-                  name,
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: context.appTextPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 12, color: color),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      name,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: context.appTextPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               );
             }).toList(),
@@ -725,5 +758,71 @@ class HomeView extends GetView<HomeController> {
         ],
       );
     });
+  }
+
+  IconData _platformIcon(String key) {
+    switch (key) {
+      case 'youtube':
+        return Icons.play_circle_filled_rounded;
+      case 'bilibili':
+        return Icons.live_tv_rounded;
+      case 'tiktok':
+        return Icons.music_note_rounded;
+      case 'douyin':
+      case '抖音':
+        return Icons.music_video_rounded;
+      case 'instagram':
+        return Icons.camera_alt_rounded;
+      case 'twitter':
+      case 'x / twitter':
+        return Icons.alternate_email_rounded;
+      case 'xiaohongshu':
+      case '小红书':
+        return Icons.auto_stories_rounded;
+      case 'kuaishou':
+      case '快手':
+        return Icons.bolt_rounded;
+      case 'facebook':
+        return Icons.public_rounded;
+      case 'vimeo':
+        return Icons.videocam_rounded;
+      case 'twitch':
+        return Icons.sensors_rounded;
+      default:
+        return Icons.link_rounded;
+    }
+  }
+
+  Color _platformColor(String key) {
+    switch (key) {
+      case 'youtube':
+        return const Color(0xFFFF0000);
+      case 'bilibili':
+        return const Color(0xFFFB7299);
+      case 'tiktok':
+        return const Color(0xFF00C2B8);
+      case 'douyin':
+      case '抖音':
+        return const Color(0xFFFE2C55);
+      case 'instagram':
+        return const Color(0xFFE1306C);
+      case 'twitter':
+      case 'x / twitter':
+        return const Color(0xFF1DA1F2);
+      case 'xiaohongshu':
+      case '小红书':
+        return const Color(0xFFFF2442);
+      case 'kuaishou':
+      case '快手':
+        return const Color(0xFFFF4906);
+      case 'facebook':
+        return const Color(0xFF1877F2);
+      case 'vimeo':
+        return const Color(0xFF1AB7EA);
+      case 'twitch':
+        return const Color(0xFF9146FF);
+      default:
+        return AppColors.primary;
+    }
   }
 }
