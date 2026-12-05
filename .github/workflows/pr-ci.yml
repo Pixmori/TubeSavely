@@ -1,4 +1,4 @@
-name: Dev CI - Test & Build Check
+name: PR CI - Test & Build Check
 
 # Validate changes on PRs into master; push builds are handled by build-release.yml.
 on:
