@@ -68,7 +68,7 @@ dependencies:
   ffmpeg_kit_flutter_new: ^5.0.0
   # image_gallery_saver: 1.7.1
   file_picker: ^11.0.3
-  open_file: ^3.3.2
+  open_file: ^4.0.0
   window_manager: ^0.7.2
   webview_flutter: ^4.7.0
   in_app_review: ^2.0.9
