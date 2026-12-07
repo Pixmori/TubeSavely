@@ -61,11 +61,15 @@ TubeSavely 是一套完整的跨平台音视频解析与下载解决方案，由
 ![](screenshots/macos/WX20240625-183054%402x.png)
 ![](screenshots/macos/WX20240625-183128%402x.png)
 
-### iOS 移动端
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0154.PNG)
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0155.PNG)
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0156.PNG)
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0157.PNG)
+### 移动端 (Android / iOS)
+
+<p align="center">
+  <img src="screenshots/mobile/home.png" width="18%" alt="首页" />
+  <img src="screenshots/mobile/transfers.png" width="18%" alt="传输中心" />
+  <img src="screenshots/mobile/convert.png" width="18%" alt="格式转换" />
+  <img src="screenshots/mobile/profile.png" width="18%" alt="个人中心" />
+  <img src="screenshots/mobile/settings.png" width="18%" alt="应用设置" />
+</p>
 
 ---
 

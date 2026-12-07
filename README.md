@@ -64,15 +64,15 @@ Strictly adheres to each platform's terms of use. No personal data is stored or 
 
 ![](screenshots/macos/WX20240625-183128%402x.png)
 
-### iOS
+### Mobile (Android / iOS)
 
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0154.PNG)
-
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0155.PNG)
-
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0156.PNG)
-
-![](screenshots/%E8%8B%B9%E6%9E%9C%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-5.5%E5%AF%B8-1242X2208/IMG_0157.PNG)
+<p align="center">
+  <img src="screenshots/mobile/home.png" width="18%" alt="Home" />
+  <img src="screenshots/mobile/transfers.png" width="18%" alt="Transfers" />
+  <img src="screenshots/mobile/convert.png" width="18%" alt="Format Convert" />
+  <img src="screenshots/mobile/profile.png" width="18%" alt="Profile" />
+  <img src="screenshots/mobile/settings.png" width="18%" alt="Settings" />
+</p>
 
 ---
 
