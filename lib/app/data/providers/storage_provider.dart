@@ -159,6 +159,40 @@ class StorageProvider extends GetxService {
     return getSetting('download_path', defaultValue: '') as String? ?? '';
   }
 
+  // 收藏视频管理
+  static const String _favoritesKey = 'favorite_videos';
+
+  List<VideoModel> getFavoriteVideos() {
+    final raw = _box.read<String>(_favoritesKey);
+    if (raw == null) return [];
+    try {
+      final List<dynamic> jsonList = jsonDecode(raw);
+      return jsonList.map((json) => VideoModel.fromJson(json)).toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  bool isVideoFavorited(String url) {
+    return getFavoriteVideos().any((v) => v.url == url);
+  }
+
+  Future<bool> toggleFavoriteVideo(VideoModel video) async {
+    final favorites = getFavoriteVideos();
+    final idx = favorites.indexWhere((v) => v.url == video.url);
+    bool nowFavorited;
+    if (idx >= 0) {
+      favorites.removeAt(idx);
+      nowFavorited = false;
+    } else {
+      favorites.insert(0, video);
+      nowFavorited = true;
+    }
+    final jsonList = favorites.map((v) => v.toJson()).toList();
+    await _box.write(_favoritesKey, jsonEncode(jsonList));
+    return nowFavorited;
+  }
+
   Future<void> setDownloadPath(String path) async {
     await saveSetting('download_path', path);
   }

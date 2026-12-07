@@ -29,11 +29,20 @@ class VideoDetailView extends GetView<VideoDetailController> {
             icon: const Icon(Icons.ios_share_rounded, size: 20),
             onPressed: controller.shareVideo,
           ),
-          IconButton(
-            tooltip: '收藏',
-            icon: const Icon(Icons.bookmark_border_rounded, size: 21),
-            onPressed: controller.favoriteVideo,
-          ),
+          Obx(() {
+            final favored = controller.isFavorite.value;
+            return IconButton(
+              tooltip: favored ? '取消收藏' : '收藏',
+              icon: Icon(
+                favored
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                size: 21,
+                color: favored ? AppColors.primary : null,
+              ),
+              onPressed: controller.favoriteVideo,
+            );
+          }),
         ],
       ),
       body: Obx(() {

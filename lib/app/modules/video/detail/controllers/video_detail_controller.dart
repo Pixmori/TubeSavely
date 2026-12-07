@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
+import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_repository.dart';
@@ -20,9 +21,13 @@ class VideoDetailController extends GetxController {
   final DownloadRepository _downloadRepository = Get.find<DownloadRepository>();
   final VideoPlayerRepository _videoPlayerRepository =
       Get.find<VideoPlayerRepository>();
+  final StorageProvider _storageProvider = Get.find<StorageProvider>();
 
   // 视频信息
   final Rx<VideoModel?> video = Rx<VideoModel?>(null);
+
+  // 是否已收藏
+  final RxBool isFavorite = false.obs;
 
   // 选中的清晰度和格式
   final RxString selectedQuality = '1080P'.obs;
@@ -77,6 +82,11 @@ class VideoDetailController extends GetxController {
 
     // 创建视频控制器
     videoController = _videoPlayerRepository.createVideoController();
+
+    ever<VideoModel?>(video, (v) {
+      isFavorite.value =
+          v != null ? _storageProvider.isVideoFavorited(v.url) : false;
+    });
 
     // 获取传递的参数
     if (Get.arguments != null && Get.arguments is VideoModel) {
@@ -248,19 +258,24 @@ class VideoDetailController extends GetxController {
   }
 
   // 分享视频
-  void shareVideo() {
-    if (video.value == null) return;
+  Future<void> shareVideo() async {
+    final current = video.value;
+    if (current == null) return;
 
-    // 实现分享功能
-    Utils.showSnackbar('提示', '分享功能尚未实现');
+    await Utils.shareText('${current.title}\n${current.url}');
   }
 
   // 收藏视频
-  void favoriteVideo() {
-    if (video.value == null) return;
+  Future<void> favoriteVideo() async {
+    final current = video.value;
+    if (current == null) return;
 
-    // 实现收藏功能
-    Utils.showSnackbar('提示', '收藏功能尚未实现');
+    final nowFavorited = await _storageProvider.toggleFavoriteVideo(current);
+    isFavorite.value = nowFavorited;
+    Utils.showSnackbar(
+      '成功',
+      nowFavorited ? '已添加到收藏' : '已取消收藏',
+    );
   }
 
   // 播放视频

@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 import '../../../data/providers/storage_provider.dart';
+import '../../../routes/app_pages.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
@@ -88,12 +89,35 @@ class MoreController extends GetxController {
   }
 
   // 分享应用
-  void shareApp() {
-    Utils.showSnackbar('提示', '分享功能即将推出');
+  Future<void> shareApp() async {
+    await Utils.shareText(
+      '推荐 TubeSavely — 开源跨平台视频下载与格式转换工具：${Constants.WEB_URL}',
+    );
   }
 
   // 评分应用
   void rateApp() {
-    Utils.showSnackbar('提示', '评分功能即将推出');
+    Get.dialog(
+      AlertDialog(
+        title: const Text('支持 TubeSavely'),
+        content: const Text('如果您觉得 TubeSavely 好用，欢迎前往 GitHub 为我们点亮 Star，或通过意见反馈提出宝贵建议！'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Get.back();
+              Get.toNamed(Routes.FEEDBACK);
+            },
+            child: const Text('意见反馈'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Get.back();
+              launchUrl(githubUrl);
+            },
+            child: const Text('前往 GitHub'),
+          ),
+        ],
+      ),
+    );
   }
 }

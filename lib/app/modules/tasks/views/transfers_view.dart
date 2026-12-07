@@ -6,6 +6,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../history/controllers/history_controller.dart';
 import '../../history/views/history_view.dart';
+import '../../main/controllers/main_controller.dart';
 import '../controllers/tasks_controller.dart';
 import 'tasks_view.dart';
 
@@ -22,23 +23,38 @@ class _TransfersViewState extends State<TransfersView>
   late TabController _tabController;
   final TasksController _tasksController = Get.find<TasksController>();
   final HistoryController _historyController = Get.find<HistoryController>();
+  final MainController _mainController = Get.find<MainController>();
+  Worker? _tabWorker;
   int _currentTab = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _currentTab = _mainController.transfersTabIndex.value.clamp(0, 1);
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: _currentTab,
+    );
     _tabController.addListener(() {
       if (_tabController.index != _currentTab) {
         setState(() {
           _currentTab = _tabController.index;
         });
+        _mainController.transfersTabIndex.value = _currentTab;
+      }
+    });
+    _tabWorker = ever(_mainController.transfersTabIndex, (int index) {
+      final target = index.clamp(0, 1);
+      if (mounted && _tabController.index != target) {
+        _tabController.animateTo(target);
       }
     });
   }
 
   @override
   void dispose() {
+    _tabWorker?.dispose();
     _tabController.dispose();
     super.dispose();
   }

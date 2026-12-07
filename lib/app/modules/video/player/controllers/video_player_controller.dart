@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
+import 'package:tubesavely/app/routes/app_pages.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 import 'package:tubesavely/app/utils/utils.dart';
@@ -329,7 +330,7 @@ class VideoPlayerController extends GetxController {
     try {
       if (currentVideo.value != null) {
         final video = currentVideo.value!;
-        Get.toNamed('/download', arguments: video);
+        Get.toNamed(Routes.VIDEO_DETAIL, arguments: video);
       }
     } catch (e) {
       Logger.e('Error downloading video: $e');

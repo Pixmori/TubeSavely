@@ -159,12 +159,11 @@ class ProfileController extends GetxController {
         Get.until((route) => route.settings.name == Routes.MAIN);
       }
 
-      // 切换到历史记录标签页
+      // 切换到传输中心 -> 已完成历史标签页
       final mainController = Get.find<MainController>();
-      mainController.changePage(1); // 历史记录页面索引为1
+      mainController.openTransfers(tabIndex: 1);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      // 如果失败，尝试直接导航到历史页面
       try {
         Get.toNamed(Routes.HISTORY);
       } catch (e2) {
@@ -182,18 +181,37 @@ class ProfileController extends GetxController {
         Get.until((route) => route.settings.name == Routes.MAIN);
       }
 
-      // 切换到任务标签页
+      // 切换到传输中心 -> 进行中任务标签页
       final mainController = Get.find<MainController>();
-      mainController.changePage(2); // 任务页面索引为2
+      mainController.openTransfers(tabIndex: 0);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      // 如果失败，尝试直接导航到任务页面
       try {
         Get.toNamed(Routes.TASKS);
       } catch (e2) {
         Logger.e('Secondary navigation error: $e2');
         Utils.showSnackbar('错误', '导航到下载任务页面失败', isError: true);
       }
+    }
+  }
+
+  /// 跳转到格式转换页面
+  void goToConvert() {
+    try {
+      Get.toNamed(Routes.CONVERT);
+    } catch (e) {
+      Logger.e('Navigation error: $e');
+      Utils.showSnackbar('错误', '导航到格式转换页面失败', isError: true);
+    }
+  }
+
+  /// 跳转到视频压缩页面
+  void goToCompress() {
+    try {
+      Get.toNamed(Routes.COMPRESS);
+    } catch (e) {
+      Logger.e('Navigation error: $e');
+      Utils.showSnackbar('错误', '导航到视频压缩页面失败', isError: true);
     }
   }
 

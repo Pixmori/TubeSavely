@@ -61,11 +61,18 @@ class ProfileView extends GetView<ProfileController> {
                       onTap: controller.goToHistory,
                     ),
                     _MenuItem(
-                      icon: Icons.auto_fix_high_outlined,
-                      title: '媒体工具箱',
-                      subtitle: '格式转换与视频压缩',
+                      icon: Icons.swap_horiz_rounded,
+                      title: '格式转换',
+                      subtitle: '视频与音频格式互转、提取音频',
                       color: AppColors.success,
-                      onTap: controller.goToMore,
+                      onTap: controller.goToConvert,
+                    ),
+                    _MenuItem(
+                      icon: Icons.compress_rounded,
+                      title: '视频压缩',
+                      subtitle: '画质平衡与体积优化',
+                      color: AppColors.info,
+                      onTap: controller.goToCompress,
                     ),
                   ],
                 ),
@@ -87,6 +94,13 @@ class ProfileView extends GetView<ProfileController> {
                       subtitle: '提交问题或功能建议',
                       color: AppColors.warning,
                       onTap: () => Get.toNamed(Routes.FEEDBACK),
+                    ),
+                    _MenuItem(
+                      icon: Icons.info_outline_rounded,
+                      title: '更多与关于',
+                      subtitle: '更新日志、社交链接与开源许可',
+                      color: AppColors.primary,
+                      onTap: controller.goToMore,
                     ),
                     if (DevUtils.isDevMode)
                       _MenuItem(
