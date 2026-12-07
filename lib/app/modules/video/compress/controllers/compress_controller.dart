@@ -108,12 +108,17 @@ class CompressController extends GetxController {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.video,
-        allowMultiple: true,
       );
 
-      if (result != null && result.paths.isNotEmpty) {
-        final validPaths = result.paths.whereType<String>().toList();
-        await addVideoFiles(validPaths);
+      if (result.isNotEmpty) {
+        final validPaths = result
+            .map((f) => f.path)
+            .whereType<String>()
+            .where((p) => p.isNotEmpty)
+            .toList();
+        if (validPaths.isNotEmpty) {
+          await addVideoFiles(validPaths);
+        }
       }
     } catch (e) {
       Logger.e('Error picking videos: $e');

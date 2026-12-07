@@ -264,31 +264,42 @@ class LoginController extends GetxController {
     }
   }
 
+  static bool _googleSignInInitialized = false;
+
   /// 第三方登录 - Google
   Future<void> loginWithGoogle() async {
     try {
       isLoading.value = true;
 
-      // 初始化 Google 登录
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        scopes: [
-          'email',
-          'profile',
-        ],
-      );
+      // 初始化 Google 登录 (google_sign_in 7.x 单例 API)
+      final googleSignIn = GoogleSignIn.instance;
+      if (!_googleSignInInitialized) {
+        await googleSignIn.initialize();
+        _googleSignInInitialized = true;
+      }
 
-      // 尝试登录
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-
-      // 如果用户取消登录，则返回
-      if (googleUser == null) {
-        Utils.showSnackbar('提示', '已取消 Google 登录');
+      if (!googleSignIn.supportsAuthenticate()) {
+        Utils.showSnackbar('错误', '当前平台暂不支持 Google 登录', isError: true);
         return;
       }
 
+      // 尝试登录
+      final GoogleSignInAccount googleUser;
+      try {
+        googleUser = await googleSignIn.authenticate(
+          scopeHint: ['email', 'profile'],
+        );
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled ||
+            e.code == GoogleSignInExceptionCode.interrupted) {
+          Utils.showSnackbar('提示', '已取消 Google 登录');
+          return;
+        }
+        rethrow;
+      }
+
       // 获取认证信息
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
       // 获取 ID 令牌
       final String? idToken = googleAuth.idToken;

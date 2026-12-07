@@ -227,7 +227,6 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
                   onTap: () async {
                     final result = await FilePicker.getDirectoryPath(
                       initialDirectory: _cacheDir,
-                      lockParentWindow: true,
                     );
                     if (result != null && mounted) {
                       setState(() {

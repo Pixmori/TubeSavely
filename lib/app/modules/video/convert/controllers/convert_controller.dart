@@ -101,11 +101,10 @@ class ConvertController extends GetxController {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.video,
-        allowMultiple: true,
       );
 
-      if (result != null && result.files.isNotEmpty) {
-        final files = result.files
+      if (result.isNotEmpty) {
+        final files = result
             .where((file) => file.path != null)
             .map((file) => File(file.path!))
             .toList();

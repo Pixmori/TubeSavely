@@ -44,11 +44,10 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
         allowedExtensions: [
           'mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'wmv', 'm4v', '3gp', 'rmvb'
         ],
-        allowMultiple: true,
       );
 
-      if (result != null && result.files.isNotEmpty) {
-        for (final file in result.files) {
+      if (result.isNotEmpty) {
+        for (final file in result) {
           if (file.path != null && file.path!.isNotEmpty) {
             await _converterService.createTask(
               sourceFilePath: file.path!,

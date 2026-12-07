@@ -39,7 +39,7 @@ dependencies:
   # GetX 核心
   get: ^4.7.2
   get_storage: ^2.1.1
-  flutter_secure_storage: ^10.3.4
+  flutter_secure_storage: ^11.2.0
 
   # 网络和数据
   http: ^1.2.2
@@ -59,7 +59,7 @@ dependencies:
 
   # 功能组件
   shared_preferences: ^2.2.3
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
   url_launcher: ^6.2.6
   background_downloader: ^9.2.1
   media_kit: ^1.1.10
@@ -67,7 +67,7 @@ dependencies:
   media_kit_libs_video: ^1.0.1
   ffmpeg_kit_flutter_new: ^5.0.0
   # image_gallery_saver: 1.7.1
-  file_picker: ^11.0.3
+  file_picker: ^13.5.0
   open_file: ^4.0.0
   window_manager: ^0.7.2
   webview_flutter: ^4.7.0
@@ -76,7 +76,7 @@ dependencies:
   shake_animation_widget: ^3.0.4
   dropdown_button2: ^4.0.0
   sign_in_with_apple: ^8.2.0
-  google_sign_in: ^6.2.1
+  google_sign_in: ^7.2.0
   volume_controller: ^3.3.3
 #  share_plus: ^7.2.1
 

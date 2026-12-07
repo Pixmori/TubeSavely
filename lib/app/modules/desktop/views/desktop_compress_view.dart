@@ -39,11 +39,10 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
         allowedExtensions: [
           'mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'wmv', 'm4v', '3gp', 'rmvb'
         ],
-        allowMultiple: true,
       );
 
-      if (result != null && result.files.isNotEmpty) {
-        final paths = result.files
+      if (result.isNotEmpty) {
+        final paths = result
             .map((f) => f.path)
             .whereType<String>()
             .where((p) => p.isNotEmpty)
