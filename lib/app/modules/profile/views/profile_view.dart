@@ -18,10 +18,10 @@ class ProfileView extends GetView<ProfileController> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('我的'),
+        title: Text('profile_title'.tr),
         actions: [
           IconButton(
-            tooltip: '应用设置',
+            tooltip: 'settings_title'.tr,
             icon: const Icon(Icons.settings_outlined, size: 21),
             onPressed: controller.goToSettings,
           ),
@@ -44,33 +44,33 @@ class ProfileView extends GetView<ProfileController> {
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenuGroup(
                   context,
-                  title: '媒体与记录',
+                  title: 'profile_media_records'.tr,
                   items: [
                     _MenuItem(
                       icon: Icons.download_outlined,
-                      title: '下载队列',
-                      subtitle: '管理进行中与暂停任务',
+                      title: 'profile_download_queue'.tr,
+                      subtitle: 'profile_download_queue_sub'.tr,
                       color: AppColors.primary,
                       onTap: controller.goToTasks,
                     ),
                     _MenuItem(
                       icon: Icons.history_rounded,
-                      title: '解析历史',
-                      subtitle: '查看最近解析与下载记录',
+                      title: 'profile_history'.tr,
+                      subtitle: 'profile_history_sub'.tr,
                       color: AppColors.info,
                       onTap: controller.goToHistory,
                     ),
                     _MenuItem(
                       icon: Icons.swap_horiz_rounded,
-                      title: '格式转换',
-                      subtitle: '视频与音频格式互转、提取音频',
+                      title: 'home_format_convert'.tr,
+                      subtitle: 'profile_convert_sub'.tr,
                       color: AppColors.success,
                       onTap: controller.goToConvert,
                     ),
                     _MenuItem(
                       icon: Icons.compress_rounded,
-                      title: '视频压缩',
-                      subtitle: '画质平衡与体积优化',
+                      title: 'home_video_compress'.tr,
+                      subtitle: 'profile_compress_sub'.tr,
                       color: AppColors.info,
                       onTap: controller.goToCompress,
                     ),
@@ -79,34 +79,34 @@ class ProfileView extends GetView<ProfileController> {
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenuGroup(
                   context,
-                  title: '系统与支持',
+                  title: 'profile_system_support'.tr,
                   items: [
                     _MenuItem(
                       icon: Icons.tune_rounded,
-                      title: '应用设置',
-                      subtitle: '主题、语言、下载路径与清晰度',
+                      title: 'settings_title'.tr,
+                      subtitle: 'profile_settings_sub'.tr,
                       color: context.appTextPrimary,
                       onTap: controller.goToSettings,
                     ),
                     _MenuItem(
                       icon: Icons.feedback_outlined,
-                      title: '意见反馈',
-                      subtitle: '提交问题或功能建议',
+                      title: 'profile_feedback'.tr,
+                      subtitle: 'profile_feedback_sub'.tr,
                       color: AppColors.warning,
                       onTap: () => Get.toNamed(Routes.FEEDBACK),
                     ),
                     _MenuItem(
                       icon: Icons.info_outline_rounded,
-                      title: '更多与关于',
-                      subtitle: '更新日志、社交链接与开源许可',
+                      title: 'profile_more'.tr,
+                      subtitle: 'profile_more_sub'.tr,
                       color: AppColors.primary,
                       onTap: controller.goToMore,
                     ),
                     if (DevUtils.isDevMode)
                       _MenuItem(
                         icon: Icons.developer_mode_rounded,
-                        title: '开发者选项',
-                        subtitle: '接口调试与运行日志',
+                        title: 'profile_developer'.tr,
+                        subtitle: 'profile_developer_sub'.tr,
                         color: AppColors.info,
                         onTap: controller.goToDeveloper,
                       ),
@@ -127,9 +127,9 @@ class ProfileView extends GetView<ProfileController> {
                         size: 18,
                         color: AppColors.error,
                       ),
-                      label: const Text(
-                        '退出登录',
-                        style: TextStyle(
+                      label: Text(
+                        'logout'.tr,
+                        style: const TextStyle(
                           color: AppColors.error,
                           fontWeight: FontWeight.w600,
                         ),
@@ -183,7 +183,7 @@ class ProfileView extends GetView<ProfileController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '登录 TubeSavely 账号',
+                      'profile_login_title'.tr,
                       style: AppTextStyles.titleSmall.copyWith(
                         color: context.appTextPrimary,
                         fontWeight: FontWeight.w700,
@@ -191,7 +191,7 @@ class ProfileView extends GetView<ProfileController> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '开源免费，登录后即可解析并下载全网媒体',
+                      'profile_login_sub'.tr,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: context.appTextSecondary,
                       ),
@@ -208,7 +208,7 @@ class ProfileView extends GetView<ProfileController> {
                     vertical: 10,
                   ),
                 ),
-                child: const Text('登录'),
+                child: Text('login'.tr),
               ),
             ],
           ),
@@ -259,8 +259,8 @@ class ProfileView extends GetView<ProfileController> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const StudioStatusBadge(
-                        label: '开源免费',
+                      StudioStatusBadge(
+                        label: 'profile_open_source_free'.tr,
                         color: AppColors.success,
                       ),
                     ],

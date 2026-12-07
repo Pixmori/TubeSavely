@@ -57,17 +57,13 @@ class MoreView extends GetView<MoreController> {
     return Center(
       child: Column(
         children: [
-          Container(
-            width: 100.w,
-            height: 100.w,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20.r),
-            ),
-            child: Icon(
-              Icons.download_rounded,
-              size: 60.sp,
-              color: AppColors.primary,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20.r),
+            child: Image.asset(
+              'assets/images/ic_logo.png',
+              width: 96.w,
+              height: 96.w,
+              fit: BoxFit.cover,
             ),
           ),
           SizedBox(height: 16.h),

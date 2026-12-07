@@ -130,7 +130,7 @@ class HomeView extends GetView<HomeController> {
               ),
             ),
             Text(
-              '媒体解析与下载工作台',
+              'home_subtitle'.tr,
               style: AppTextStyles.labelSmall.copyWith(
                 color: context.appTextSecondary,
               ),
@@ -170,7 +170,7 @@ class HomeView extends GetView<HomeController> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isLoggedIn ? (user?.username ?? '已登录') : '未登录',
+                    isLoggedIn ? (user?.username ?? 'user'.tr) : 'home_not_logged_in'.tr,
                     style: AppTextStyles.labelSmall.copyWith(
                       color: context.appTextPrimary,
                       fontWeight: FontWeight.w600,
@@ -198,7 +198,7 @@ class HomeView extends GetView<HomeController> {
           Row(
             children: [
               Text(
-                '粘贴视频链接',
+                'home_paste_title'.tr,
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w600,
@@ -208,7 +208,7 @@ class HomeView extends GetView<HomeController> {
               TextButton.icon(
                 onPressed: controller.pasteAndParse,
                 icon: const Icon(Icons.content_paste_go_rounded, size: 15),
-                label: const Text('一键粘贴', style: TextStyle(fontSize: 12)),
+                label: Text('home_paste_btn'.tr, style: const TextStyle(fontSize: 12)),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -477,7 +477,7 @@ class HomeView extends GetView<HomeController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '媒体工具',
+          'home_media_tools'.tr,
           style: AppTextStyles.titleSmall.copyWith(
             color: context.appTextPrimary,
             fontWeight: FontWeight.w700,
@@ -490,7 +490,7 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.swap_horiz_rounded,
-                title: '格式转换',
+                title: 'home_format_convert'.tr,
                 subtitle: 'MP4 · MKV · MP3',
                 color: AppColors.info,
                 onTap: () => Get.toNamed(Routes.CONVERT),
@@ -501,8 +501,8 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.compress_rounded,
-                title: '视频压缩',
-                subtitle: '智能体积优化',
+                title: 'home_video_compress'.tr,
+                subtitle: 'home_video_compress_sub'.tr,
                 color: AppColors.success,
                 onTap: () => Get.toNamed(Routes.COMPRESS),
               ),

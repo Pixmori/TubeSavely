@@ -240,11 +240,21 @@ class SettingsController extends GetxController {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('版本: 1.0.0'),
-            SizedBox(height: 8),
-            Text('一个跨平台的视频下载工具'),
-            SizedBox(height: 16),
-            Text('© 2024 TubeSavely Team'),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/images/ic_logo.png',
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('版本: 1.0.0'),
+            const SizedBox(height: 8),
+            const Text('一个跨平台的视频下载工具'),
+            const SizedBox(height: 16),
+            const Text('© 2024 TubeSavely Team'),
           ],
         ),
         actions: [

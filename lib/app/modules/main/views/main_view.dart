@@ -121,30 +121,30 @@ class MainView extends GetView<MainController> {
           return AdaptiveShell(
             currentIndex: currentIndex,
             onDestinationSelected: controller.changePage,
-            destinations: const [
+            destinations: [
               AdaptiveNavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: '首页',
-                tooltip: '视频下载与解析',
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
+                label: 'nav_home'.tr,
+                tooltip: 'nav_home'.tr,
               ),
               AdaptiveNavigationDestination(
-                icon: Icon(Icons.swap_vert_rounded),
-                selectedIcon: Icon(Icons.swap_vert_circle_rounded),
-                label: '传输',
-                tooltip: '下载与已完成历史',
+                icon: const Icon(Icons.swap_vert_rounded),
+                selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
+                label: 'nav_transfers'.tr,
+                tooltip: 'nav_transfers'.tr,
               ),
               AdaptiveNavigationDestination(
-                icon: Icon(Icons.transform_outlined),
-                selectedIcon: Icon(Icons.transform_rounded),
-                label: '转换',
-                tooltip: '格式转换工具',
+                icon: const Icon(Icons.transform_outlined),
+                selectedIcon: const Icon(Icons.transform_rounded),
+                label: 'nav_convert'.tr,
+                tooltip: 'nav_convert'.tr,
               ),
               AdaptiveNavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: '我的',
-                tooltip: '个人中心与设置',
+                icon: const Icon(Icons.person_outline_rounded),
+                selectedIcon: const Icon(Icons.person_rounded),
+                label: 'nav_profile'.tr,
+                tooltip: 'nav_profile'.tr,
               ),
             ],
             body: IndexedStack(

@@ -15,7 +15,7 @@ class SettingsView extends GetView<SettingsController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('应用设置')),
+      appBar: AppBar(title: Text('settings_title'.tr)),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -26,14 +26,14 @@ class SettingsView extends GetView<SettingsController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sectionTitle(context, '外观与语言'),
+              _sectionTitle(context, 'settings_appearance_lang'.tr),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => SwitchListTile.adaptive(
-                          title: const Text('深色模式'),
-                          subtitle: const Text('Obsidian Studio 暗黑视觉'),
+                          title: Text('settings_dark_mode'.tr),
+                          subtitle: Text('settings_dark_mode_sub'.tr),
                           secondary: const Icon(Icons.dark_mode_outlined),
                           value: controller.isDarkMode.value,
                           activeTrackColor: AppColors.primary,
@@ -42,7 +42,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.language_rounded),
-                          title: const Text('应用语言'),
+                          title: Text('settings_app_lang'.tr),
                           subtitle: Text(_languageLabel(
                             controller.currentLanguage.value,
                           )),
@@ -53,17 +53,17 @@ class SettingsView extends GetView<SettingsController> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _sectionTitle(context, '下载偏好'),
+              _sectionTitle(context, 'settings_download_prefs'.tr),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => ListTile(
                           leading: const Icon(Icons.folder_outlined),
-                          title: const Text('下载保存目录'),
+                          title: Text('settings_download_dir'.tr),
                           subtitle: Text(
                             controller.downloadPath.value.isEmpty
-                                ? '系统默认目录'
+                                ? 'settings_default_dir'.tr
                                 : controller.downloadPath.value,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -74,7 +74,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.high_quality_outlined),
-                          title: const Text('默认清晰度'),
+                          title: Text('settings_default_quality'.tr),
                           subtitle: Text('${controller.defaultVideoQuality.value}P'),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => _showQualitySheet(context),
@@ -82,7 +82,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.video_file_outlined),
-                          title: const Text('默认封装格式'),
+                          title: Text('settings_default_format'.tr),
                           subtitle: Text(
                             controller.defaultVideoFormat.value.toUpperCase(),
                           ),
@@ -91,8 +91,8 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: const Text('仅 Wi-Fi 下载'),
-                          subtitle: const Text('避免消耗移动蜂窝流量'),
+                          title: Text('settings_wifi_only'.tr),
+                          subtitle: Text('settings_wifi_only_sub'.tr),
                           secondary: const Icon(Icons.wifi_rounded),
                           value: controller.wifiOnly.value,
                           activeTrackColor: AppColors.primary,
@@ -100,8 +100,8 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: const Text('自动开始下载'),
-                          subtitle: const Text('解析完成后自动加入队列'),
+                          title: Text('settings_auto_download'.tr),
+                          subtitle: Text('settings_auto_download_sub'.tr),
                           secondary: const Icon(Icons.bolt_rounded),
                           value: controller.autoDownload.value,
                           activeTrackColor: AppColors.primary,
@@ -109,7 +109,7 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: const Text('下载完成通知'),
+                          title: Text('settings_notifications'.tr),
                           secondary: const Icon(Icons.notifications_none_rounded),
                           value: controller.showNotification.value,
                           activeTrackColor: AppColors.primary,
@@ -119,43 +119,45 @@ class SettingsView extends GetView<SettingsController> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _sectionTitle(context, '存储与关于'),
+              _sectionTitle(context, 'settings_storage_about'.tr),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => ListTile(
                           leading: const Icon(Icons.cleaning_services_outlined),
-                          title: const Text('清理临时缓存'),
+                          title: Text('settings_clear_cache'.tr),
                           subtitle: Text(
-                            '当前占用 ${controller.cacheSize.value}',
+                            'settings_cache_used'.trParams({
+                              'size': controller.cacheSize.value,
+                            }),
                             style: AppTextStyles.dataSmall.copyWith(
                               color: context.appTextSecondary,
                             ),
                           ),
                           trailing: TextButton(
                             onPressed: controller.clearCache,
-                            child: const Text('清理'),
+                            child: Text('settings_clear'.tr),
                           ),
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.privacy_tip_outlined),
-                      title: const Text('隐私政策'),
+                      title: Text('privacy_policy'.tr),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showPrivacyPolicy,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.description_outlined),
-                      title: const Text('服务条款'),
+                      title: Text('terms_of_service'.tr),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showTermsOfService,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.info_outline_rounded),
-                      title: const Text('关于 TubeSavely'),
+                      title: Text('settings_about_app'.tr),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showAboutApp,
                     ),
@@ -215,13 +217,21 @@ class SettingsView extends GetView<SettingsController> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: options
-                .map((opt) => ListTile(
-                      title: Text(opt.$1),
-                      onTap: () {
-                        controller.setLanguage(opt.$2, opt.$3);
-                        Get.back();
-                      },
-                    ))
+                .map((opt) {
+                  final code = '${opt.$2}_${opt.$3}';
+                  final selected = controller.currentLanguage.value == code;
+                  return ListTile(
+                    title: Text(opt.$1),
+                    trailing: selected
+                        ? const Icon(Icons.check_rounded,
+                            color: AppColors.primary)
+                        : null,
+                    onTap: () {
+                      controller.setLanguage(opt.$2, opt.$3);
+                      Get.back();
+                    },
+                  );
+                })
                 .toList(),
           ),
         ),

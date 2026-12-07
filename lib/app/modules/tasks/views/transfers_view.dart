@@ -132,9 +132,10 @@ class _TransfersViewState extends State<TransfersView>
         tabs: [
           Obx(() {
             final count = _tasksController.downloadingTasksCount;
-            return Tab(text: count > 0 ? '进行中 ($count)' : '进行中');
+            final label = 'transfers_in_progress'.tr;
+            return Tab(text: count > 0 ? '$label ($count)' : label);
           }),
-          const Tab(text: '历史记录'),
+          Tab(text: 'transfers_completed'.tr),
         ],
       ),
     );
