@@ -61,6 +61,13 @@ class ProfileView extends GetView<ProfileController> {
                       onTap: controller.goToHistory,
                     ),
                     _MenuItem(
+                      icon: Icons.bookmark_outline_rounded,
+                      title: 'profile_favorites'.tr,
+                      subtitle: 'profile_favorites_sub'.tr,
+                      color: AppColors.warning,
+                      onTap: controller.goToFavorites,
+                    ),
+                    _MenuItem(
                       icon: Icons.swap_horiz_rounded,
                       title: 'home_format_convert'.tr,
                       subtitle: 'profile_convert_sub'.tr,

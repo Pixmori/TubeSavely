@@ -20,6 +20,7 @@ abstract class Routes {
   static const TASK = _Paths.TASK;
   static const COMPRESS = _Paths.COMPRESS;
   static const DESKTOP_HOME = _Paths.DESKTOP_HOME;
+  static const FAVORITES = _Paths.FAVORITES;
 }
 
 abstract class _Paths {
@@ -42,4 +43,5 @@ abstract class _Paths {
   static const TASK = '/task';
   static const COMPRESS = '/compress';
   static const DESKTOP_HOME = '/desktop-home';
+  static const FAVORITES = '/favorites';
 }

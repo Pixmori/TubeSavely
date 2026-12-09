@@ -195,6 +195,15 @@ class CompressTaskCard extends GetView<CompressController> {
                   ),
                 ),
                 TextButton.icon(
+                  onPressed: () => controller.exportFile(task.targetPath),
+                  icon: const Icon(Icons.save_alt_rounded, size: 16),
+                  label: const Text('导出', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.info,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                TextButton.icon(
                   onPressed: () => controller.openOutputFolder(),
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
                   label: const Text('定位文件', style: TextStyle(fontSize: 12)),

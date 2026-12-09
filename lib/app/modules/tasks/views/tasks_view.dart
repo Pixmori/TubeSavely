@@ -308,6 +308,13 @@ class TasksView extends GetView<TasksController> {
                 ),
                 _actionIcon(
                   context,
+                  icon: Icons.save_alt_rounded,
+                  tooltip: '保存到相册/下载',
+                  color: AppColors.info,
+                  onTap: () => controller.exportTaskFile(task),
+                ),
+                _actionIcon(
+                  context,
                   icon: Icons.transform_rounded,
                   tooltip: '去转换',
                   color: AppColors.primary,

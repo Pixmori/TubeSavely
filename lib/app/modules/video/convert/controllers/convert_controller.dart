@@ -10,6 +10,7 @@ import 'package:tubesavely/app/data/repositories/video_converter_repository.dart
 import 'package:tubesavely/app/services/download_service.dart';
 import 'package:tubesavely/app/services/video_converter_service.dart';
 import 'package:tubesavely/app/utils/logger.dart';
+import 'package:tubesavely/app/utils/media_export_helper.dart';
 import 'package:tubesavely/app/utils/utils.dart';
 
 class ConvertController extends GetxController {
@@ -343,6 +344,11 @@ class ConvertController extends GetxController {
       Logger.e('Error opening file location: $e');
       Utils.showSnackbar('错误', '打开文件位置时出错: $e', isError: true);
     }
+  }
+
+  /// 导出转换产物到系统相册/下载目录
+  Future<void> exportFile(String filePath) async {
+    await MediaExportHelper.exportFile(filePath);
   }
 
   // 重试转换任务

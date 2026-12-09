@@ -35,6 +35,8 @@ import '../modules/video/detail/views/video_detail_view.dart';
 import '../modules/video/player/bindings/video_player_binding.dart';
 import '../modules/video/player/views/video_player_view.dart';
 import '../modules/desktop/views/desktop_home_view.dart';
+import '../modules/favorites/bindings/favorites_binding.dart';
+import '../modules/favorites/views/favorites_view.dart';
 
 part 'app_routes.dart';
 
@@ -132,6 +134,11 @@ class AppPages {
     GetPage(
       name: _Paths.DESKTOP_HOME,
       page: () => const DesktopHomeView(),
+    ),
+    GetPage(
+      name: _Paths.FAVORITES,
+      page: () => const FavoritesView(),
+      binding: FavoritesBinding(),
     ),
   ];
 }

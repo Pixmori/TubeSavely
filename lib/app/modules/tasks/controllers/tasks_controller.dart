@@ -7,6 +7,7 @@ import '../../../data/repositories/download_repository.dart';
 import '../../../services/download_service.dart';
 import '../../video/convert/controllers/convert_controller.dart';
 import '../../../routes/app_pages.dart';
+import '../../../utils/media_export_helper.dart';
 import '../../../utils/utils.dart';
 import '../../../utils/logger.dart';
 
@@ -222,6 +223,16 @@ class TasksController extends GetxController {
       Get.find<ConvertController>().addDownloadedFile(path);
     }
     Get.toNamed(Routes.CONVERT, arguments: {'filePath': path});
+  }
+
+  /// 导出已下载文件到系统相册/下载目录
+  Future<void> exportTaskFile(DownloadTaskModel task) async {
+    final path = task.savePath;
+    if (path == null || path.isEmpty || !File(path).existsSync()) {
+      Utils.showSnackbar('提示', '本地文件不存在或已被移动', isError: true);
+      return;
+    }
+    await MediaExportHelper.exportFile(path);
   }
 
   /// 重试失败/已取消的下载任务

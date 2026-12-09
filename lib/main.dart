@@ -42,16 +42,21 @@ void main() async {
     WindowOptions windowOptions = WindowOptions(
       size: const Size(950, 650),
       minimumSize: const Size(800, 600),
-      center: true,
+      center: false,
       backgroundColor: const Color(0xFFF8FAFC),
       skipTaskbar: false,
       titleBarStyle: GetPlatform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
     );
 
-    await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    try {
+      await windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.show();
+        await windowManager.focus();
+      });
+    } catch (_) {
       await windowManager.show();
       await windowManager.focus();
-    });
+    }
   }
 
   runApp(const MyApp());

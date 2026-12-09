@@ -195,6 +195,16 @@ class ProfileController extends GetxController {
     }
   }
 
+  /// 跳转到我的收藏页面
+  void goToFavorites() {
+    try {
+      Get.toNamed(Routes.FAVORITES);
+    } catch (e) {
+      Logger.e('Navigation error: $e');
+      Utils.showSnackbar('错误', '导航到收藏页面失败', isError: true);
+    }
+  }
+
   /// 跳转到格式转换页面
   void goToConvert() {
     try {

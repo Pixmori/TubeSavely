@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../../data/models/video_compress_model.dart';
 import '../../../../services/video_compress_service.dart';
 import '../../../../utils/logger.dart';
+import '../../../../utils/media_export_helper.dart';
 import '../../../../utils/utils.dart';
 
 class CompressController extends GetxController {
@@ -279,6 +280,11 @@ class CompressController extends GetxController {
     } else {
       Utils.showSnackbar('提示', '文件不存在');
     }
+  }
+
+  /// 导出压缩产物到系统相册/下载目录
+  Future<void> exportFile(String targetPath) async {
+    await MediaExportHelper.exportFile(targetPath);
   }
 
   /// 统计累计节省的体积 (MB)
