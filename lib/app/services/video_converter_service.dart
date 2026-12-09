@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:get/get.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
@@ -395,20 +396,18 @@ class VideoConverterService extends GetxService {
   /// 获取目标文件路径
   Future<String> _getTargetFilePath(
       String sourceFilePath, String format) async {
-    final sourceFile = File(sourceFilePath);
-    final sourceFileName = sourceFile.path.split('/').last;
-    final sourceFileNameWithoutExt = sourceFileName.split('.').first;
+    final sourceFileNameWithoutExt = p.basenameWithoutExtension(sourceFilePath);
 
     // 获取应用文档目录
     final appDir = await getApplicationDocumentsDirectory();
-    final convertDir = Directory('${appDir.path}/converted');
+    final convertDir = Directory(p.join(appDir.path, 'converted'));
 
     // 确保目录存在
     if (!await convertDir.exists()) {
       await convertDir.create(recursive: true);
     }
 
-    return '${convertDir.path}/${sourceFileNameWithoutExt}_converted.$format';
+    return p.join(convertDir.path, '${sourceFileNameWithoutExt}_converted.$format');
   }
 
   /// 处理下一个任务

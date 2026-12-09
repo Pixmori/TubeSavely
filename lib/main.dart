@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:toastification/toastification.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'app/routes/app_pages.dart';
 import 'app/services/init_services.dart';
+import 'app/services/theme_service.dart';
 import 'app/services/translation_service.dart';
 import 'app/theme/app_theme.dart';
 import 'app/translations/app_translations.dart';
@@ -69,51 +71,17 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // 桌面平台：直接使用原生桌面缩放，启动原生专属 DesktopHomeView，绝不套用移动端 360px 缩放
     if (!GetPlatform.isMobile) {
-      return GetMaterialApp(
-        title: 'TubeSavely',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.system,
-        initialRoute: Routes.DESKTOP_HOME,
-        getPages: AppPages.routes,
-        defaultTransition: Transition.fade,
-        transitionDuration: const Duration(milliseconds: 200),
-        translations: AppTranslations(),
-        locale: Get.find<TranslationService>().locale ??
-            Get.deviceLocale ??
-            const Locale('zh', 'CN'),
-        fallbackLocale: const Locale('en', 'US'),
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale('zh', 'CN'),
-          Locale('en', 'US'),
-          Locale('ja', 'JP'),
-          Locale('ko', 'KR'),
-        ],
-      );
-    }
-
-    // 移动平台：保持适合手机竖屏的自适应缩放
-    return ScreenUtilInit(
-      designSize: const Size(360, 690),
-      minTextAdapt: true,
-      splitScreenMode: true,
-      builder: (context, child) {
-        return GetMaterialApp(
+      return ToastificationWrapper(
+        child: GetMaterialApp(
           title: 'TubeSavely',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: ThemeMode.system,
-          initialRoute: AppPages.INITIAL,
+          themeMode: ThemeService.to.themeMode.value,
+          initialRoute: Routes.DESKTOP_HOME,
           getPages: AppPages.routes,
           defaultTransition: Transition.fade,
-          transitionDuration: const Duration(milliseconds: 300),
+          transitionDuration: const Duration(milliseconds: 200),
           translations: AppTranslations(),
           locale: Get.find<TranslationService>().locale ??
               Get.deviceLocale ??
@@ -130,8 +98,46 @@ class MyApp extends StatelessWidget {
             Locale('ja', 'JP'),
             Locale('ko', 'KR'),
           ],
-        );
-      },
+        ),
+      );
+    }
+
+    // 移动平台：保持适合手机竖屏的自适应缩放
+    return ToastificationWrapper(
+      child: ScreenUtilInit(
+        designSize: const Size(360, 690),
+        minTextAdapt: true,
+        splitScreenMode: true,
+        builder: (context, child) {
+          return GetMaterialApp(
+            title: 'TubeSavely',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeService.to.themeMode.value,
+            initialRoute: AppPages.INITIAL,
+            getPages: AppPages.routes,
+            defaultTransition: Transition.fade,
+            transitionDuration: const Duration(milliseconds: 300),
+            translations: AppTranslations(),
+            locale: Get.find<TranslationService>().locale ??
+                Get.deviceLocale ??
+                const Locale('zh', 'CN'),
+            fallbackLocale: const Locale('en', 'US'),
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('zh', 'CN'),
+              Locale('en', 'US'),
+              Locale('ja', 'JP'),
+              Locale('ko', 'KR'),
+            ],
+          );
+        },
+      ),
     );
   }
 }

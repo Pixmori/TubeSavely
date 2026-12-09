@@ -7,6 +7,7 @@ import '../../../../services/video_converter_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
+import '../../../../utils/utils.dart';
 import '../../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../../../../widgets/adaptive/responsive_layout.dart';
 import '../controllers/convert_controller.dart';
@@ -174,13 +175,11 @@ class ConvertView extends GetView<ConvertController> {
               runSpacing: AppSpacing.xs,
               children: controller.availableFormats.map((format) {
                 final isSelected = controller.selectedFormat.value == format;
-                return ChoiceChip(
-                  label: Text(format.toUpperCase()),
-                  selected: isSelected,
-                  selectedColor: AppColors.primaryContainer,
-                  onSelected: (selected) {
-                    if (selected) controller.setFormat(format);
-                  },
+                return _buildPresetChip(
+                  context: context,
+                  label: format.toUpperCase(),
+                  isSelected: isSelected,
+                  onTap: () => controller.setFormat(format),
                 );
               }).toList(),
             );
@@ -202,18 +201,50 @@ class ConvertView extends GetView<ConvertController> {
               children: controller.availableResolutions.map((resolution) {
                 final isSelected =
                     controller.selectedResolution.value == resolution;
-                return ChoiceChip(
-                  label: Text(resolution),
-                  selected: isSelected,
-                  selectedColor: AppColors.primaryContainer,
-                  onSelected: (selected) {
-                    if (selected) controller.setResolution(resolution);
-                  },
+                return _buildPresetChip(
+                  context: context,
+                  label: resolution,
+                  isSelected: isSelected,
+                  onTap: () => controller.setResolution(resolution),
                 );
               }).toList(),
             );
           }),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPresetChip({
+    required BuildContext context,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: AppSpacing.durationFast,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.14)
+              : (isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : context.appBorder,
+            width: isSelected ? 1.4 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.dataSmall.copyWith(
+            color: isSelected ? AppColors.primary : context.appTextPrimary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
       ),
     );
   }
@@ -686,7 +717,7 @@ class ConvertView extends GetView<ConvertController> {
   void _showDownloadedPicker(BuildContext context) {
     final completed = controller.getCompletedDownloads();
     if (completed.isEmpty) {
-      Get.snackbar('提示', '暂无可导入的已完成下载视频');
+      Utils.showSnackbar('提示', '暂无可导入的已完成下载视频');
       return;
     }
 

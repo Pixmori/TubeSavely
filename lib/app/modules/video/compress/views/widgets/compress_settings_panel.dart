@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
+import '../../../../../theme/app_text_styles.dart';
+import '../../../../../theme/app_theme.dart';
 import '../../controllers/compress_controller.dart';
 
 /// 视频压缩参数设置面板（移除 ScreenUtil 强依赖）
@@ -247,32 +249,66 @@ class CompressSettingsPanel extends GetView<CompressController> {
   }
 
   Widget _buildPresetChip(CompressPreset preset, String label) {
-    final isSelected = controller.config.value.preset == preset;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: isSelected,
-      selectedColor: AppColors.primaryContainer,
-      onSelected: (_) => controller.setPreset(preset),
+    return _buildSelectionChip(
+      label: label,
+      isSelected: controller.config.value.preset == preset,
+      onTap: () => controller.setPreset(preset),
     );
   }
 
   Widget _buildResolutionChip(CompressResolution res, String label) {
-    final isSelected = controller.config.value.resolution == res;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: isSelected,
-      selectedColor: AppColors.primaryContainer,
-      onSelected: (_) => controller.setResolution(res),
+    return _buildSelectionChip(
+      label: label,
+      isSelected: controller.config.value.resolution == res,
+      onTap: () => controller.setResolution(res),
     );
   }
 
   Widget _buildCodecChip(VideoCodecType codec, String label) {
-    final isSelected = controller.config.value.codec == codec;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: isSelected,
-      selectedColor: AppColors.primaryContainer,
-      onSelected: (_) => controller.setCodec(codec),
+    return _buildSelectionChip(
+      label: label,
+      isSelected: controller.config.value.codec == codec,
+      onTap: () => controller.setCodec(codec),
+    );
+  }
+
+  Widget _buildSelectionChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: AppSpacing.durationFast,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? AppColors.primary.withValues(alpha: 0.14)
+                  : (isDark
+                      ? const Color(0xFF1A1A22)
+                      : const Color(0xFFF4F4F5)),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isSelected ? AppColors.primary : context.appBorder,
+                width: isSelected ? 1.4 : 1,
+              ),
+            ),
+            child: Text(
+              label,
+              style: AppTextStyles.dataSmall.copyWith(
+                color:
+                    isSelected ? AppColors.primary : context.appTextPrimary,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

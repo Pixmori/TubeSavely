@@ -1,21 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
-import '../../../data/models/download_task_model.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../data/models/video_model.dart';
-import '../../../data/providers/api_provider.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
-import '../../../services/download_service.dart';
-import '../../../services/user_service.dart';
 import '../../../services/media_download_request.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import 'desktop_auth_dialog.dart';
 
 class DesktopDownloadItem {
   final VideoModel video;
@@ -43,9 +41,7 @@ class DesktopDownloadView extends StatefulWidget {
 
 class _DesktopDownloadViewState extends State<DesktopDownloadView>
     with AutomaticKeepAliveClientMixin {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
   final StorageProvider _storage = Get.find<StorageProvider>();
-  final DownloadService _downloadService = Get.find<DownloadService>();
   final VideoRepository _videoRepository = Get.find<VideoRepository>();
 
   final List<DesktopDownloadItem> _items = [];
@@ -55,15 +51,6 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   bool get wantKeepAlive => true;
 
   Future<void> _pasteAndParseLink() async {
-    if (!Get.find<UserService>().isLoggedIn.value) {
-      Utils.showSnackbar('需要登录', '请先登录后再解析视频', isError: true);
-      if (mounted) {
-        await DesktopAuthDialog.show(context);
-      }
-      if (!Get.find<UserService>().isLoggedIn.value) {
-        return;
-      }
-    }
     try {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       final text = clipboardData?.text?.trim() ?? '';
@@ -102,7 +89,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         setState(() {
           _items.add(DesktopDownloadItem(
             video: video,
-            statusText: 'status_download_progress'.tr,
+            statusText: '0.0%',
           ));
         });
       } else {
@@ -118,7 +105,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
               title: fallbackTitle,
               url: url,
             ),
-            statusText: 'status_download_progress'.tr,
+            statusText: '0.0%',
           ));
         });
       }
@@ -147,25 +134,6 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         : clean;
   }
 
-  Future<String?> _getYtDlpPath() async {
-    const candidatePaths = [
-      '/usr/local/bin/yt-dlp',
-      '/opt/homebrew/bin/yt-dlp',
-      '/usr/bin/yt-dlp',
-    ];
-    for (final p in candidatePaths) {
-      if (await File(p).exists()) return p;
-    }
-    try {
-      final res = await Process.run('which', ['yt-dlp']);
-      if (res.exitCode == 0 && res.stdout.toString().trim().isNotEmpty) {
-        final p = res.stdout.toString().trim();
-        if (await File(p).exists()) return p;
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<void> _downloadViaHttp(
       String downloadUrl, String targetPath, DesktopDownloadItem item,
       {MediaDownloadRequest? mediaRequest}) async {
@@ -180,7 +148,9 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         if (mediaRequest.body != null)
           request.body = jsonEncode(mediaRequest.body);
       }
-      final response = await client.send(request);
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 45));
 
       if (response.statusCode >= 400) {
         var message = 'HTTP ${response.statusCode}';
@@ -203,16 +173,23 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       final sink = file.openWrite();
       DateTime lastUpdate = DateTime.now();
 
-      await for (final chunk in response.stream) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 60),
+      )) {
         sink.add(chunk);
         received += chunk.length;
         final now = DateTime.now();
-        if (total > 0 && now.difference(lastUpdate).inMilliseconds >= 250) {
+        if (now.difference(lastUpdate).inMilliseconds >= 250) {
           lastUpdate = now;
           if (mounted) {
             setState(() {
-              item.progress = (received / total).clamp(0.0, 1.0);
-              item.statusText = '${(item.progress * 100).toStringAsFixed(1)}%';
+              if (total > 0) {
+                item.progress = (received / total).clamp(0.0, 1.0);
+                item.statusText = '${(item.progress * 100).toStringAsFixed(1)}%';
+              } else {
+                final mb = (received / (1024 * 1024)).toStringAsFixed(1);
+                item.statusText = '$mb MB';
+              }
             });
           }
         }
@@ -245,14 +222,19 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   Future<void> _startDownload(DesktopDownloadItem item) async {
     if (item.isDownloading) return;
 
-    final saveDir = _storage.getDownloadPath();
+    var saveDir = _storage.getDownloadPath();
+    if (saveDir.isEmpty) {
+      final docs = await getApplicationDocumentsDirectory();
+      saveDir = '${docs.path}${Platform.pathSeparator}downloads';
+      await _storage.setDownloadPath(saveDir);
+    }
     final dir = Directory(saveDir);
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
 
     final cleanTitle = _sanitizeFileName(item.video.title);
-    final targetPath = '$saveDir/$cleanTitle.mp4';
+    final targetPath = '$saveDir${Platform.pathSeparator}$cleanTitle.mp4';
 
     setState(() {
       item.isDownloading = true;
@@ -264,122 +246,41 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
     final token = await _storage.getUserToken();
     final mediaRequest =
         MediaDownloadRequest.forVideo(item.video, token, format: 'mp4');
-    if (mediaRequest.method == 'POST') {
-      try {
-        await _downloadViaHttp(mediaRequest.url, targetPath, item,
-            mediaRequest: mediaRequest);
-      } catch (error) {
-        if (mounted)
-          setState(() {
-            item.isDownloading = false;
-            item.statusText = 'status_failed'.tr;
-          });
-        Utils.showSnackbar('error'.tr,
-            error is StateError ? error.message.toString() : '视频下载失败，请稍后重试。');
-      }
-      return;
-    }
-    final ytDlpPath = await _getYtDlpPath();
-    final isDirectMedia = item.video.url.toLowerCase().endsWith('.mp4') ||
-        item.video.url.toLowerCase().endsWith('.mov') ||
-        item.video.url.toLowerCase().endsWith('.m4v') ||
-        item.video.url.toLowerCase().endsWith('.webm');
 
-    if (ytDlpPath != null && !isDirectMedia) {
-      // 检查 Chrome Cookie 是否存在，如果存在则传递 --cookies-from-browser chrome 免登录解析与下载
-      final chromeCookieFile = File(
-          '${Platform.environment['HOME']}/Library/Application Support/Google/Chrome/Default/Cookies');
-      final hasChromeCookies = await chromeCookieFile.exists();
-
-      final attemptArgsList = <List<String>>[];
-      if (hasChromeCookies) {
-        attemptArgsList.add([
-          '--newline',
-          '--no-part',
-          '--cookies-from-browser',
-          'chrome',
-          '-f',
-          'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
-          '--merge-output-format',
-          'mp4',
-          '-o',
-          targetPath,
-          item.video.url,
-        ]);
-      }
-      attemptArgsList.add([
-        '--newline',
-        '--no-part',
-        '-f',
-        'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
-        '--merge-output-format',
-        'mp4',
-        '-o',
-        targetPath,
-        item.video.url,
-      ]);
-
-      for (final args in attemptArgsList) {
-        try {
-          Logger.d('Starting yt-dlp download: $ytDlpPath ${args.join(' ')}');
-          final process = await Process.start(ytDlpPath, args);
-          DateTime lastSetState = DateTime.now();
-
-          process.stdout.transform(utf8.decoder).listen((line) {
-            final pctMatch =
-                RegExp(r'\[download\]\s+([\d\.]+)%').firstMatch(line);
-            final speedMatch =
-                RegExp(r'at\s+([^\s]+(?:KiB|MiB|GiB|B)/s)').firstMatch(line);
-            final etaMatch = RegExp(r'ETA\s+([\d:]+)').firstMatch(line);
-
-            if (pctMatch != null) {
-              final pct = double.tryParse(pctMatch.group(1) ?? '0') ?? 0.0;
-              final now = DateTime.now();
-              if (now.difference(lastSetState).inMilliseconds >= 250 ||
-                  pct >= 100.0) {
-                lastSetState = now;
-                if (mounted) {
-                  setState(() {
-                    item.progress = (pct / 100.0).clamp(0.0, 1.0);
-                    String info = '${pct.toStringAsFixed(1)}%';
-                    if (speedMatch != null) info += ' | ${speedMatch.group(1)}';
-                    if (etaMatch != null)
-                      info += ' | ETA: ${etaMatch.group(1)}';
-                    item.statusText = info;
-                  });
-                }
-              }
-            }
-          });
-
-          final exitCode = await process.exitCode;
-          if (exitCode == 0 && await File(targetPath).exists()) {
-            if (mounted) {
-              setState(() {
-                item.isDownloading = false;
-                item.progress = 1.0;
-                item.statusText = 'status_complete'.tr;
-              });
-            }
-            return;
-          } else {
-            Logger.w('yt-dlp exited with $exitCode');
-          }
-        } catch (e) {
-          Logger.e('Error with yt-dlp attempt: $e');
-        }
-      }
-    }
-
-    // 回退到流式 HTTP 直链下载（仅针对包含真实视频直链的地址）
     try {
-      String downloadUrl = item.video.url;
-      if (item.video.qualities.isNotEmpty &&
+      String downloadUrl = mediaRequest.url;
+      if ((downloadUrl.isEmpty || downloadUrl.contains('youtube.com/watch')) &&
+          item.video.qualities.isNotEmpty &&
           item.video.qualities.first.url.startsWith('http') &&
           !item.video.qualities.first.url.contains('youtube.com/watch')) {
         downloadUrl = item.video.qualities.first.url;
       }
-      await _downloadViaHttp(downloadUrl, targetPath, item);
+
+      if (downloadUrl.isEmpty || !downloadUrl.startsWith('http')) {
+        throw StateError('未获取到有效的视频直链，请重新解析后重试');
+      }
+
+      if (downloadUrl.toLowerCase().contains('.m3u8')) {
+        final session = await FFmpegKit.execute(
+          '-y -i "$downloadUrl" -c copy "$targetPath"',
+        );
+        final rc = await session.getReturnCode();
+        if (!ReturnCode.isSuccess(rc) || !await File(targetPath).exists()) {
+          throw StateError('HLS 流下载失败');
+        }
+        if (mounted) {
+          setState(() {
+            item.isDownloading = false;
+            item.progress = 1.0;
+            item.statusText = 'status_complete'.tr;
+            item.localPath = targetPath;
+          });
+        }
+        return;
+      }
+
+      await _downloadViaHttp(downloadUrl, targetPath, item,
+          mediaRequest: mediaRequest);
     } catch (e) {
       Logger.e('Error downloading video: $e');
       if (mounted) {
@@ -388,6 +289,8 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
           item.statusText = 'status_failed'.tr;
         });
       }
+      final msg = e is StateError ? e.message.toString() : '视频下载失败，请稍后重试。';
+      Utils.showSnackbar('error'.tr, msg, isError: true);
     }
   }
 
@@ -609,7 +512,9 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
-                            value: item.progress,
+                            value: (item.isDownloading && item.progress == 0.0)
+                                ? null
+                                : item.progress,
                             minHeight: 2.5,
                             backgroundColor: primaryColor.withOpacity(0.15),
                             valueColor:
@@ -619,7 +524,9 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        '${(item.progress * 100).toStringAsFixed(1)}%',
+                        item.statusText.isNotEmpty
+                            ? item.statusText
+                            : '${(item.progress * 100).toStringAsFixed(1)}%',
                         style: TextStyle(
                           fontSize: 11,
                           color: theme.colorScheme.onSurface.withOpacity(0.55),

@@ -192,10 +192,9 @@ class VideoDetailController extends GetxController {
         return true;
       }
       if (!silent) {
-        final loggedIn = Get.find<UserService>().isLoggedIn.value;
         Utils.showSnackbar(
           '解析提示',
-          loggedIn ? '暂未获取到可用视频流，请稍后重试' : '请先登录后再解析此平台视频',
+          '暂未获取到可用视频流，请稍后重试',
           isError: true,
         );
       }
@@ -216,13 +215,6 @@ class VideoDetailController extends GetxController {
     Logger.d('downloadVideo tapped: ${video.value?.title}');
     if (video.value == null) {
       Utils.showSnackbar('错误', '视频信息不完整', isError: true);
-      return;
-    }
-
-    final userService = Get.find<UserService>();
-    if (!userService.isLoggedIn.value) {
-      Utils.showSnackbar('需要登录', '请先登录后再下载视频', isError: true);
-      Get.toNamed(Routes.LOGIN);
       return;
     }
 

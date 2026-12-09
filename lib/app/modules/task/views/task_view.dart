@@ -5,6 +5,7 @@ import '../controllers/task_controller.dart';
 import '../../../data/models/task_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../utils/utils.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -306,17 +307,9 @@ class TaskView extends GetView<TaskController> {
               Get.back();
               final success = await controller.cancelTask(task.id!);
               if (success) {
-                Get.snackbar(
-                  '成功',
-                  '任务已取消',
-                  snackPosition: SnackPosition.BOTTOM,
-                );
+                Utils.showSnackbar('成功', '任务已取消');
               } else {
-                Get.snackbar(
-                  '失败',
-                  '取消任务失败，请稍后重试',
-                  snackPosition: SnackPosition.BOTTOM,
-                );
+                Utils.showSnackbar('失败', '取消任务失败，请稍后重试', isError: true);
               }
             },
             child: Text('确定'),

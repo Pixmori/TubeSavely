@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/providers/storage_provider.dart';
+import '../../../services/theme_service.dart';
 import '../../../services/translation_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -54,7 +55,9 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
   }
 
   Future<void> _loadSettings() async {
-    _themeMode = _storage.getThemeMode() ?? ThemeMode.system;
+    _themeMode = Get.isRegistered<ThemeService>()
+        ? ThemeService.to.themeMode.value
+        : (_storage.getThemeMode() ?? ThemeMode.system);
 
     final locale = Get.locale?.languageCode;
     if (locale == 'zh') {
@@ -101,6 +104,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
     setState(() {
       _themeMode = mode;
     });
+    if (Get.isRegistered<ThemeService>()) {
+      ThemeService.to.setThemeMode(mode);
+      return;
+    }
     if (mode == ThemeMode.dark) {
       Get.changeThemeMode(ThemeMode.dark);
       _storage.setThemeModeName('dark');

@@ -4,7 +4,7 @@ import 'package:tubesavely/app/services/media_download_request.dart';
 
 void main() {
   test(
-      'Parsed formats use authenticated server streaming instead of page download',
+      'Parsed formats use direct CDN GET request even when authenticated',
       () {
     final video = VideoModel.fromJson({
       'video_id': '123',
@@ -22,11 +22,11 @@ void main() {
     });
     final request = MediaDownloadRequest.forVideo(video, 'fixture-token',
         quality: '1080p', format: 'mp4');
-    expect(request.method, 'POST');
-    expect(request.url,
-        'https://api.tubesavely.com/api/v1/videos/download');
-    expect(request.body, {'url': video.url, 'format_id': 'bitrate-1-2'});
-    expect(request.headers['Authorization'], 'Bearer fixture-token');
+    expect(request.method, 'GET');
+    expect(request.url, 'https://www.tiktok.com/play');
+    expect(request.body, isNull);
+    expect(request.headers.containsKey('Authorization'), isFalse);
+    expect(request.headers['Referer'], 'https://www.tiktok.com/');
   });
   test('Local direct media remains a GET request with source headers', () {
     final video =

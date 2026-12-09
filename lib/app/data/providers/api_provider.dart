@@ -27,8 +27,15 @@ class ApiProvider extends GetConnect {
     if (_handlingUnauthorized) return;
     _handlingUnauthorized = true;
     try {
+      final storage = Get.find<StorageProvider>();
+      final storedToken = await storage.getUserToken();
+      final hadSession = (_authToken != null && _authToken!.isNotEmpty) ||
+          (storedToken != null && storedToken.isNotEmpty);
+      if (!hadSession) {
+        return;
+      }
       _authToken = null;
-      await Get.find<StorageProvider>().clearUserToken();
+      await storage.clearUserToken();
       if (_unauthorizedHandler != null) {
         await _unauthorizedHandler!();
       }
@@ -183,7 +190,7 @@ class ApiProvider extends GetConnect {
         if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       },
     );
-    if (response.status.isUnauthorized) {
+    if (response.status.isUnauthorized && token != null && token.isNotEmpty) {
       await _handleUnauthorized();
     }
     return response;

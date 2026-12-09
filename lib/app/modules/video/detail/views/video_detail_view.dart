@@ -285,10 +285,12 @@ class VideoDetailView extends GetView<VideoDetailController> {
   Widget _buildVideoMetaCard(BuildContext context) {
     final video = controller.video.value!;
 
-    return StudioCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return SizedBox(
+      width: double.infinity,
+      child: StudioCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(
             children: [
               if (video.platform != null && video.platform!.isNotEmpty) ...[
@@ -322,6 +324,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -335,10 +338,12 @@ class VideoDetailView extends GetView<VideoDetailController> {
         ? video.formats.map((f) => f.label).toSet().toList()
         : const ['MP4', 'MKV', 'MP3'];
 
-    return StudioCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return SizedBox(
+      width: double.infinity,
+      child: StudioCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           if (controller.isParsing.value)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -408,6 +413,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
           }),
         ],
       ),
+    ),
     );
   }
 

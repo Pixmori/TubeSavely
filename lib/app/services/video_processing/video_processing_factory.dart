@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'video_processing_service.dart';
-import 'desktop_video_processing_service.dart';
 import 'ffmpeg_video_processing_service.dart';
 
 /// 视频处理服务工厂实现
@@ -12,11 +11,12 @@ class VideoProcessingFactory {
   static VideoProcessingService getService() {
     if (kIsWeb) {
       throw UnsupportedError('Web平台暂不支持视频处理');
-    } else if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-      // 桌面端统一使用基于本地 CLI 进程与沙盒免安装包的 DesktopVideoProcessingService
-      return DesktopVideoProcessingService();
-    } else if (Platform.isAndroid || Platform.isIOS) {
-      // 移动端实现
+    } else if (Platform.isMacOS ||
+        Platform.isWindows ||
+        Platform.isLinux ||
+        Platform.isAndroid ||
+        Platform.isIOS) {
+      // 全端统一使用内置的 ffmpeg_kit_flutter_new，无需依赖外部 ffmpeg 可执行文件
       return FFmpegVideoProcessingService();
     } else {
       throw UnsupportedError('不支持的平台');

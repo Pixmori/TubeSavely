@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tubesavely/app/services/video_processing/desktop_video_processing_service.dart';
 import 'package:tubesavely/app/services/video_processing/ffmpeg_installer_service.dart';
+import 'package:tubesavely/app/services/video_processing/ffmpeg_video_processing_service.dart';
 import 'package:tubesavely/app/services/video_processing/video_processing_factory.dart';
 import 'package:tubesavely/app/translations/app_translations.dart';
 
@@ -23,10 +24,10 @@ void main() {
       expect(audioFormats.contains('wav'), isTrue);
     });
 
-    test('VideoProcessingFactory returns DesktopVideoProcessingService on desktop platforms', () {
+    test('VideoProcessingFactory returns FFmpegVideoProcessingService on desktop platforms', () {
       if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
         final service = VideoProcessingFactory.getService();
-        expect(service, isA<DesktopVideoProcessingService>());
+        expect(service, isA<FFmpegVideoProcessingService>());
       }
     });
 

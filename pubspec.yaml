@@ -83,6 +83,7 @@ dependencies:
   # 国际化
   intl: ^0.20.2
   intl_utils: ^2.8.7
+  toastification: ^3.2.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

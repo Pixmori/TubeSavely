@@ -2,25 +2,66 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class Utils {
   Utils._();
 
-  /// 显示Snackbar
-  static void showSnackbar(String title, String message,
-      {bool isError = false}) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: isError
-          ? Colors.red.withAlpha(230)
-          : Colors.green.withAlpha(230), // 0.9 透明度
-      colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 8,
-      duration: const Duration(seconds: 3),
+  /// 显示现代 Toast 通知（使用 toastification）
+  static void showSnackbar(
+    String title,
+    String message, {
+    bool isError = false,
+    ToastificationType? type,
+  }) {
+    final isDark = Get.isDarkMode;
+    final resolvedType = type ??
+        (isError
+            ? ToastificationType.error
+            : (title == 'tips'.tr || title == '提示'
+                ? ToastificationType.info
+                : ToastificationType.success));
+
+    toastification.show(
+      type: resolvedType,
+      style: ToastificationStyle.flat,
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+      description: message.isNotEmpty
+          ? Text(
+              message,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13),
+            )
+          : null,
+      alignment:
+          GetPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
+      autoCloseDuration: const Duration(seconds: 3),
+      animationDuration: const Duration(milliseconds: 260),
+      borderRadius: BorderRadius.circular(12),
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      foregroundColor:
+          isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+      showProgressBar: true,
+      pauseOnHover: true,
+      dragToClose: true,
+      closeButton: const ToastCloseButton(
+        showType: CloseButtonShowType.onHover,
+      ),
     );
   }
 

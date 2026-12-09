@@ -12,6 +12,7 @@
         android:label="TubeSavely"
         android:theme="@style/LaunchTheme"
         android:enableOnBackInvokedCallback="true"
+        android:extractNativeLibs="true"
         android:usesCleartextTraffic="true">
 
         <activity

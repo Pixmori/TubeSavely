@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/models/video_compress_model.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
+import '../../../widgets/local_video_thumbnail.dart';
 import '../../video/compress/controllers/compress_controller.dart';
 
 /// 桌面端专属视频压缩主页面（完全契合桌面端布局规范与风格）
@@ -252,52 +252,58 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
   Widget _buildPresetDropdown() {
     return Obx(() {
       final currentPreset = _compressController.config.value.preset;
+      final theme = Theme.of(context);
+      final onSurface = theme.colorScheme.onSurface;
 
       return DropdownButtonHideUnderline(
-        child: DropdownButton2<CompressPreset>(
-          valueListenable: ValueNotifier<CompressPreset?>(currentPreset),
+        child: DropdownButton<CompressPreset>(
+          value: currentPreset,
+          isDense: true,
+          borderRadius: BorderRadius.circular(8),
+          dropdownColor: theme.colorScheme.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           items: [
-            DropdownItem(
+            DropdownMenuItem(
               value: CompressPreset.balanced,
               child: Text(
                 'preset_quick'.tr,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: onSurface,
                 ),
               ),
             ),
-            DropdownItem(
+            DropdownMenuItem(
               value: CompressPreset.quality,
               child: Text(
                 'preset_normal'.tr,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: onSurface,
                 ),
               ),
             ),
-            DropdownItem(
+            DropdownMenuItem(
               value: CompressPreset.small,
               child: Text(
                 'preset_extreme'.tr,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: onSurface,
                 ),
               ),
             ),
-            DropdownItem(
+            DropdownMenuItem(
               value: CompressPreset.targetSize,
               child: Text(
                 'preset_custom'.tr,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: onSurface,
                 ),
               ),
             ),
@@ -311,24 +317,6 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
               }
             }
           },
-          buttonStyleData: const ButtonStyleData(
-            height: 30,
-            padding: EdgeInsets.symmetric(horizontal: 8),
-          ),
-          dropdownStyleData: DropdownStyleData(
-            maxHeight: 220,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              color: Theme.of(context).colorScheme.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-          ),
         ),
       );
     });
@@ -421,24 +409,15 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
       child: Row(
         children: [
           // 左侧 130x94 缩略图
-          ClipRRect(
+          LocalVideoThumbnail(
+            filePath: task.sourcePath,
+            width: 130,
+            height: 94,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(8),
               bottomLeft: Radius.circular(8),
             ),
-            child: Container(
-              width: 130,
-              height: 94,
-              color: primaryColor.withOpacity(0.08),
-              child: Center(
-                child: Image.asset(
-                  'assets/images/ic_logo.png',
-                  width: 52,
-                  height: 52,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
+            placeholderBgColor: primaryColor.withValues(alpha: 0.08),
           ),
           const SizedBox(width: 14),
 

@@ -141,7 +141,7 @@ class ConvertController extends GetxController {
   }
 
   // 转换视频
-  Future<void> convertVideo(File file) async {
+  Future<bool> convertVideo(File file, {bool showSuccessToast = true}) async {
     try {
       isLoading.value = true;
 
@@ -152,14 +152,19 @@ class ConvertController extends GetxController {
       );
 
       if (task != null) {
-        Utils.showSnackbar('成功', '已添加到转换队列');
+        if (showSuccessToast) {
+          Utils.showSnackbar('成功', '已添加到转换队列');
+        }
         removeFile(file);
+        return true;
       } else {
         Utils.showSnackbar('错误', '创建转换任务失败', isError: true);
+        return false;
       }
     } catch (e) {
       Logger.e('Error converting video: $e');
       Utils.showSnackbar('错误', '转换视频时出错: $e', isError: true);
+      return false;
     } finally {
       isLoading.value = false;
     }
@@ -175,11 +180,15 @@ class ConvertController extends GetxController {
     try {
       isLoading.value = true;
 
+      var addedCount = 0;
       for (final file in List<File>.from(selectedFiles)) {
-        await convertVideo(file);
+        final ok = await convertVideo(file, showSuccessToast: false);
+        if (ok) addedCount++;
       }
 
-      Utils.showSnackbar('成功', '所有视频已添加到转换队列');
+      if (addedCount > 0) {
+        Utils.showSnackbar('成功', '所有视频已添加到转换队列');
+      }
     } catch (e) {
       Logger.e('Error converting all videos: $e');
       Utils.showSnackbar('错误', '转换视频时出错: $e', isError: true);

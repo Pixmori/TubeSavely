@@ -13,67 +13,56 @@ class VideoRepository {
   final StorageProvider _storageProvider = Get.find<StorageProvider>();
   final VideoParserService _videoParserService = Get.find<VideoParserService>();
 
-  // 解析视频链接
+  bool _hasPlayableStream(VideoModel video, String sourceUrl) {
+    bool isRealMediaUrl(String candidate) {
+      if (candidate.isEmpty || !candidate.startsWith('http')) return false;
+      if (candidate == sourceUrl) return false;
+      final lower = candidate.toLowerCase();
+      if (lower.contains('youtube.com/watch') || lower.contains('youtu.be/')) {
+        return false;
+      }
+      return true;
+    }
+
+    return video.qualities.any((q) => isRealMediaUrl(q.url)) ||
+        video.formats.any((f) => isRealMediaUrl(f.url));
+  }
+
+  // 解析视频链接（统一本地解析优先，本地无真实直链时自动回退服务端解析）
   Future<VideoModel?> parseVideo(String url) async {
     try {
-      final token = await _storageProvider.getUserToken();
-      final hasToken = token != null && token.isNotEmpty;
-
-      // 如果用户已登录，优先调用后台解析接口获取完整画质与直链
-      if (hasToken) {
-        Logger.d('User logged in, trying backend API first for parsing: $url');
-        try {
-          final response = await _apiProvider.parseVideo(url);
-          if (response.status.isOk && response.body != null) {
-            final body = response.body;
-            if (body is Map) {
-              final map = Map<String, dynamic>.from(body);
-              final code = map['code'];
-              final data = map['data'];
-              if ((code == 200 || code == '200' || code == null) && data is Map) {
-                return VideoModel.fromJson(Map<String, dynamic>.from(data));
-              }
-              if (map.containsKey('title') || map.containsKey('qualities')) {
-                return VideoModel.fromJson(map);
-              }
-            }
-          }
-        } catch (apiError) {
-          Logger.w('Backend API parsing error: $apiError, falling back');
-        }
-        Logger.d(
-            'Backend API parse failed or returned empty, falling back to VideoParserService');
+      // 1. 优先使用客户端本地解析器（免登录、使用用户本地网络）
+      final localVideo = await _videoParserService.parseVideo(url);
+      if (localVideo != null && _hasPlayableStream(localVideo, url)) {
+        Logger.d('Video parsed successfully using local VideoParserService');
+        return localVideo;
       }
 
-      // 使用本地视频解析服务解析
-      final videoModel = await _videoParserService.parseVideo(url);
-      if (videoModel != null) {
-        Logger.d('Video parsed successfully using VideoParserService');
-        return videoModel;
-      }
-
-      // 如果未登录或本地解析服务未成功，尝试调用API解析
-      if (!hasToken) {
-        Logger.d('Falling back to API for video parsing');
-        try {
-          final response = await _apiProvider.parseVideo(url);
-          if (response.status.isOk && response.body != null) {
-            final body = response.body;
-            if (body is Map) {
-              final map = Map<String, dynamic>.from(body);
-              final code = map['code'];
-              final data = map['data'];
-              if ((code == 200 || code == '200' || code == null) && data is Map) {
-                return VideoModel.fromJson(Map<String, dynamic>.from(data));
-              }
-              if (map.containsKey('title') || map.containsKey('qualities')) {
-                return VideoModel.fromJson(map);
-              }
+      // 2. 本地解析失败或仅返回占位页链接时，自动回退服务端解析（服务端集成 yt-dlp）
+      Logger.d(
+          'Local parser returned no playable stream, falling back to backend API: $url');
+      try {
+        final response = await _apiProvider.parseVideo(url);
+        if (response.status.isOk && response.body != null) {
+          final body = response.body;
+          if (body is Map) {
+            final map = Map<String, dynamic>.from(body);
+            final code = map['code'];
+            final data = map['data'];
+            if ((code == 200 || code == '200' || code == null) && data is Map) {
+              return VideoModel.fromJson(Map<String, dynamic>.from(data));
+            }
+            if (map.containsKey('title') || map.containsKey('qualities')) {
+              return VideoModel.fromJson(map);
             }
           }
-        } catch (apiError) {
-          Logger.w('Fallback API parsing error: $apiError');
         }
+      } catch (apiError) {
+        Logger.w('Backend API parsing error: $apiError');
+      }
+
+      if (localVideo != null) {
+        return localVideo;
       }
 
       Logger.w('Failed to parse video: $url');

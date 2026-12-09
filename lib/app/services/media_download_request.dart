@@ -1,5 +1,4 @@
 import '../data/models/video_model.dart';
-import '../utils/constants.dart';
 
 class MediaDownloadRequest {
   final String url;
@@ -9,12 +8,20 @@ class MediaDownloadRequest {
 
   const MediaDownloadRequest(this.url, this.headers, this.body);
 
+  /// 统一构建直链 GET 请求：解析可在服务端兜底，但下载全程由客户端直接从源站拉取，不经服务端中转。
   factory MediaDownloadRequest.forVideo(VideoModel video, String? token,
       {String? quality, String? format}) {
-    final candidates = video.formats
+    final normalizedFormat = format?.toLowerCase();
+    var candidates = video.formats
         .where((entry) =>
-            entry.url.isNotEmpty && (format == null || entry.label == format))
+            entry.url.isNotEmpty &&
+            (normalizedFormat == null ||
+                entry.label.toLowerCase() == normalizedFormat))
         .toList();
+    if (candidates.isEmpty && normalizedFormat != null) {
+      candidates =
+          video.formats.where((entry) => entry.url.isNotEmpty).toList();
+    }
     VideoFormat? selected;
     if (candidates.isNotEmpty) {
       selected = candidates.first;
@@ -27,13 +34,6 @@ class MediaDownloadRequest {
           break;
         }
       }
-    }
-    if (token != null && token.isNotEmpty && selected?.formatId != null) {
-      return MediaDownloadRequest(
-        '${Constants.API_BASE_URL}/api/v1/videos/download',
-        {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-        {'url': video.url, 'format_id': selected!.formatId!},
-      );
     }
     final direct = selected?.url ??
         (video.qualities.isNotEmpty ? video.qualities.first.url : video.url);

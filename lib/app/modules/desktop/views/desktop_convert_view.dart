@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,6 +6,7 @@ import '../../../services/video_converter_service.dart';
 import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
+import '../../../widgets/local_video_thumbnail.dart';
 
 /// 桌面端专属转换主页面（完全兼容原生桌面端布局，对应截图 2 与截图 5）
 class DesktopConvertView extends StatefulWidget {
@@ -169,18 +169,23 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   }
 
   Widget _buildFormatDropdown() {
+    final theme = Theme.of(context);
     return DropdownButtonHideUnderline(
-      child: DropdownButton2<String>(
-        valueListenable: ValueNotifier<String?>(_targetFormat),
+      child: DropdownButton<String>(
+        value: _formats.contains(_targetFormat) ? _targetFormat : _formats.first,
+        isDense: true,
+        borderRadius: BorderRadius.circular(8),
+        dropdownColor: theme.colorScheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         items: _formats
-            .map((item) => DropdownItem<String>(
+            .map((item) => DropdownMenuItem<String>(
                   value: item,
                   child: Text(
                     item,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: Theme.of(context).colorScheme.onSurface,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                 ))
@@ -192,24 +197,6 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
             });
           }
         },
-        buttonStyleData: const ButtonStyleData(
-          height: 30,
-          padding: EdgeInsets.symmetric(horizontal: 8),
-        ),
-        dropdownStyleData: DropdownStyleData(
-          maxHeight: 220,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: Theme.of(context).colorScheme.surface,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.12),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -239,25 +226,16 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
       ),
       child: Row(
         children: [
-          // 左侧 130x94 缩略图（截图 5）
-          ClipRRect(
+          // 左侧 130x94 缩略图
+          LocalVideoThumbnail(
+            filePath: task.sourceFilePath,
+            width: 130,
+            height: 94,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(8),
               bottomLeft: Radius.circular(8),
             ),
-            child: Container(
-              width: 130,
-              height: 94,
-              color: primaryColor.withOpacity(0.08),
-              child: Center(
-                child: Image.asset(
-                  'assets/images/ic_logo.png',
-                  width: 52,
-                  height: 52,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
+            placeholderBgColor: primaryColor.withValues(alpha: 0.08),
           ),
           const SizedBox(width: 14),
 

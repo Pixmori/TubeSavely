@@ -108,13 +108,12 @@ class HomeView extends GetView<HomeController> {
 
     return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+        SizedBox(
+          width: 36,
+          height: 36,
           child: Image.asset(
             'assets/images/ic_logo.png',
-            width: 34,
-            height: 34,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
           ),
         ),
         const SizedBox(width: 10),

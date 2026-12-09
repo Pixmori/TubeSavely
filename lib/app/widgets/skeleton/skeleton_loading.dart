@@ -90,61 +90,81 @@ class VideoParseSkeletonCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 顶部提示条
-            Row(
-              children: [
-                const SkeletonBox(width: 16, height: 16, borderRadius: 4),
-                const SizedBox(width: AppSpacing.xs),
-                const SkeletonBox(width: 120, height: 14, borderRadius: 4),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 16:9 缩略图大骨架
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                child: const SkeletonBox(width: double.infinity, height: double.infinity),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 标题第一行与第二行
-            const SkeletonBox(width: double.infinity, height: 16, borderRadius: 4),
-            const SizedBox(height: 8),
-            const SkeletonBox(width: 200, height: 16, borderRadius: 4),
-            const SizedBox(height: AppSpacing.md),
-
-            // 平台图标与作者胶囊
-            Row(
-              children: [
-                const SkeletonBox(width: 24, height: 24, isCircle: true),
-                const SizedBox(width: AppSpacing.xs),
-                const SkeletonBox(width: 80, height: 12, borderRadius: 4),
-                const Spacer(),
-                const SkeletonBox(width: 60, height: 18, borderRadius: 4),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 规格选择胶囊骨架
+            // 顶部状态与平台徽章骨架（与结果卡一致）
             Row(
               children: const [
-                SkeletonBox(width: 70, height: 28, borderRadius: AppSpacing.radiusRound),
-                SizedBox(width: AppSpacing.sm),
-                SkeletonBox(width: 70, height: 28, borderRadius: AppSpacing.radiusRound),
-                SizedBox(width: AppSpacing.sm),
-                SkeletonBox(width: 70, height: 28, borderRadius: AppSpacing.radiusRound),
+                SkeletonBox(
+                  width: 78,
+                  height: 24,
+                  borderRadius: AppSpacing.radiusRound,
+                ),
+                Spacer(),
+                SkeletonBox(
+                  width: 64,
+                  height: 24,
+                  borderRadius: AppSpacing.radiusRound,
+                ),
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
 
-            // 下载行动按钮骨架
-            const SkeletonBox(
-              width: double.infinity,
-              height: 44,
-              borderRadius: AppSpacing.radiusMd,
+            // 左图右文横向信息骨架（112x64 缩略图 + 标题/作者）
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SkeletonBox(
+                  width: 112,
+                  height: 64,
+                  borderRadius: 10,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      SkeletonBox(
+                        width: double.infinity,
+                        height: 16,
+                        borderRadius: 4,
+                      ),
+                      SizedBox(height: 6),
+                      SkeletonBox(
+                        width: 150,
+                        height: 14,
+                        borderRadius: 4,
+                      ),
+                      SizedBox(height: 6),
+                      SkeletonBox(
+                        width: 100,
+                        height: 12,
+                        borderRadius: 4,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // 底部双按钮骨架（选画质/格式 + 直接下载）
+            Row(
+              children: const [
+                Expanded(
+                  child: SkeletonBox(
+                    width: double.infinity,
+                    height: 42,
+                    borderRadius: AppSpacing.radiusMd,
+                  ),
+                ),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: SkeletonBox(
+                    width: double.infinity,
+                    height: 42,
+                    borderRadius: AppSpacing.radiusMd,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
