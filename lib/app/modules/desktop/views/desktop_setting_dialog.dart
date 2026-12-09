@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/providers/storage_provider.dart';
+import '../../../services/translation_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../utils/constants.dart';
@@ -67,6 +67,24 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
       _language = 'English';
     }
 
+    final savedQuality = _storage.getSetting('default_video_quality');
+    if (savedQuality is int) {
+      final qLabel = savedQuality == 2160
+          ? '4K'
+          : (savedQuality == 1440 ? '2K' : '${savedQuality}P');
+      if (_qualities.contains(qLabel)) _downloadQuality = qLabel;
+    } else if (savedQuality is String && _qualities.contains(savedQuality)) {
+      _downloadQuality = savedQuality;
+    }
+
+    final savedFormat = _storage.getSetting('default_video_format');
+    if (savedFormat is String && _formats.contains(savedFormat.toUpperCase())) {
+      _convertFormat = savedFormat.toUpperCase();
+    }
+
+    _autoRecode = _storage.getSetting('desktop_auto_recode', defaultValue: false) == true;
+    _mergeAudio = _storage.getSetting('desktop_merge_audio', defaultValue: true) == true;
+
     final savedDir = _storage.getDownloadPath();
     if (savedDir.isNotEmpty && await Directory(savedDir).exists()) {
       _cacheDir = savedDir;
@@ -114,7 +132,11 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
         targetLocale = const Locale('en', 'US');
         break;
     }
-    Get.updateLocale(targetLocale);
+    if (Get.isRegistered<TranslationService>()) {
+      Get.find<TranslationService>().updateLocale(targetLocale);
+    } else {
+      Get.updateLocale(targetLocale);
+    }
   }
 
   @override
@@ -253,7 +275,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
           child: Switch.adaptive(
             value: _autoRecode,
             activeTrackColor: AppColors.primary,
-            onChanged: (val) => setState(() => _autoRecode = val),
+            onChanged: (val) {
+              setState(() => _autoRecode = val);
+              _storage.saveSetting('desktop_auto_recode', val);
+            },
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -265,7 +290,15 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
             value: _downloadQuality,
             items: _qualities,
             onChanged: (val) {
-              if (val != null) setState(() => _downloadQuality = val);
+              if (val != null) {
+                setState(() => _downloadQuality = val);
+                final qInt = val == '4K'
+                    ? 2160
+                    : (val == '2K'
+                        ? 1440
+                        : int.tryParse(val.replaceAll('P', '')) ?? 1080);
+                _storage.saveSetting('default_video_quality', qInt);
+              }
             },
           ),
         ),
@@ -277,7 +310,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
           child: Switch.adaptive(
             value: _mergeAudio,
             activeTrackColor: AppColors.primary,
-            onChanged: (val) => setState(() => _mergeAudio = val),
+            onChanged: (val) {
+              setState(() => _mergeAudio = val);
+              _storage.saveSetting('desktop_merge_audio', val);
+            },
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -289,7 +325,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
             value: _convertFormat,
             items: _formats,
             onChanged: (val) {
-              if (val != null) setState(() => _convertFormat = val);
+              if (val != null) {
+                setState(() => _convertFormat = val);
+                _storage.saveSetting('default_video_format', val.toLowerCase());
+              }
             },
           ),
         ),
@@ -434,46 +473,43 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final selected = items.contains(value) ? value : items.first;
 
-    return DropdownButtonHideUnderline(
-      child: DropdownButton2<String>(
-        valueListenable:
-            ValueNotifier<String?>(items.contains(value) ? value : items.first),
-        items: items
-            .map((item) => DropdownItem<String>(
-                  value: item,
-                  child: Text(
-                    item,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ))
-            .toList(),
-        onChanged: onChanged,
-        buttonStyleData: ButtonStyleData(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            ),
-          ),
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
         ),
-        dropdownStyleData: DropdownStyleData(
-          maxHeight: 220,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            color: theme.colorScheme.surface,
-            border: Border.all(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: AppSpacing.shadowMd,
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selected,
+          isDense: true,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          dropdownColor: theme.colorScheme.surface,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 16,
+            color: AppColors.textSecondary,
           ),
+          items: items
+              .map((item) => DropdownMenuItem<String>(
+                    value: item,
+                    child: Text(
+                      item,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ))
+              .toList(),
+          onChanged: onChanged,
         ),
       ),
     );

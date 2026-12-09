@@ -122,78 +122,87 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(50),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 下载 Tab
-                              InkWell(
-                                onTap: () => _switchTab(DesktopTabType.download),
-                                child: Tooltip(
-                                  message: 'download'.tr,
-                                  child: Container(
-                                    width: 62,
-                                    height: 34,
-                                    alignment: Alignment.center,
-                                    color: _currentTab == DesktopTabType.download
-                                        ? primaryColor
-                                        : Colors.transparent,
-                                    child: Icon(
-                                      Icons.file_download,
-                                      size: 20,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // 下载 Tab
+                                InkWell(
+                                  borderRadius: const BorderRadius.horizontal(
+                                    left: Radius.circular(50),
+                                  ),
+                                  onTap: () => _switchTab(DesktopTabType.download),
+                                  child: Tooltip(
+                                    message: 'download'.tr,
+                                    child: Container(
+                                      width: 62,
+                                      height: 34,
+                                      alignment: Alignment.center,
                                       color: _currentTab == DesktopTabType.download
-                                          ? Colors.white
-                                          : primaryColor,
+                                          ? primaryColor
+                                          : Colors.transparent,
+                                      child: Icon(
+                                        Icons.file_download,
+                                        size: 20,
+                                        color: _currentTab == DesktopTabType.download
+                                            ? Colors.white
+                                            : primaryColor,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Container(width: 0.8, color: primaryColor),
-                              // 转换 Tab
-                              InkWell(
-                                onTap: () => _switchTab(DesktopTabType.convert),
-                                child: Tooltip(
-                                  message: 'convert'.tr,
-                                  child: Container(
-                                    width: 62,
-                                    height: 34,
-                                    alignment: Alignment.center,
-                                    color: _currentTab == DesktopTabType.convert
-                                        ? primaryColor
-                                        : Colors.transparent,
-                                    child: Icon(
-                                      Icons.cached_rounded,
-                                      size: 20,
+                                Container(width: 0.8, color: primaryColor),
+                                // 转换 Tab
+                                InkWell(
+                                  onTap: () => _switchTab(DesktopTabType.convert),
+                                  child: Tooltip(
+                                    message: 'convert'.tr,
+                                    child: Container(
+                                      width: 62,
+                                      height: 34,
+                                      alignment: Alignment.center,
                                       color: _currentTab == DesktopTabType.convert
-                                          ? Colors.white
-                                          : primaryColor,
+                                          ? primaryColor
+                                          : Colors.transparent,
+                                      child: Icon(
+                                        Icons.cached_rounded,
+                                        size: 20,
+                                        color: _currentTab == DesktopTabType.convert
+                                            ? Colors.white
+                                            : primaryColor,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Container(width: 0.8, color: primaryColor),
-                              // 压缩 Tab
-                              InkWell(
-                                onTap: () => _switchTab(DesktopTabType.compress),
-                                child: Tooltip(
-                                  message: 'compress'.tr,
-                                  child: Container(
-                                    width: 62,
-                                    height: 34,
-                                    alignment: Alignment.center,
-                                    color: _currentTab == DesktopTabType.compress
-                                        ? primaryColor
-                                        : Colors.transparent,
-                                    child: Icon(
-                                      Icons.compress,
-                                      size: 20,
+                                Container(width: 0.8, color: primaryColor),
+                                // 压缩 Tab
+                                InkWell(
+                                  borderRadius: const BorderRadius.horizontal(
+                                    right: Radius.circular(50),
+                                  ),
+                                  onTap: () => _switchTab(DesktopTabType.compress),
+                                  child: Tooltip(
+                                    message: 'compress'.tr,
+                                    child: Container(
+                                      width: 62,
+                                      height: 34,
+                                      alignment: Alignment.center,
                                       color: _currentTab == DesktopTabType.compress
-                                          ? Colors.white
-                                          : primaryColor,
+                                          ? primaryColor
+                                          : Colors.transparent,
+                                      child: Icon(
+                                        Icons.compress,
+                                        size: 20,
+                                        color: _currentTab == DesktopTabType.compress
+                                            ? Colors.white
+                                            : primaryColor,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

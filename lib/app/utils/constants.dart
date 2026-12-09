@@ -10,9 +10,9 @@ class Constants {
     'PARSE_API_BASE_URL',
     defaultValue: API_BASE_URL,
   );
-  static const String WEB_URL = 'https://tubesavely.vercel.app/';
-  static const String PRIVACY_URL = 'https://tubesavely.vercel.app/privacy';
-  static const String TERMS_URL = 'https://tubesavely.vercel.app/terms';
+  static const String WEB_URL = 'https://tubesavely.com/';
+  static const String PRIVACY_URL = 'https://tubesavely.com/privacy';
+  static const String TERMS_URL = 'https://tubesavely.com/terms';
   static const int API_TIMEOUT = 15000; // 15秒
   static const int API_RETRY_COUNT = 2;
 

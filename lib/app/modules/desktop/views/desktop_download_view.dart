@@ -12,10 +12,10 @@ import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/download_service.dart';
 import '../../../services/user_service.dart';
-import '../../../routes/app_pages.dart';
 import '../../../services/media_download_request.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
+import 'desktop_auth_dialog.dart';
 
 class DesktopDownloadItem {
   final VideoModel video;
@@ -57,8 +57,12 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   Future<void> _pasteAndParseLink() async {
     if (!Get.find<UserService>().isLoggedIn.value) {
       Utils.showSnackbar('需要登录', '请先登录后再解析视频', isError: true);
-      Get.toNamed(Routes.LOGIN);
-      return;
+      if (mounted) {
+        await DesktopAuthDialog.show(context);
+      }
+      if (!Get.find<UserService>().isLoggedIn.value) {
+        return;
+      }
     }
     try {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
