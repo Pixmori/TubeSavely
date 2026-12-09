@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:tubesavely/app/theme/app_colors.dart';
+import 'package:tubesavely/app/theme/app_spacing.dart';
 import 'package:tubesavely/app/theme/app_text_styles.dart';
 import '../controllers/feedback_controller.dart';
 
@@ -42,7 +43,7 @@ class FeedbackView extends GetView<FeedbackController> {
                 style: AppTextStyles.titleMedium,
               ),
               SizedBox(height: 8.h),
-              Obx(() => _buildFeedbackTypeSelector()),
+              Obx(() => _buildFeedbackTypeSelector(context)),
               SizedBox(height: 16.h),
 
               // 反馈内容
@@ -82,23 +83,38 @@ class FeedbackView extends GetView<FeedbackController> {
   }
 
   // 反馈类型选择器
-  Widget _buildFeedbackTypeSelector() {
+  Widget _buildFeedbackTypeSelector(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Wrap(
       spacing: 8.w,
+      runSpacing: 8.h,
       children: controller.feedbackTypes.map((type) {
         final bool isSelected = controller.selectedType.value == type['value'];
-        return ChoiceChip(
-          label: Text(type['label']),
-          selected: isSelected,
-          onSelected: (selected) {
-            if (selected) {
-              controller.selectedType.value = type['value'];
-            }
-          },
-          backgroundColor: AppColors.background,
-          selectedColor: Colors.blue.shade100,
-          labelStyle: TextStyle(
-            color: isSelected ? AppColors.primary : AppColors.textPrimary,
+        return InkWell(
+          onTap: () => controller.selectedType.value = type['value'],
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: AppSpacing.durationFast,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? AppColors.primary.withValues(alpha: 0.14)
+                  : (isDark
+                      ? const Color(0xFF1A1A22)
+                      : const Color(0xFFF4F4F5)),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isSelected ? AppColors.primary : context.appBorder,
+                width: isSelected ? 1.4 : 1,
+              ),
+            ),
+            child: Text(
+              type['label'] ?? '',
+              style: AppTextStyles.dataSmall.copyWith(
+                color: isSelected ? AppColors.primary : context.appTextPrimary,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
         );
       }).toList(),

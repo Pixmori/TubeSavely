@@ -5,7 +5,6 @@ import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
 import '../../../../../theme/app_text_styles.dart';
-import '../../../../../theme/app_theme.dart';
 import '../../controllers/compress_controller.dart';
 
 /// 视频压缩参数设置面板（移除 ScreenUtil 强依赖）
@@ -118,11 +117,15 @@ class CompressSettingsPanel extends GetView<CompressController> {
                   const SizedBox(width: AppSpacing.sm),
                   Wrap(
                     spacing: 6,
+                    runSpacing: 6,
                     children: [10, 25, 50, 100].map((mb) {
-                      return ActionChip(
-                        label: Text('${mb}MB', style: const TextStyle(fontSize: 11)),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
+                      final isSelected =
+                          controller.config.value.targetSizeMB == mb.toDouble();
+                      return _buildSelectionChip(
+                        label: '${mb}MB',
+                        isSelected: isSelected,
+                        compact: true,
+                        onTap: () {
                           controller.targetSizeController.text = mb.toString();
                           controller.setTargetSizeMB(mb.toDouble());
                         },
@@ -276,6 +279,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
+    bool compact = false,
   }) {
     return Builder(
       builder: (context) {
@@ -285,7 +289,10 @@ class CompressSettingsPanel extends GetView<CompressController> {
           borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: AppSpacing.durationFast,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 14,
+              vertical: compact ? 6 : 9,
+            ),
             decoration: BoxDecoration(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)

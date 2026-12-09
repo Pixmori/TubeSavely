@@ -1,10 +1,10 @@
 ; Inno Setup script for TubeSavely Windows Installer
 #define MyAppName "TubeSavely"
 #ifndef MyAppVersion
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.1.0"
 #endif
 #define MyAppPublisher "TubeSavely"
-#define MyAppURL "https://github.com/Cosymentx/TubeSavely"
+#define MyAppURL "https://github.com/Pixmori/TubeSavely"
 #define MyAppExeName "TubeSavely.exe"
 #ifndef SourceDir
 #define SourceDir "..\..\build\windows\x64\runner\Release"

@@ -35,7 +35,7 @@ class DesktopAboutDialog extends StatelessWidget {
         FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
-            final version = snapshot.data?.version ?? '1.0.2';
+            final version = snapshot.data?.version ?? '1.1.0';
             return Text(
               'Version $version',
               style: TextStyle(

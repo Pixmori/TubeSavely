@@ -98,7 +98,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           FutureBuilder<PackageInfo>(
                             future: PackageInfo.fromPlatform(),
                             builder: (context, snapshot) {
-                              final version = snapshot.data?.version ?? '1.0.2';
+                              final version = snapshot.data?.version ?? '1.1.0';
                               return Text(
                                 version,
                                 style: TextStyle(

@@ -5,11 +5,4 @@
             <solid android:color="#09090B" />
         </shape>
     </item>
-
-    <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/ic_launcher_foreground_large"
-            android:tileMode="disabled" />
-    </item>
 </layer-list>

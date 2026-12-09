@@ -89,7 +89,7 @@ class VideoParserService extends GetxService {
           final response = await http.get(
             Uri.parse(apiUrl),
             headers: {'Accept': 'application/json'},
-          ).timeout(const Duration(milliseconds: Constants.API_TIMEOUT));
+          ).timeout(const Duration(seconds: 4));
 
           if (response.statusCode == 200) {
             final data = jsonDecode(response.body);

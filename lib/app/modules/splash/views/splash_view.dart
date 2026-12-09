@@ -46,11 +46,11 @@ class SplashView extends GetView<SplashController> {
                         width: 1,
                       ),
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
                       child: Image.asset(
                         'assets/images/ic_logo.png',
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
