@@ -57,7 +57,7 @@ Future<void> initAsyncServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
-    const initTimeout = Duration(milliseconds: 1200);
+    const initTimeout = Duration(seconds: 5);
 
     // 并行组 1：播放器与 MediaKit
     final mediaFuture = () async {

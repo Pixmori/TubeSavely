@@ -43,8 +43,8 @@ class Utils {
           : null,
       alignment:
           GetPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
-      autoCloseDuration: const Duration(seconds: 3),
-      animationDuration: const Duration(milliseconds: 260),
+      autoCloseDuration: const Duration(milliseconds: 1800),
+      animationDuration: const Duration(milliseconds: 200),
       borderRadius: BorderRadius.circular(12),
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       foregroundColor:

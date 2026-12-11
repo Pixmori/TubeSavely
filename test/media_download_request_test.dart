@@ -37,4 +37,32 @@ void main() {
     expect(request.headers.containsKey('Authorization'), isFalse);
     expect(request.headers['Referer'], 'https://media.example/');
   });
+
+  test('YouTube parsed formats route via backend POST /api/v1/videos/download',
+      () {
+    final video = VideoModel.fromJson({
+      'video_id': 'Ek1QD7AH9XQ',
+      'title': 'YouTube Fixture',
+      'url': 'https://www.youtube.com/watch?v=Ek1QD7AH9XQ',
+      'formats': [
+        {
+          'format_id': '270',
+          'ext': 'mp4',
+          'width': 1920,
+          'height': 1080,
+          'acodec': 'none',
+          'url': 'https://manifest.googlevideo.com/api/manifest/hls_playlist/index.m3u8'
+        }
+      ]
+    });
+    final request = MediaDownloadRequest.forVideo(video, 'fixture-token',
+        quality: '1080p', format: 'mp4');
+    expect(request.method, 'POST');
+    expect(request.url, endsWith('/api/v1/videos/download'));
+    expect(request.headers['Content-Type'], 'application/json');
+    expect(request.headers['Authorization'], 'Bearer fixture-token');
+    expect(request.body?['url'], video.url);
+    expect(request.body?['format_id'], '270');
+    expect(request.body?['include_audio'], isTrue);
+  });
 }

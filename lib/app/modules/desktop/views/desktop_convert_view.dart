@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../data/providers/storage_provider.dart';
 import '../../../services/video_converter_service.dart';
 import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
@@ -32,6 +33,19 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
     'FLAC',
     'WAV',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      final preferred = Get.find<StorageProvider>()
+          .getDefaultVideoFormat()
+          .toUpperCase();
+      if (_formats.contains(preferred)) {
+        _targetFormat = preferred;
+      }
+    } catch (_) {}
+  }
 
   @override
   bool get wantKeepAlive => true;

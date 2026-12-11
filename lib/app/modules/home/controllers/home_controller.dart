@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../data/models/video_model.dart';
+import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../routes/app_pages.dart';
@@ -9,11 +10,11 @@ import '../../../services/user_service.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/utils.dart';
 import '../../../utils/logger.dart';
-import '../../../utils/dev_utils.dart';
 
 class HomeController extends GetxController {
   final VideoRepository _videoRepository = Get.find<VideoRepository>();
   final DownloadRepository _downloadRepository = Get.find<DownloadRepository>();
+  final StorageProvider _storageProvider = Get.find<StorageProvider>();
 
   // 视频链接输入控制器
   final TextEditingController urlController = TextEditingController();
@@ -51,10 +52,6 @@ class HomeController extends GetxController {
     _loadSupportedPlatforms();
     _loadTrendingVideos();
     checkClipboard();
-
-    if (DevUtils.isDevMode) {
-      urlController.text = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-    }
   }
 
   /// 检测剪贴板中的有效视频链接
@@ -152,16 +149,31 @@ class HomeController extends GetxController {
       if (video != null) {
         currentVideo.value = video;
 
-        // 设置默认清晰度和格式
-        if (video.qualities.isNotEmpty) {
-          selectedQuality.value = video.qualities.first.label;
-        }
+        // 设置默认清晰度和格式（优先匹配用户设置）
+        selectedQuality.value = _storageProvider.resolvePreferredQuality(
+          video,
+          fallback: selectedQuality.value,
+        );
+        selectedFormat.value = _storageProvider.resolvePreferredFormat(
+          video,
+          fallback: selectedFormat.value,
+        );
 
-        if (video.formats.isNotEmpty) {
-          selectedFormat.value = video.formats.first.label;
+        // 若开启了“自动开始下载”且已解析出可用流，自动加入下载队列
+        if (_storageProvider.getAutoDownload() &&
+            (video.formats.isNotEmpty || video.qualities.isNotEmpty)) {
+          final customPath = _storageProvider.getDownloadPath().trim();
+          await _downloadRepository.addDownloadTask(
+            video,
+            quality: selectedQuality.value,
+            format: selectedFormat.value,
+            savePath: customPath.isNotEmpty ? customPath : null,
+          );
+          await _videoRepository.addToDownloadHistory(video);
+          Utils.showSnackbar('成功', '解析完成，已自动加入下载队列');
+        } else {
+          Utils.showSnackbar('成功', '视频解析成功');
         }
-
-        Utils.showSnackbar('成功', '视频解析成功');
 
         // 导航到视频详情页
         Get.toNamed(Routes.VIDEO_DETAIL, arguments: video);
@@ -186,10 +198,12 @@ class HomeController extends GetxController {
     try {
       isLoading.value = true;
 
+      final customPath = _storageProvider.getDownloadPath().trim();
       final task = await _downloadRepository.addDownloadTask(
         currentVideo.value!,
         quality: selectedQuality.value,
         format: selectedFormat.value,
+        savePath: customPath.isNotEmpty ? customPath : null,
       );
 
       if (task != null) {

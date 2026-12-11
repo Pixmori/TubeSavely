@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../data/models/video_model.dart';
-import '../data/providers/api_provider.dart';
 import '../utils/constants.dart';
 import '../utils/logger.dart';
 
@@ -419,21 +418,32 @@ class VideoParserService extends GetxService {
   /// 返回解析后的视频模型
   Future<VideoModel?> _parseTikTok(String url) async {
     try {
+      // 优先走通用解析（含后端 /api/v1/videos/parse，可提取真实视频流 formats）
+      final genericResult = await _parseGeneric(url);
+      if (genericResult != null &&
+          (genericResult.formats.isNotEmpty ||
+              genericResult.qualities.isNotEmpty)) {
+        return genericResult;
+      }
+
+      // 兜底：使用 TikTok oEmbed 获取基础标题和封面
       final oembedUrl =
           'https://www.tiktok.com/oembed?url=${Uri.encodeComponent(url)}';
       try {
-        final response =
-            await http.get(Uri.parse(oembedUrl)).timeout(const Duration(seconds: 6));
+        final response = await http
+            .get(Uri.parse(oembedUrl))
+            .timeout(const Duration(seconds: 6));
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           return VideoModel(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            title: data['title'] ?? 'TikTok Video',
+            id: genericResult?.id ??
+                DateTime.now().millisecondsSinceEpoch.toString(),
+            title: data['title'] ?? genericResult?.title ?? 'TikTok Video',
             url: url,
-            thumbnail: data['thumbnail_url'],
+            thumbnail: data['thumbnail_url'] ?? genericResult?.thumbnail,
             platform: 'TikTok',
-            author: data['author_name'],
-            authorUrl: data['author_url'],
+            author: data['author_name'] ?? genericResult?.author,
+            authorUrl: data['author_url'] ?? genericResult?.authorUrl,
             createdAt: DateTime.now(),
           );
         }
@@ -441,7 +451,7 @@ class VideoParserService extends GetxService {
         Logger.w('TikTok oEmbed error: $e');
       }
 
-      return await _parseGeneric(url);
+      return genericResult;
     } catch (e) {
       Logger.e('Error parsing TikTok video: $e');
       return await _parseGeneric(url);
@@ -488,26 +498,7 @@ class VideoParserService extends GetxService {
         );
       }
 
-      // 2. 尝试调用后端 /api/v1/videos/parse 接口（若用户已登录或后端支持）
-      try {
-        if (Get.isRegistered<ApiProvider>()) {
-          final apiProvider = Get.find<ApiProvider>();
-          final res = await apiProvider.parseVideo(url).timeout(const Duration(seconds: 6));
-          if (res.isOk && res.body != null) {
-            final body = res.body;
-            final videoData = (body is Map<String, dynamic> && body.containsKey('data'))
-                ? body['data']
-                : body;
-            if (videoData is Map<String, dynamic> && videoData.isNotEmpty) {
-              return VideoModel.fromJson(videoData);
-            }
-          }
-        }
-      } catch (e) {
-        Logger.w('Backend parse api failed: $e');
-      }
-
-      // 3. 通用 HTML OpenGraph / Twitter meta 标签解析
+      // 2. 通用 HTML OpenGraph / Twitter meta 标签解析（后端 API 兜底由 VideoRepository 统一调用，避免重复请求）
       try {
         final response = await http.get(
           Uri.parse(url),

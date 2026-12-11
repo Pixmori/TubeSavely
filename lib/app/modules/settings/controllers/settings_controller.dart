@@ -12,6 +12,7 @@ import '../../../services/theme_service.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
+import '../../../widgets/app_about_dialog.dart';
 
 class SettingsController extends GetxController {
   late final StorageProvider _storageProvider;
@@ -232,39 +233,9 @@ class SettingsController extends GetxController {
     }
   }
 
-  // 关于应用
+  // 关于应用（与“更多”页面共用统一弹窗）
   void showAboutApp() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('关于 TubeSavely'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.asset(
-                'assets/images/ic_logo.png',
-                width: 64,
-                height: 64,
-                fit: BoxFit.cover,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('版本: 1.0.0'),
-            const SizedBox(height: 8),
-            const Text('一个跨平台的视频下载工具'),
-            const SizedBox(height: 16),
-            const Text('© 2024 TubeSavely Team'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
-          ),
-        ],
-      ),
-    );
+    AppAboutDialog.show();
   }
 
   // 隐私政策

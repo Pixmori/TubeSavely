@@ -131,7 +131,7 @@ class _TransfersViewState extends State<TransfersView>
         unselectedLabelStyle: AppTextStyles.labelMedium,
         tabs: [
           Obx(() {
-            final count = _tasksController.downloadingTasksCount;
+            final count = _tasksController.activeTasksCount;
             final label = 'transfers_in_progress'.tr;
             return Tab(text: count > 0 ? '$label ($count)' : label);
           }),

@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../utils/constants.dart';
+import '../../../utils/utils.dart';
+import '../../../widgets/app_about_dialog.dart';
+
 /// 桌面端关于对话框
 class DesktopAboutDialog extends StatelessWidget {
   const DesktopAboutDialog({super.key});
@@ -56,11 +60,36 @@ class DesktopAboutDialog extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: () => Utils.launchURL(Constants.WEB_URL),
+              icon: const Icon(Icons.language_rounded, size: 15),
+              label: const Text('官方网站', style: TextStyle(fontSize: 12)),
+            ),
+            TextButton.icon(
+              onPressed: () => Utils.launchURL(AppAboutDialog.githubUrl),
+              icon: const Icon(Icons.code_rounded, size: 15),
+              label: const Text('GitHub', style: TextStyle(fontSize: 12)),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Get.back();
+                AppAboutDialog.showLicenses();
+              },
+              icon: const Icon(Icons.verified_user_outlined, size: 15),
+              label: const Text('开源许可', style: TextStyle(fontSize: 12)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Text(
           'app_copyright'.tr,
           style: TextStyle(
             fontSize: 11,
-            color: theme.colorScheme.onSurface.withOpacity(0.4),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
           ),
         ),
         const SizedBox(height: 10),

@@ -528,15 +528,19 @@ class WorkspaceCenterList extends StatelessWidget {
                         child: Icon(
                           isCompleted
                               ? Icons.check_circle_rounded
-                              : task.status == DownloadStatus.paused
-                                  ? Icons.pause_circle_rounded
-                                  : Icons.arrow_downward_rounded,
+                              : task.status == DownloadStatus.failed
+                                  ? Icons.error_rounded
+                                  : task.status == DownloadStatus.paused
+                                      ? Icons.pause_circle_rounded
+                                      : Icons.arrow_downward_rounded,
                           size: 16,
                           color: isCompleted
                               ? AppColors.success
-                              : task.status == DownloadStatus.paused
-                                  ? const Color(0xFFF59E0B)
-                                  : AppColors.primary,
+                              : task.status == DownloadStatus.failed
+                                  ? AppColors.error
+                                  : task.status == DownloadStatus.paused
+                                      ? const Color(0xFFF59E0B)
+                                      : AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 12),

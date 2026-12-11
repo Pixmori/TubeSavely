@@ -13,9 +13,13 @@ import 'app/services/theme_service.dart';
 import 'app/services/translation_service.dart';
 import 'app/theme/app_theme.dart';
 import 'app/translations/app_translations.dart';
+import 'app/utils/system_proxy.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 自动探测并注入系统 HTTP 代理（适配非 TUN 模式）
+  await SystemProxy.initialize();
 
   // 初始化服务（移动端仅同步耗时~15ms的核心服务，后台并发重型服务）
   await initServices();
@@ -37,31 +41,23 @@ void main() async {
     ]));
   }
 
-  // 初始化窗口管理器（桌面平台）
+  runApp(const MyApp());
+
+  // 初始化窗口管理器（桌面平台）：放到 runApp 之后异步执行，避免阻塞或隐藏主窗口
   if (!GetPlatform.isMobile) {
-    await windowManager.ensureInitialized();
-
-    WindowOptions windowOptions = WindowOptions(
-      size: const Size(950, 650),
-      minimumSize: const Size(800, 600),
-      center: false,
-      backgroundColor: const Color(0xFFF8FAFC),
-      skipTaskbar: false,
-      titleBarStyle: GetPlatform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
-    );
-
-    try {
-      await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    unawaited(() async {
+      try {
+        await windowManager.ensureInitialized();
+        await windowManager.setSize(const Size(950, 650));
+        await windowManager.setMinimumSize(const Size(800, 600));
+        await windowManager.setTitleBarStyle(
+          GetPlatform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
+        );
         await windowManager.show();
         await windowManager.focus();
-      });
-    } catch (_) {
-      await windowManager.show();
-      await windowManager.focus();
-    }
+      } catch (_) {}
+    }());
   }
-
-  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {

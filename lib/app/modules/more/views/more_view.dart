@@ -3,10 +3,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:tubesavely/app/routes/app_pages.dart';
-import 'package:tubesavely/app/utils/utils.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../widgets/app_about_dialog.dart';
 import '../controllers/more_controller.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -57,13 +57,17 @@ class MoreView extends GetView<MoreController> {
     return Center(
       child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20.r),
+          Container(
+            width: 96.w,
+            height: 96.w,
+            padding: EdgeInsets.all(10.w),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20.r),
+              color: AppColors.primary.withValues(alpha: 0.08),
+            ),
             child: Image.asset(
               'assets/images/ic_logo.png',
-              width: 96.w,
-              height: 96.w,
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
             ),
           ),
           SizedBox(height: 16.h),
@@ -89,14 +93,7 @@ class MoreView extends GetView<MoreController> {
       child: Column(
         children: [
           Text(
-            '© 2024 TubeSavely Team',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Made with ❤️ in China',
+            '© ${DateTime.now().year} TubeSavely Team',
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -167,11 +164,12 @@ class MoreView extends GetView<MoreController> {
             onTap: () => _showAboutDialog(),
           ),
           _buildDivider(),
-          _buildListTile(
-            icon: Icons.update,
-            title: '检查更新',
-            onTap: () => Utils.showSnackbar('提示', '当前已是最新版本'),
-          ),
+          Obx(() => _buildListTile(
+                icon: Icons.update,
+                title: '检查更新',
+                subtitle: controller.isCheckingUpdate.value ? '正在检查...' : null,
+                onTap: controller.checkForUpdates,
+              )),
           _buildDivider(),
           _buildListTile(
             icon: Icons.history,
@@ -210,12 +208,6 @@ class MoreView extends GetView<MoreController> {
             icon: Icons.code,
             title: 'GitHub',
             onTap: () => controller.launchUrl(controller.githubUrl),
-          ),
-          _buildDivider(),
-          _buildListTile(
-            icon: Icons.chat_bubble_outline,
-            title: 'Twitter',
-            onTap: () => controller.launchUrl(controller.twitterUrl),
           ),
         ],
       ),
@@ -292,49 +284,9 @@ class MoreView extends GetView<MoreController> {
     );
   }
 
-  // 关于对话框
+  // 关于对话框（与设置页共用统一弹窗）
   void _showAboutDialog() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('关于 TubeSavely', style: AppTextStyles.titleMedium),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'TubeSavely 是一款功能强大的视频下载工具，支持多种视频平台，提供高质量的视频下载、格式转换和播放功能。',
-                style: AppTextStyles.bodyMedium,
-              ),
-              SizedBox(height: 16.h),
-              Text(
-                '主要功能：',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8.h),
-              _buildFeatureItem('支持多平台视频下载'),
-              _buildFeatureItem('视频格式转换'),
-              _buildFeatureItem('后台下载支持'),
-              _buildFeatureItem('高清视频播放'),
-              _buildFeatureItem('历史记录管理'),
-              SizedBox(height: 16.h),
-              Text(
-                '开发团队：${controller.developerName}',
-                style: AppTextStyles.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
-          ),
-        ],
-      ),
-    );
+    AppAboutDialog.show();
   }
 
   // 功能项
@@ -355,43 +307,52 @@ class MoreView extends GetView<MoreController> {
 
   // 更新日志对话框
   void _showChangelogDialog() {
+    controller.fetchChangelogs();
     Get.dialog(
       AlertDialog(
-        title: Text('更新日志', style: AppTextStyles.titleMedium),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildVersionChangeLog(
-                version: '1.0.0',
-                date: '2024-05-01',
-                changes: [
-                  '初始版本发布',
-                  '支持多平台视频下载',
-                  '视频格式转换功能',
-                  '后台下载支持',
-                  '高清视频播放器',
-                ],
-              ),
-              SizedBox(height: 16.h),
-              _buildVersionChangeLog(
-                version: '0.9.0',
-                date: '2024-04-15',
-                changes: [
-                  'Beta 版本发布',
-                  '核心功能测试',
-                  'UI 优化',
-                  '性能改进',
-                ],
-              ),
-            ],
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('更新日志', style: AppTextStyles.titleMedium),
+            Obx(() => controller.isLoadingChangelog.value
+                ? SizedBox(
+                    width: 14.w,
+                    height: 14.w,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const SizedBox.shrink()),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Obx(() => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < controller.changelogs.length; i++) ...[
+                      if (i > 0) SizedBox(height: 16.h),
+                      _buildVersionChangeLog(
+                        version: controller.changelogs[i].version,
+                        date: controller.changelogs[i].date,
+                        changes: controller.changelogs[i].changes,
+                      ),
+                    ],
+                  ],
+                )),
           ),
         ),
         actions: [
           TextButton(
+            onPressed: () {
+              Get.back();
+              controller.launchUrl(controller.releasesUrl);
+            },
+            child: const Text('查看全部'),
+          ),
+          TextButton(
             onPressed: () => Get.back(),
-            child: Text('关闭'),
+            child: const Text('关闭'),
           ),
         ],
       ),
@@ -421,25 +382,10 @@ class MoreView extends GetView<MoreController> {
 
   // 许可证对话框
   void _showLicensesDialog() {
-    Get.to(() => LicensePage(
-          applicationName: 'TubeSavely',
-          applicationVersion: controller.version.value,
-          applicationIcon: Padding(
-            padding: EdgeInsets.all(16.w),
-            child: Container(
-              width: 60.w,
-              height: 60.w,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                Icons.download_rounded,
-                size: 36.sp,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ));
+    AppAboutDialog.showLicenses(
+      version: controller.version.value.isNotEmpty
+          ? controller.version.value
+          : null,
+    );
   }
 }

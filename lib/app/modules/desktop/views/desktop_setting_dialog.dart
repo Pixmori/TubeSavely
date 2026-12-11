@@ -11,6 +11,7 @@ import '../../../services/translation_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../utils/constants.dart';
+import '../../../widgets/app_about_dialog.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 
@@ -358,6 +359,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
         }),
         _buildLinkItem('terms_of_service'.tr, Icons.description_outlined, () {
           launchUrl(Uri.parse(Constants.TERMS_URL), mode: LaunchMode.externalApplication);
+        }),
+        _buildLinkItem('开源许可', Icons.verified_user_outlined, () {
+          Navigator.of(context).pop();
+          AppAboutDialog.showLicenses();
         }),
         _buildLinkItem('about_us'.tr, Icons.info_outline_rounded, () {
           showDialog(

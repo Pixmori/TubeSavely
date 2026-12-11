@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
@@ -8,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
+import '../utils/logger.dart';
+import '../utils/utils.dart';
 import 'media_download_request.dart';
 
 class DownloadService extends GetxService {
@@ -54,6 +57,29 @@ class DownloadService extends GetxService {
                 : existingTask.completedAt,
           );
           await _persistTasks();
+
+          if (update.status == TaskStatus.failed) {
+            final desc = update.exception?.description ?? '';
+            final code = update.responseStatusCode;
+            Logger.e(
+                'Download failed (${existingTask.id}): code=$code, desc=$desc, url=${existingTask.url}');
+            String reason = desc.isNotEmpty
+                ? desc
+                : (code != null ? 'HTTP $code' : '网络连接失败或超时');
+            if (desc.trim().startsWith('{')) {
+              try {
+                final parsed = jsonDecode(desc);
+                if (parsed is Map && parsed['msg'] != null) {
+                  reason = parsed['msg'].toString();
+                }
+              } catch (_) {}
+            }
+            Utils.showSnackbar(
+              '下载失败',
+              '${existingTask.title}: $reason',
+              isError: true,
+            );
+          }
         } else if (update is TaskProgressUpdate) {
           final expected = update.expectedFileSize > 0
               ? update.expectedFileSize
@@ -160,6 +186,7 @@ class DownloadService extends GetxService {
 
       // 确保默认下载目录在 applicationDocuments/downloads 下，与 FileDownloader baseDirectory 一致
       final docsDir = await getApplicationDocumentsDirectory();
+      BaseDirectory baseDir = BaseDirectory.applicationDocuments;
       String subDirectory = 'downloads';
       String resolvedDirPath =
           '${docsDir.path}${Platform.pathSeparator}$subDirectory';
@@ -173,6 +200,9 @@ class DownloadService extends GetxService {
           subDirectory = resolvedDirPath
               .substring(docsDir.path.length)
               .replaceAll(RegExp(r'^[/\\]+'), '');
+        } else {
+          baseDir = BaseDirectory.root;
+          subDirectory = resolvedDirPath;
         }
       }
       final targetDir = Directory(resolvedDirPath);
@@ -199,30 +229,42 @@ class DownloadService extends GetxService {
       tasks.add(taskModel);
       await _persistTasks();
 
-      final token = await Get.find<StorageProvider>().getUserToken();
+      final storage = Get.find<StorageProvider>();
+      final token = await storage.getUserToken();
       final mediaRequest = MediaDownloadRequest.forVideo(
           video, token,
-          quality: quality, format: format);
+          quality: quality,
+          format: format,
+          includeAudio: storage.getMergeAudio());
       final DownloadTask bgTask = DownloadTask(
         taskId: taskId,
         url: mediaRequest.url,
         headers: mediaRequest.headers,
-        post: mediaRequest.body,
+        post: mediaRequest.body != null ? jsonEncode(mediaRequest.body) : null,
         filename: fileName,
         directory: subDirectory,
-        baseDirectory: BaseDirectory.applicationDocuments,
+        baseDirectory: baseDir,
         updates: Updates.statusAndProgress,
-        requiresWiFi: false, // This should come from settings
+        requiresWiFi: storage.getWifiOnly(),
         retries: 3,
         allowPause: mediaRequest.method == 'GET',
         metaData: taskId,
       );
 
       _taskCache[taskId] = bgTask;
-      await FileDownloader().enqueue(bgTask);
+      final enqueued = await FileDownloader().enqueue(bgTask);
+      if (!enqueued) {
+        Logger.e('FileDownloader().enqueue returned false for $taskId');
+        final idx = tasks.indexWhere((t) => t.id == taskId);
+        if (idx != -1) {
+          tasks[idx] = tasks[idx].copyWith(status: DownloadStatus.failed);
+          await _persistTasks();
+        }
+        return null;
+      }
       return taskModel;
     } catch (e) {
-      print(e);
+      Logger.e('enqueueNewTask error: $e');
       return null;
     }
   }
@@ -261,6 +303,20 @@ class DownloadService extends GetxService {
     final fileName = task.savePath != null && task.savePath!.isNotEmpty
         ? task.savePath!.split(RegExp(r'[/\\]')).last
         : '${task.title}_${task.quality}.${task.format}';
+    final docsDir = await getApplicationDocumentsDirectory();
+    BaseDirectory baseDir = BaseDirectory.applicationDocuments;
+    String subDirectory = 'downloads';
+    if (task.savePath != null && task.savePath!.isNotEmpty) {
+      final parentDir = File(task.savePath!).parent.path;
+      if (parentDir.startsWith(docsDir.path)) {
+        subDirectory = parentDir
+            .substring(docsDir.path.length)
+            .replaceAll(RegExp(r'^[/\\]+'), '');
+      } else if (parentDir.isNotEmpty) {
+        baseDir = BaseDirectory.root;
+        subDirectory = parentDir;
+      }
+    }
     final source = Uri.tryParse(task.url);
     final bgTask = DownloadTask(
       taskId: task.id,
@@ -272,10 +328,10 @@ class DownloadService extends GetxService {
           'Referer': '${source.scheme}://${source.host}/',
       },
       filename: fileName,
-      directory: 'downloads',
-      baseDirectory: BaseDirectory.applicationDocuments,
+      directory: subDirectory,
+      baseDirectory: baseDir,
       updates: Updates.statusAndProgress,
-      requiresWiFi: false,
+      requiresWiFi: Get.find<StorageProvider>().getWifiOnly(),
       retries: 3,
       allowPause: true,
       metaData: task.id,

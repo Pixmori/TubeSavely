@@ -58,7 +58,7 @@ class TasksView extends GetView<TasksController> {
 
   Widget _buildTopActionBar(BuildContext context) {
     return Obx(() {
-      final tasks = controller.downloadTasks;
+      final tasks = embedded ? controller.activeTasks : controller.downloadTasks;
       if (tasks.isEmpty) return const SizedBox.shrink();
 
       if (controller.isEditing.value) {
@@ -69,7 +69,7 @@ class TasksView extends GetView<TasksController> {
           child: Row(
             children: [
               TextButton.icon(
-                onPressed: controller.selectAll,
+                onPressed: () => controller.selectAll(activeOnly: embedded),
                 icon: const Icon(Icons.select_all_rounded, size: 17),
                 label: const Text('全选', style: TextStyle(fontSize: 13)),
               ),
@@ -141,12 +141,14 @@ class TasksView extends GetView<TasksController> {
 
   Widget _buildTaskList(BuildContext context) {
     return Obx(() {
-      final tasks = controller.downloadTasks;
+      final tasks = embedded ? controller.activeTasks : controller.downloadTasks;
       if (tasks.isEmpty) {
-        return const EmptyState(
+        return EmptyState(
           icon: Icons.download_for_offline_outlined,
-          title: '暂无下载任务',
-          subtitle: '在首页解析视频链接后即可添加到下载队列',
+          title: embedded ? '暂无进行中的任务' : '暂无下载任务',
+          subtitle: embedded
+              ? '已完成的下载请切换到右侧“已完成”标签查看'
+              : '在首页解析视频链接后即可添加到下载队列',
         );
       }
 
@@ -154,43 +156,52 @@ class TasksView extends GetView<TasksController> {
         padding: const EdgeInsets.only(bottom: AppSpacing.xl),
         itemCount: tasks.length,
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, index) => _buildTaskCard(context, tasks[index]),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          return KeyedSubtree(
+            key: ValueKey(task.id),
+            child: _buildTaskCard(context, task),
+          );
+        },
       );
     });
   }
 
   Widget _buildTaskCard(BuildContext context, DownloadTaskModel task) {
-    final isEditing = controller.isEditing.value;
-    final isSelected = controller.selectedItems.contains(task.id);
     final statusInfo = _statusMeta(context, task.status);
     final progress = task.totalBytes > 0
         ? (task.downloadedBytes / task.totalBytes).clamp(0.0, 1.0)
         : (task.status == DownloadStatus.completed ? 1.0 : 0.0);
 
-    return StudioCard(
-      padding: const EdgeInsets.all(14),
-      borderColor: isSelected ? AppColors.primary : null,
-      onTap: isEditing ? () => controller.toggleSelectItem(task) : null,
-      onLongPress: () {
-        if (!isEditing) {
-          controller.toggleEditMode();
-          controller.toggleSelectItem(task);
-        }
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isEditing) ...[
-                Checkbox(
-                  value: isSelected,
-                  activeColor: AppColors.primary,
-                  onChanged: (_) => controller.toggleSelectItem(task),
-                ),
-                const SizedBox(width: 4),
-              ],
+    return Obx(() {
+      final isEditing = controller.isEditing.value;
+      final isSelected = controller.selectedItems.contains(task.id);
+      return StudioCard(
+        padding: const EdgeInsets.all(14),
+        borderColor: isSelected ? AppColors.primary : null,
+        onTap: isEditing ? () => controller.toggleSelectItem(task) : null,
+        onLongPress: () {
+          if (!isEditing) {
+            controller.toggleEditMode();
+            controller.toggleSelectItem(task);
+          }
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isEditing) ...[
+                  Checkbox(
+                    value: isSelected,
+                    activeColor: AppColors.primary,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (_) => controller.toggleSelectItem(task),
+                  ),
+                  const SizedBox(width: 6),
+                ],
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
@@ -339,6 +350,7 @@ class TasksView extends GetView<TasksController> {
         ],
       ),
     );
+    });
   }
 
   Widget _actionIcon(

@@ -63,6 +63,14 @@ switch (message) {
 case WM_FONTCHANGE:
 flutter_controller_->engine()->ReloadSystemFonts();
 break;
+case WM_GETMINMAXINFO: {
+UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
+double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+auto *min_max_info = reinterpret_cast<MINMAXINFO *>(lparam);
+min_max_info->ptMinTrackSize.x = static_cast<LONG>(800 * scale);
+min_max_info->ptMinTrackSize.y = static_cast<LONG>(600 * scale);
+return 0;
+}
 }
 
 return

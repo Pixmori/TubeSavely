@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../data/models/video_model.dart';
 import '../utils/logger.dart';
+import '../utils/system_proxy.dart';
 
 /// 播放器状态
 enum PlayerStatus {
@@ -22,9 +24,13 @@ class VideoPlayerService extends GetxService {
   // 播放器实例
   Player? _player;
   VideoController? _videoController;
+  bool _listenersAttached = false;
 
   // 当前播放状态
   final Rx<PlayerStatus> status = PlayerStatus.idle.obs;
+
+  // 最近一次播放错误信息
+  final RxString errorMessage = ''.obs;
 
   // 当前播放视频
   final Rx<VideoModel?> currentVideo = Rx<VideoModel?>(null);
@@ -52,9 +58,26 @@ class VideoPlayerService extends GetxService {
     Logger.d('VideoPlayerService initializing...');
 
     try {
-      // 创建播放器实例
+      _ensurePlayerReady();
+      // 非阻塞同步播放器参数，避免阻塞服务初始化超时
+      unawaited(_applySystemProxyToPlayer());
+
+      Logger.d('VideoPlayerService initialized successfully');
+      return this;
+    } catch (e) {
+      Logger.e('Error initializing VideoPlayerService: $e');
+      rethrow;
+    }
+  }
+
+  void _ensurePlayerReady() {
+    if (_player == null) {
+      MediaKit.ensureInitialized();
       _player = Player();
       Logger.d('Player instance created');
+    }
+    if (_listenersAttached) return;
+    _listenersAttached = true;
 
       // 监听播放状态
       _player?.stream.playing.listen((playing) {
@@ -97,29 +120,26 @@ class VideoPlayerService extends GetxService {
         isMuted.value = vol == 0;
       });
 
-      // 监听播放器错误
+      // 监听播放器错误（过滤 libmpv 非致命的解码器回退或正常中断提示，避免误判播放失败）
       _player?.stream.error.listen((error) {
+        final lower = error.toLowerCase();
         Logger.e('Player error: $error');
+        if (lower.contains('0xdfb9b0bb') ||
+            lower.contains('could not open codec')) {
+          Logger.w('Ignoring non-fatal libmpv error: $error');
+          return;
+        }
+        errorMessage.value = error;
         status.value = PlayerStatus.error;
       });
-
-      Logger.d('VideoPlayerService initialized successfully');
-      return this;
-    } catch (e) {
-      Logger.e('Error initializing VideoPlayerService: $e');
-      rethrow;
-    }
   }
 
   /// 创建视频控制器
   ///
   /// 用于在UI中显示视频
   VideoController createVideoController() {
-    if (_player == null) {
-      throw Exception('Player not initialized');
-    }
-
-    _videoController = VideoController(_player!);
+    _ensurePlayerReady();
+    _videoController ??= VideoController(_player!);
     return _videoController!;
   }
 
@@ -131,10 +151,7 @@ class VideoPlayerService extends GetxService {
     try {
       Logger.d('VideoPlayerService.play called with URL: $url');
 
-      if (_player == null) {
-        Logger.e('Player not initialized');
-        throw Exception('Player not initialized');
-      }
+      _ensurePlayerReady();
 
       // 检查URL是否是YouTube链接
       bool isYouTubeUrl =
@@ -155,6 +172,7 @@ class VideoPlayerService extends GetxService {
       // 更新当前视频和URL
       currentVideo.value = video;
       currentUrl.value = url;
+      errorMessage.value = '';
       Logger.d('Updated current video and URL');
 
       // 设置状态为加载中
@@ -166,6 +184,8 @@ class VideoPlayerService extends GetxService {
       Logger.d('Stopped any current playback');
 
       // 打开媒体
+      await SystemProxy.refresh();
+      await _applySystemProxyToPlayer();
       Logger.d('Opening media: $url');
 
       // 对于YouTube链接，我们需要使用特殊的处理
@@ -188,8 +208,19 @@ class VideoPlayerService extends GetxService {
           ),
         );
       } else {
-        // 对于其他链接，使用普通的Media构造函数
-        await _player!.open(Media(url));
+        // 为第三方平台直链补充常见请求头，避免部分 CDN 拒绝默认播放器 UA
+        final source = Uri.tryParse(video?.url ?? url);
+        await _player!.open(
+          Media(
+            url,
+            httpHeaders: {
+              'User-Agent':
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              if (source != null && source.host.isNotEmpty)
+                'Referer': '${source.scheme}://${source.host}/',
+            },
+          ),
+        );
       }
 
       Logger.d('Media opened successfully');
@@ -217,7 +248,7 @@ class VideoPlayerService extends GetxService {
   Future<void> playLocalFile(String filePath) async {
     try {
       if (_player == null) {
-        throw Exception('Player not initialized');
+        _ensurePlayerReady();
       }
 
       // 检查文件是否存在
@@ -274,6 +305,7 @@ class VideoPlayerService extends GetxService {
 
         // 重置状态
         status.value = PlayerStatus.idle;
+        errorMessage.value = '';
         position.value = 0;
         duration.value = 0;
         currentUrl.value = '';
@@ -344,6 +376,23 @@ class VideoPlayerService extends GetxService {
     // 由于媒体套件的限制，这里只是一个占位方法
     // 实际实现需要根据具体的播放器库来处理
     Logger.d('Setting subtitle: $subtitleId (placeholder)');
+  }
+
+  /// 将当前系统 HTTP 代理同步到 libmpv（适配非 TUN 模式）
+  Future<void> _applySystemProxyToPlayer() async {
+    try {
+      final platform = _player?.platform;
+      if (platform is NativePlayer) {
+        await platform.setProperty('hwdec', 'auto-safe');
+        final proxyUrl = SystemProxy.httpProxyUrl ?? '';
+        await platform.setProperty('http-proxy', proxyUrl);
+        if (proxyUrl.isNotEmpty) {
+          Logger.d('Applied http-proxy to media_kit player: $proxyUrl');
+        }
+      }
+    } catch (e) {
+      Logger.w('Failed to apply http-proxy to player: $e');
+    }
   }
 
   /// 释放资源

@@ -13,6 +13,12 @@ class VideoPlayerRepository {
   /// 获取当前播放状态
   PlayerStatus get status => _videoPlayerService.status.value;
 
+  /// 监听播放状态
+  Rx<PlayerStatus> get statusRx => _videoPlayerService.status;
+
+  /// 获取最近一次播放错误信息
+  String get errorMessage => _videoPlayerService.errorMessage.value;
+
   /// 获取当前播放视频
   VideoModel? get currentVideo => _videoPlayerService.currentVideo.value;
 

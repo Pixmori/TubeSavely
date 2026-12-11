@@ -18,22 +18,35 @@ class TasksController extends GetxController {
   // 直接从DownloadService获取响应式任务列表，并提供一个排序后的视图
   List<DownloadTaskModel> get downloadTasks {
     final list = List<DownloadTaskModel>.from(_downloadService.tasks);
+    _sortTasks(list);
+    return list;
+  }
+
+  /// 进行中/未完成任务列表（排除已完成，供传输中心 Active 标签页展示）
+  List<DownloadTaskModel> get activeTasks {
+    final list = _downloadService.tasks
+        .where((t) => t.status != DownloadStatus.completed)
+        .toList();
+    _sortTasks(list);
+    return list;
+  }
+
+  void _sortTasks(List<DownloadTaskModel> list) {
+    const statusOrder = {
+      DownloadStatus.downloading: 0,
+      DownloadStatus.pending: 1,
+      DownloadStatus.paused: 2,
+      DownloadStatus.failed: 3,
+      DownloadStatus.canceled: 4,
+      DownloadStatus.completed: 5,
+    };
     list.sort((a, b) {
-      final statusOrder = {
-        DownloadStatus.downloading: 0,
-        DownloadStatus.pending: 1,
-        DownloadStatus.paused: 2,
-        DownloadStatus.completed: 3,
-        DownloadStatus.canceled: 4,
-        DownloadStatus.failed: 5,
-      };
       final aOrder = statusOrder[a.status] ?? 99;
       final bOrder = statusOrder[b.status] ?? 99;
       final statusCompare = aOrder.compareTo(bOrder);
       if (statusCompare != 0) return statusCompare;
       return b.createdAt.compareTo(a.createdAt);
     });
-    return list;
   }
 
   // 是否正在加载
@@ -42,8 +55,8 @@ class TasksController extends GetxController {
   // 是否正在编辑
   final RxBool isEditing = false.obs;
 
-  // 选中的项目
-  final RxList<String> selectedItems = <String>[].obs;
+  // 选中的项目（RxSet 保证 O(1) 切换与局部刷新）
+  final RxSet<String> selectedItems = <String>{}.obs;
   
   // 暂停下载任务
   Future<void> pauseTask(String taskId) async {
@@ -128,36 +141,39 @@ class TasksController extends GetxController {
   }
   
   // 全选
-  void selectAll() {
-    if (selectedItems.length == downloadTasks.length) {
-      // 如果已经全选，则取消全选
-      selectedItems.clear();
+  void selectAll({bool activeOnly = false}) {
+    final source = activeOnly ? activeTasks : downloadTasks;
+    final ids = source.map((t) => t.id).toSet();
+    if (ids.isNotEmpty && selectedItems.containsAll(ids)) {
+      selectedItems.removeAll(ids);
     } else {
-      // 否则全选
-      selectedItems.clear();
-      for (var task in downloadTasks) {
-        selectedItems.add(task.id);
-      }
+      selectedItems.assignAll(ids);
     }
   }
-  
+
   // 删除选中项
   Future<void> deleteSelected() async {
     if (selectedItems.isEmpty) return;
-    
+
     try {
-      for (var taskId in selectedItems) {
+      final toDelete = selectedItems.toList();
+      selectedItems.clear();
+      for (var taskId in toDelete) {
         await _downloadRepository.deleteDownloadTask(taskId);
       }
-      
-      // 清空选中项
-      selectedItems.clear();
-      
+
       Utils.showSnackbar('成功', '已删除选中的任务');
     } catch (e) {
       Logger.e('删除任务时出错: $e');
       Utils.showSnackbar('错误', '删除任务时出错: $e', isError: true);
     }
+  }
+
+  // 进行中标签页展示的任务总数（与 Active 列表数量一致）
+  int get activeTasksCount {
+    return _downloadService.tasks
+        .where((task) => task.status != DownloadStatus.completed)
+        .length;
   }
   
   // 获取正在下载的任务数量

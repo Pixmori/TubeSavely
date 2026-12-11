@@ -39,13 +39,17 @@ class LoginView extends GetView<LoginController> {
                   children: [
                     Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                          ),
                           child: Image.asset(
                             'assets/images/ic_logo.png',
-                            width: 44,
-                            height: 44,
-                            fit: BoxFit.cover,
+                            fit: BoxFit.contain,
                           ),
                         ),
                         const SizedBox(width: 12),

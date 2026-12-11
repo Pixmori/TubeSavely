@@ -51,7 +51,7 @@ class ApiProvider extends GetConnect {
   }
 
   final GetConnect _parseClient =
-      GetConnect(timeout: const Duration(seconds: 120));
+      GetConnect(timeout: const Duration(seconds: 25));
   @override
   void onInit() {
     httpClient.baseUrl = Constants.API_BASE_URL;

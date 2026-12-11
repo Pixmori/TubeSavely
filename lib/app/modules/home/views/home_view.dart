@@ -684,6 +684,7 @@ class HomeView extends GetView<HomeController> {
     return Obx(() {
       final platforms = controller.supportedPlatforms;
       if (platforms.isEmpty) return const SizedBox.shrink();
+      final preview = platforms.take(12).toList();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,10 +699,29 @@ class HomeView extends GetView<HomeController> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              Text(
-                '${platforms.length}+ 平台与直链',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: context.appTextSecondary,
+              InkWell(
+                onTap: () => _showAllPlatformsSheet(context, platforms),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '查看全部 (${platforms.length}+)',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -710,53 +730,121 @@ class HomeView extends GetView<HomeController> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: platforms.map((platform) {
-              final name = platform['name']?.toString() ?? 'Unknown';
-              final key = (platform['key']?.toString() ?? name).toLowerCase();
-              final rawColor = platform['color'];
-              final color = rawColor is int
-                  ? Color(rawColor)
-                  : _platformColor(key);
-              final icon = _platformIcon(key);
-
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
-                  border: Border.all(color: context.appBorder, width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(icon, size: 12, color: color),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      name,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: context.appTextPrimary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+            children: preview
+                .map((platform) => _buildPlatformChip(context, platform))
+                .toList(),
           ),
         ],
       );
     });
+  }
+
+  Widget _buildPlatformChip(
+      BuildContext context, Map<String, dynamic> platform) {
+    final name = platform['name']?.toString() ?? 'Unknown';
+    final key = (platform['key']?.toString() ?? name).toLowerCase();
+    final rawColor = platform['color'];
+    final color = rawColor is int ? Color(rawColor) : _platformColor(key);
+    final icon = _platformIcon(key);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+        border: Border.all(color: context.appBorder, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 12, color: color),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            name,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllPlatformsSheet(
+      BuildContext context, List<Map<String, dynamic>> platforms) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.4,
+        maxChildSize: 0.88,
+        builder: (_, scrollController) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.appBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '支持平台 (${platforms.length}+)',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: platforms
+                        .map((p) => _buildPlatformChip(ctx, p))
+                        .toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   IconData _platformIcon(String key) {
@@ -784,9 +872,32 @@ class HomeView extends GetView<HomeController> {
       case 'facebook':
         return Icons.public_rounded;
       case 'vimeo':
+      case 'dailymotion':
+      case 'niconico':
+      case 'rutube':
+      case 'youku':
+      case 'iqiyi':
         return Icons.videocam_rounded;
       case 'twitch':
+      case 'huya':
+      case 'douyu':
         return Icons.sensors_rounded;
+      case 'soundcloud':
+      case 'spotify':
+      case 'bandcamp':
+      case 'qqmusic':
+      case 'netease':
+      case 'vevo':
+        return Icons.headphones_rounded;
+      case 'reddit':
+      case 'linkedin':
+      case 'pinterest':
+      case 'tumblr':
+      case 'vk':
+      case 'weibo':
+      case 'zhihu':
+      case 'wechat':
+        return Icons.forum_rounded;
       default:
         return Icons.link_rounded;
     }

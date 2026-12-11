@@ -159,6 +159,81 @@ class StorageProvider extends GetxService {
     return getSetting('download_path', defaultValue: '') as String? ?? '';
   }
 
+  int getDefaultVideoQuality() {
+    final val = getSetting('default_video_quality',
+        defaultValue: Constants.DEFAULT_VIDEO_QUALITY);
+    if (val is int) return val;
+    if (val is num) return val.toInt();
+    final str = val?.toString().trim().toUpperCase() ?? '';
+    if (str == '4K') return 2160;
+    if (str == '2K') return 1440;
+    return int.tryParse(str.replaceAll('P', '')) ??
+        Constants.DEFAULT_VIDEO_QUALITY;
+  }
+
+  String getDefaultVideoFormat() {
+    final val = getSetting('default_video_format',
+        defaultValue: Constants.DEFAULT_VIDEO_FORMAT);
+    final str = val?.toString().trim().toLowerCase() ?? '';
+    return str.isNotEmpty ? str : Constants.DEFAULT_VIDEO_FORMAT;
+  }
+
+  bool getWifiOnly() {
+    return getSetting('wifi_only', defaultValue: Constants.DEFAULT_WIFI_ONLY) ==
+        true;
+  }
+
+  bool getAutoDownload() {
+    return getSetting('auto_download',
+            defaultValue: Constants.DEFAULT_AUTO_DOWNLOAD) ==
+        true;
+  }
+
+  bool getMergeAudio() {
+    return getSetting('desktop_merge_audio', defaultValue: true) == true;
+  }
+
+  bool getAutoRecode() {
+    return getSetting('desktop_auto_recode', defaultValue: false) == true;
+  }
+
+  /// 按用户设置的默认分辨率从解析结果中匹配最接近的清晰度标签
+  String resolvePreferredQuality(VideoModel video, {String fallback = '1080P'}) {
+    if (video.qualities.isEmpty) return fallback;
+    final target = getDefaultVideoQuality();
+    final exact = video.qualities.firstWhereOrNull((q) {
+      final minDim =
+          (q.width > 0 && q.height > 0 && q.width < q.height) ? q.width : q.height;
+      return minDim == target ||
+          q.label.toLowerCase() == '${target}p' ||
+          (target == 2160 && q.label.toUpperCase() == '4K') ||
+          (target == 1440 && q.label.toUpperCase() == '2K');
+    });
+    if (exact != null) return exact.label;
+
+    // 若无精确匹配，优先选不超过目标分辨率的最高清晰度，否则取第一项
+    VideoQuality? bestUnder;
+    int bestDim = -1;
+    for (final q in video.qualities) {
+      final dim =
+          (q.width > 0 && q.height > 0 && q.width < q.height) ? q.width : q.height;
+      if (dim > 0 && dim <= target && dim > bestDim) {
+        bestDim = dim;
+        bestUnder = q;
+      }
+    }
+    return bestUnder?.label ?? video.qualities.first.label;
+  }
+
+  /// 按用户设置的默认格式从解析结果中匹配格式标签
+  String resolvePreferredFormat(VideoModel video, {String fallback = 'MP4'}) {
+    if (video.formats.isEmpty) return fallback;
+    final target = getDefaultVideoFormat().toLowerCase();
+    final matched = video.formats
+        .firstWhereOrNull((f) => f.label.toLowerCase() == target);
+    return matched?.label ?? video.formats.first.label;
+  }
+
   // 收藏视频管理
   static const String _favoritesKey = 'favorite_videos';
 
