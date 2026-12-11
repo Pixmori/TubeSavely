@@ -13,10 +13,28 @@ class VideoRepository {
   final StorageProvider _storageProvider = Get.find<StorageProvider>();
   final VideoParserService _videoParserService = Get.find<VideoParserService>();
 
+  bool _isDirectMediaUrl(String candidate) {
+    final uri = Uri.tryParse(candidate);
+    final path = uri?.path.toLowerCase() ?? '';
+    return path.endsWith('.mp4') ||
+        path.endsWith('.mov') ||
+        path.endsWith('.m4v') ||
+        path.endsWith('.webm') ||
+        path.endsWith('.m3u8') ||
+        path.endsWith('.flv') ||
+        path.endsWith('.mkv');
+  }
+
   bool _hasPlayableStream(VideoModel video, String sourceUrl) {
+    if (video.platform == 'DirectLink' &&
+        video.url.startsWith('http') &&
+        _isDirectMediaUrl(video.url)) {
+      return true;
+    }
+
     bool isRealMediaUrl(String candidate) {
       if (candidate.isEmpty || !candidate.startsWith('http')) return false;
-      if (candidate == sourceUrl) return false;
+      if (candidate == sourceUrl && !_isDirectMediaUrl(candidate)) return false;
       final lower = candidate.toLowerCase();
       if (lower.contains('youtube.com/watch') || lower.contains('youtu.be/')) {
         return false;

@@ -32,6 +32,15 @@ class MediaDownloadRequest {
     return false;
   }
 
+  static String? _normalizeQuality(String? quality) {
+    final normalized = quality?.trim().toLowerCase();
+    if (normalized == null || normalized.isEmpty) return null;
+    if (normalized == '8k') return '4320p';
+    if (normalized == '4k') return '2160p';
+    if (normalized == '2k') return '1440p';
+    return normalized;
+  }
+
   /// 构建下载请求：常规直链走源站 GET；YouTube / HLS / 纯视频流走服务端 /api/v1/videos/download 中转与音视频合并。
   factory MediaDownloadRequest.forVideo(VideoModel video, String? token,
       {String? quality, String? format, bool includeAudio = true}) {
@@ -49,12 +58,12 @@ class MediaDownloadRequest {
     VideoFormat? selected;
     if (candidates.isNotEmpty) {
       selected = candidates.first;
-      final normalizedQuality = quality?.toLowerCase();
+      final normalizedQuality = _normalizeQuality(quality);
       for (final candidate in candidates) {
         final height = candidate.height ?? 0;
         final width = candidate.width ?? 0;
         final size = width > 0 && height > width ? width : height;
-        if (normalizedQuality == '${size}p') {
+        if (normalizedQuality != null && normalizedQuality == '${size}p') {
           selected = candidate;
           break;
         }

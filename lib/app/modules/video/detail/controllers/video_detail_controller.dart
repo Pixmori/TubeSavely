@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
@@ -8,8 +7,6 @@ import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
 import 'package:tubesavely/app/data/repositories/video_repository.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
-import 'package:tubesavely/app/services/user_service.dart';
 import 'package:tubesavely/app/services/video_parser_service.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/utils/utils.dart';

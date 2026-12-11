@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'logger.dart';
@@ -47,7 +48,7 @@ class MediaExportHelper {
         return null;
       }
 
-      final fileName = sourcePath.split(Platform.pathSeparator).last;
+      final fileName = p.basename(sourcePath);
       if (Platform.isAndroid || Platform.isIOS) {
         final dest = toDownloads
             ? SharedStorage.downloads
@@ -87,16 +88,28 @@ class MediaExportHelper {
         }
 
         final tempDir = await getTemporaryDirectory();
-        final tempFile = File('${tempDir.path}/$fileName');
-        await source.copy(tempFile.path);
-
-        final exportedPath = await FileDownloader().moveFileToSharedStorage(
-          tempFile.path,
-          dest,
-          directory: 'TubeSavely',
+        final stagingDir = Directory(
+          p.join(
+            tempDir.path,
+            'tubesavely_export_${DateTime.now().microsecondsSinceEpoch}',
+          ),
         );
-        if (await tempFile.exists()) {
-          await tempFile.delete();
+        await stagingDir.create(recursive: true);
+        final tempFile = File(p.join(stagingDir.path, fileName));
+        String? exportedPath;
+        try {
+          await source.copy(tempFile.path);
+          exportedPath = await FileDownloader().moveFileToSharedStorage(
+            tempFile.path,
+            dest,
+            directory: 'TubeSavely',
+          );
+        } finally {
+          try {
+            if (await stagingDir.exists()) {
+              await stagingDir.delete(recursive: true);
+            }
+          } catch (_) {}
         }
         if (exportedPath != null) {
           Utils.showSnackbar(
@@ -116,14 +129,12 @@ class MediaExportHelper {
         Utils.showSnackbar('错误', '无法定位系统下载目录', isError: true);
         return null;
       }
-      final targetDir = Directory(
-        '${downloadsDir.path}${Platform.pathSeparator}TubeSavely',
-      );
+      final targetDir = Directory(p.join(downloadsDir.path, 'TubeSavely'));
       if (!await targetDir.exists()) {
         await targetDir.create(recursive: true);
       }
-      final targetPath = '${targetDir.path}${Platform.pathSeparator}$fileName';
-      if (source.path != targetPath) {
+      final targetPath = p.join(targetDir.path, fileName);
+      if (p.normalize(source.path) != p.normalize(targetPath)) {
         await source.copy(targetPath);
       }
       Utils.showSnackbar('成功', '已导出到下载目录: $targetPath');

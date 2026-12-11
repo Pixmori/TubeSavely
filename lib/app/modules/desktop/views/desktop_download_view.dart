@@ -194,9 +194,12 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       String downloadUrl, String targetPath, DesktopDownloadItem item,
       {MediaDownloadRequest? mediaRequest}) async {
     final client = http.Client();
+    IOSink? sink;
     try {
-      final request = http.Request(mediaRequest?.method ?? 'GET',
-          Uri.parse(mediaRequest?.url ?? downloadUrl));
+      final resolvedUrl =
+          downloadUrl.isNotEmpty ? downloadUrl : (mediaRequest?.url ?? '');
+      final request =
+          http.Request(mediaRequest?.method ?? 'GET', Uri.parse(resolvedUrl));
       request.headers['User-Agent'] =
           'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
       if (mediaRequest != null) {
@@ -236,7 +239,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       final total = response.contentLength ?? 0;
       int received = 0;
       final file = File(targetPath);
-      final sink = file.openWrite();
+      sink = file.openWrite();
       DateTime lastUpdate = DateTime.now();
 
       await for (final chunk in response.stream.timeout(
@@ -263,6 +266,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
 
       await sink.flush();
       await sink.close();
+      sink = null;
       if (received == 0) throw StateError('The downloaded media file is empty');
 
       if (mounted) {
@@ -274,13 +278,20 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         });
       }
     } catch (e) {
-      // 如果下载失败或下载了无效文件，删除半成品/无效文件
+      // 先释放文件句柄再删除半成品（Windows 下未关闭句柄会导致删除失败）
+      try {
+        await sink?.close();
+      } catch (_) {}
+      sink = null;
       try {
         final f = File(targetPath);
         if (await f.exists()) await f.delete();
       } catch (_) {}
       rethrow;
     } finally {
+      try {
+        await sink?.close();
+      } catch (_) {}
       client.close();
     }
   }
@@ -343,12 +354,19 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       if (mediaRequest.method == 'GET' &&
           downloadUrl.toLowerCase().contains('.m3u8')) {
         await SystemProxy.refresh();
-        final proxyArg = SystemProxy.httpProxyUrl != null
-            ? '-http_proxy "${SystemProxy.httpProxyUrl}" '
-            : '';
-        final session = await FFmpegKit.execute(
-          '-y $proxyArg-i "$downloadUrl" -c copy "$targetPath"',
-        );
+        final ffmpegArgs = <String>[
+          '-y',
+          if (SystemProxy.httpProxyUrl != null) ...[
+            '-http_proxy',
+            SystemProxy.httpProxyUrl!,
+          ],
+          '-i',
+          downloadUrl,
+          '-c',
+          'copy',
+          targetPath,
+        ];
+        final session = await FFmpegKit.executeWithArguments(ffmpegArgs);
         final rc = await session.getReturnCode();
         if (!ReturnCode.isSuccess(rc) || !await File(targetPath).exists()) {
           throw StateError('HLS 流下载失败');

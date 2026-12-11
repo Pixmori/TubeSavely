@@ -159,15 +159,21 @@ class MoreController extends GetxController {
                   ? '.dmg'
                   : '';
       if (preferredExt.isNotEmpty) {
+        String? fallbackUrl;
         for (final asset in assets) {
           if (asset is Map) {
             final name = (asset['name'] ?? '').toString().toLowerCase();
             final dl = (asset['browser_download_url'] ?? '').toString();
             if (name.endsWith(preferredExt) && dl.startsWith('http')) {
-              return dl;
+              if (!Platform.isAndroid) return dl;
+              if (name.contains('arm64') || name.contains('v8a')) {
+                return dl;
+              }
+              fallbackUrl ??= dl;
             }
           }
         }
+        if (fallbackUrl != null) return fallbackUrl;
       }
     }
     final htmlUrl = (release['html_url'] ?? '').toString();

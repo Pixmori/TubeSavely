@@ -6,7 +6,6 @@ import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../routes/app_pages.dart';
-import '../../../services/user_service.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/utils.dart';
 import '../../../utils/logger.dart';

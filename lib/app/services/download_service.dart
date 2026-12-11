@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
@@ -212,6 +211,14 @@ class DownloadService extends GetxService {
       final fullFilePath =
           '$resolvedDirPath${Platform.pathSeparator}$fileName';
 
+      final storage = Get.find<StorageProvider>();
+      final token = await storage.getUserToken();
+      final mediaRequest = MediaDownloadRequest.forVideo(
+          video, token,
+          quality: quality,
+          format: format,
+          includeAudio: storage.getMergeAudio());
+
       final DownloadTaskModel taskModel = DownloadTaskModel(
         id: taskId,
         videoId: video.id ?? '',
@@ -222,6 +229,8 @@ class DownloadService extends GetxService {
         quality: quality,
         format: format,
         savePath: fullFilePath,
+        requestUrl: mediaRequest.url,
+        requestBody: mediaRequest.body,
         status: DownloadStatus.pending,
         createdAt: DateTime.now(),
       );
@@ -229,13 +238,6 @@ class DownloadService extends GetxService {
       tasks.add(taskModel);
       await _persistTasks();
 
-      final storage = Get.find<StorageProvider>();
-      final token = await storage.getUserToken();
-      final mediaRequest = MediaDownloadRequest.forVideo(
-          video, token,
-          quality: quality,
-          format: format,
-          includeAudio: storage.getMergeAudio());
       final DownloadTask bgTask = DownloadTask(
         taskId: taskId,
         url: mediaRequest.url,
@@ -317,23 +319,40 @@ class DownloadService extends GetxService {
         subDirectory = parentDir;
       }
     }
+    final storage = Get.find<StorageProvider>();
+    final isPostRelay = task.requestBody != null &&
+        task.requestUrl != null &&
+        task.requestUrl!.isNotEmpty;
+    final token = isPostRelay ? await storage.getUserToken() : null;
+    final targetUrl = (task.requestUrl != null && task.requestUrl!.isNotEmpty)
+        ? task.requestUrl!
+        : task.url;
     final source = Uri.tryParse(task.url);
+    final headers = isPostRelay
+        ? <String, String>{
+            'Content-Type': 'application/json',
+            'Accept': '*/*',
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          }
+        : <String, String>{
+            'User-Agent':
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            if (source != null && source.host.isNotEmpty)
+              'Referer': '${source.scheme}://${source.host}/',
+          };
     final bgTask = DownloadTask(
       taskId: task.id,
-      url: task.url,
-      headers: {
-        'User-Agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        if (source != null && source.host.isNotEmpty)
-          'Referer': '${source.scheme}://${source.host}/',
-      },
+      url: targetUrl,
+      headers: headers,
+      post: isPostRelay ? jsonEncode(task.requestBody) : null,
       filename: fileName,
       directory: subDirectory,
       baseDirectory: baseDir,
       updates: Updates.statusAndProgress,
-      requiresWiFi: Get.find<StorageProvider>().getWifiOnly(),
+      requiresWiFi: storage.getWifiOnly(),
       retries: 3,
-      allowPause: true,
+      allowPause: !isPostRelay,
       metaData: task.id,
     );
     _taskCache[task.id] = bgTask;

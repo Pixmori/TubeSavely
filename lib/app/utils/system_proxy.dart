@@ -14,6 +14,9 @@ class SystemProxy {
 
   static String? _proxyHostPort;
   static bool _initialized = false;
+  static Future<String?>? _inFlightRefresh;
+  static DateTime? _lastRefreshAt;
+  static const Duration _refreshTtl = Duration(seconds: 5);
 
   /// 形如 `127.0.0.1:7890`，未检测到代理时为 null
   static String? get hostPort => _proxyHostPort;
@@ -26,21 +29,40 @@ class SystemProxy {
   static Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    await refresh();
+    await refresh(force: true);
   }
 
-  /// 重新探测系统代理并更新全局 HttpOverrides
-  static Future<String?> refresh() async {
-    final resolved = await _detectProxyHostPort();
-    _proxyHostPort = resolved;
-    if (resolved != null && resolved.isNotEmpty) {
-      HttpOverrides.global = _SystemProxyHttpOverrides(resolved);
-      Logger.i('SystemProxy enabled: http://$resolved');
-    } else {
-      HttpOverrides.global = null;
-      Logger.d('SystemProxy: direct (no system HTTP proxy detected)');
+  /// 重新探测系统代理并更新全局 HttpOverrides（内置并发去重与短 TTL 缓存）
+  static Future<String?> refresh({bool force = false}) {
+    if (!force &&
+        _lastRefreshAt != null &&
+        DateTime.now().difference(_lastRefreshAt!) < _refreshTtl) {
+      return Future<String?>.value(_proxyHostPort);
     }
-    return _proxyHostPort;
+    final existing = _inFlightRefresh;
+    if (existing != null) {
+      return existing;
+    }
+
+    final future = () async {
+      try {
+        final resolved = await _detectProxyHostPort();
+        _proxyHostPort = resolved;
+        _lastRefreshAt = DateTime.now();
+        if (resolved != null && resolved.isNotEmpty) {
+          HttpOverrides.global = _SystemProxyHttpOverrides(resolved);
+          Logger.i('SystemProxy enabled: http://$resolved');
+        } else {
+          HttpOverrides.global = null;
+          Logger.d('SystemProxy: direct (no system HTTP proxy detected)');
+        }
+        return _proxyHostPort;
+      } finally {
+        _inFlightRefresh = null;
+      }
+    }();
+    _inFlightRefresh = future;
+    return future;
   }
 
   /// 仅用于单元测试的解析方法
