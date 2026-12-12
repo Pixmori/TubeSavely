@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
@@ -11,32 +10,72 @@ import 'package:tubesavely/app/widgets/adaptive/adaptive_scaffold.dart';
 import '../controllers/video_player_controller.dart';
 
 /// 视频播放页面
-class VideoPlayerView extends GetView<VideoPlayerController> {
-  const VideoPlayerView({Key? key}) : super(key: key);
+class VideoPlayerView extends StatefulWidget {
+  final Object? initialArguments;
+
+  const VideoPlayerView({super.key, this.initialArguments});
+
+  @override
+  State<VideoPlayerView> createState() => _VideoPlayerViewState();
+}
+
+class _VideoPlayerViewState extends State<VideoPlayerView> {
+  late final VideoPlayerController controller;
+  bool _argsChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController(
+      initialArguments: widget.initialArguments,
+    );
+    controller.addListener(_onChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsChecked && widget.initialArguments == null) {
+      _argsChecked = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args != null) {
+        controller.handleArguments(args);
+      }
+    }
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onChanged);
+    controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      // 如果是全屏模式，则设置为横屏
-      if (controller.isFullscreen.value) {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]);
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      } else {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.portraitUp,
-        ]);
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      }
+    // 如果是全屏模式，则设置为横屏
+    if (controller.isFullscreen) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
 
-      return AdaptiveScaffold(
-        backgroundColor: Colors.black,
-        appBar: null, // 移除顶部AppBar，只使用视频控制器中的顶部控制栏
-        body: _buildBody(),
-      );
-    });
+    return AdaptiveScaffold(
+      backgroundColor: Colors.black,
+      appBar: null, // 移除顶部AppBar，只使用视频控制器中的顶部控制栏
+      body: _buildBody(),
+    );
   }
 
   /// 构建页面主体
@@ -61,60 +100,43 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
         ),
 
         // 控制器
-        Obx(() {
-          if (controller.showControls.value) {
-            return _buildControls();
-          } else {
-            return const SizedBox.shrink();
-          }
-        }),
+        if (controller.showControls) _buildControls(),
 
         // 加载指示器
-        Obx(() {
-          if (controller.status.value == PlayerStatus.loading) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.accent,
-              ),
-            );
-          } else {
-            return const SizedBox.shrink();
-          }
-        }),
+        if (controller.status == PlayerStatus.loading)
+          const Center(
+            child: CircularProgressIndicator(
+              color: AppColors.accent,
+            ),
+          ),
 
         // 错误提示
-        Obx(() {
-          if (controller.status.value == PlayerStatus.error) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    color: Colors.red,
-                    size: 48,
+        if (controller.status == PlayerStatus.error)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.red,
+                  size: 48,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '播放出错',
+                  style: AppTextStyles.bodyLarge.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '播放出错',
-                    style:
-                        AppTextStyles.bodyLarge.copyWith(color: Colors.white),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => Get.back(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                    ),
-                    child: const Text('返回'),
-                  ),
-                ],
-              ),
-            );
-          } else {
-            return const SizedBox.shrink();
-          }
-        }),
+                  child: const Text('返回'),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -164,10 +186,10 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
           IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () {
-              if (controller.isFullscreen.value) {
+              if (controller.isFullscreen) {
                 controller.toggleFullscreen();
               } else {
-                Get.back();
+                Navigator.of(context).pop();
               }
             },
           ),
@@ -175,7 +197,7 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
           // 视频标题
           Expanded(
             child: Text(
-              controller.currentVideo.value?.title ?? '视频播放',
+              controller.currentVideo?.title ?? '视频播放',
               style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -230,8 +252,8 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
                         title: const Text('视频信息'),
                         onTap: () {
                           Navigator.of(sheetContext).pop();
-                          if (controller.currentVideo.value != null) {
-                            final video = controller.currentVideo.value!;
+                          if (controller.currentVideo != null) {
+                            final video = controller.currentVideo!;
 
                             AppNavigator.showAppDialog<void>(
                               builder: (dialogContext) => AlertDialog(
@@ -290,31 +312,29 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
         // 快退按钮
         IconButton(
           icon: const Icon(Icons.replay_10, color: Colors.white, size: 36),
-          onPressed: () => controller.seekTo(controller.position.value - 10),
+          onPressed: () => controller.seekTo(controller.position - 10),
         ),
 
         const SizedBox(width: 16),
 
         // 播放/暂停按钮
-        Obx(() {
-          final IconData icon;
-          if (controller.status.value == PlayerStatus.playing) {
-            icon = Icons.pause;
-          } else {
-            icon = Icons.play_arrow;
-          }
-          return IconButton(
-            icon: Icon(icon, color: Colors.white, size: 48),
-            onPressed: controller.togglePlayPause,
-          );
-        }),
+        IconButton(
+          icon: Icon(
+            controller.status == PlayerStatus.playing
+                ? Icons.pause
+                : Icons.play_arrow,
+            color: Colors.white,
+            size: 48,
+          ),
+          onPressed: controller.togglePlayPause,
+        ),
 
         const SizedBox(width: 16),
 
         // 快进按钮
         IconButton(
           icon: const Icon(Icons.forward_10, color: Colors.white, size: 36),
-          onPressed: () => controller.seekTo(controller.position.value + 10),
+          onPressed: () => controller.seekTo(controller.position + 10),
         ),
       ],
     );
@@ -336,37 +356,33 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // 播放时间
-              Obx(() {
-                return Text(
-                  '${controller.getFormattedPosition()} / ${controller.getFormattedDuration()}',
-                  style: AppTextStyles.bodyMedium.copyWith(color: Colors.white),
-                );
-              }),
+              Text(
+                '${controller.getFormattedPosition()} / ${controller.getFormattedDuration()}',
+                style: AppTextStyles.bodyMedium.copyWith(color: Colors.white),
+              ),
 
               // 右侧按钮组
               Row(
                 children: [
                   // 静音按钮
-                  Obx(() {
-                    final IconData icon = controller.isMuted.value
-                        ? Icons.volume_off
-                        : Icons.volume_up;
-                    return IconButton(
-                      icon: Icon(icon, color: Colors.white),
-                      onPressed: controller.toggleMute,
-                    );
-                  }),
+                  IconButton(
+                    icon: Icon(
+                      controller.isMuted ? Icons.volume_off : Icons.volume_up,
+                      color: Colors.white,
+                    ),
+                    onPressed: controller.toggleMute,
+                  ),
 
                   // 全屏按钮
-                  Obx(() {
-                    final IconData icon = controller.isFullscreen.value
-                        ? Icons.fullscreen_exit
-                        : Icons.fullscreen;
-                    return IconButton(
-                      icon: Icon(icon, color: Colors.white),
-                      onPressed: controller.toggleFullscreen,
-                    );
-                  }),
+                  IconButton(
+                    icon: Icon(
+                      controller.isFullscreen
+                          ? Icons.fullscreen_exit
+                          : Icons.fullscreen,
+                      color: Colors.white,
+                    ),
+                    onPressed: controller.toggleFullscreen,
+                  ),
                 ],
               ),
             ],
@@ -378,39 +394,37 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
 
   /// 构建进度条
   Widget _buildProgressBar() {
-    return Obx(() {
-      final double value = controller.isDraggingProgress.value
-          ? controller.dragProgress.value
-          : (controller.duration.value > 0
-              ? controller.position.value / controller.duration.value
-              : 0.0);
+    final double value = controller.isDraggingProgress
+        ? controller.dragProgress
+        : (controller.duration > 0
+            ? controller.position / controller.duration
+            : 0.0);
 
-      return SliderTheme(
-        data: SliderThemeData(
-          trackHeight: 4,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-          activeTrackColor: AppColors.accent,
-          inactiveTrackColor: Colors.white.withAlpha(77), // 0.3 透明度
-          thumbColor: AppColors.accent,
-          overlayColor: AppColors.accent.withAlpha(77), // 0.3 透明度
-        ),
-        child: Slider(
-          value: value.clamp(0.0, 1.0),
-          onChanged: (value) {
-            if (controller.duration.value > 0) {
-              controller.updateDragProgress(value);
-            }
-          },
-          onChangeStart: (value) {
-            controller.startDraggingProgress(value);
-          },
-          onChangeEnd: (value) {
-            controller.endDraggingProgress();
-          },
-        ),
-      );
-    });
+    return SliderTheme(
+      data: SliderThemeData(
+        trackHeight: 4,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+        activeTrackColor: AppColors.accent,
+        inactiveTrackColor: Colors.white.withAlpha(77), // 0.3 透明度
+        thumbColor: AppColors.accent,
+        overlayColor: AppColors.accent.withAlpha(77), // 0.3 透明度
+      ),
+      child: Slider(
+        value: value.clamp(0.0, 1.0),
+        onChanged: (value) {
+          if (controller.duration > 0) {
+            controller.updateDragProgress(value);
+          }
+        },
+        onChangeStart: (value) {
+          controller.startDraggingProgress(value);
+        },
+        onChangeEnd: (value) {
+          controller.endDraggingProgress();
+        },
+      ),
+    );
   }
 
   // 移除未使用的方法

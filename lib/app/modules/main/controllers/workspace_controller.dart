@@ -14,7 +14,7 @@ import '../../../core/providers/app_provider_container.dart';
 import '../../home/providers/home_provider.dart';
 import '../../../core/providers/app_provider_container.dart';
 import '../../video/compress/providers/compress_provider.dart';
-import '../../video/convert/controllers/convert_controller.dart';
+import '../../video/convert/providers/convert_provider.dart';
 
 /// 桌面工作台分类栏目标识
 enum WorkspaceSection {
@@ -285,17 +285,9 @@ class WorkspaceController extends GetxController {
     }
 
     try {
-      ConvertController convertController;
-      if (Get.isRegistered<ConvertController>()) {
-        convertController = Get.find<ConvertController>();
-      } else {
-        convertController = Get.put(ConvertController());
-      }
-
-      final file = File(task.savePath!);
-      if (!convertController.selectedFiles.any((f) => f.path == file.path)) {
-        convertController.selectedFiles.add(file);
-      }
+      appProviderContainer
+          .read(convertProvider.notifier)
+          .addDownloadedFile(task.savePath!);
 
       currentSection.value = WorkspaceSection.convert;
       Utils.showSnackbar('已导入', '视频已载入格式转换工作台');

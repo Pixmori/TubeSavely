@@ -22,11 +22,9 @@ import '../modules/settings/bindings/settings_binding.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/views/splash_view.dart';
 import '../modules/tasks/views/tasks_view.dart';
-import '../modules/video/convert/bindings/convert_binding.dart';
 import '../modules/video/convert/views/convert_view.dart';
 import '../modules/video/compress/views/compress_view.dart';
 import '../modules/video/detail/views/video_detail_view.dart';
-import '../modules/video/player/bindings/video_player_binding.dart';
 import '../modules/video/player/views/video_player_view.dart';
 import '../modules/desktop/views/desktop_home_view.dart';
 import '../modules/favorites/bindings/favorites_binding.dart';
@@ -79,7 +77,6 @@ class AppPages {
     GetPage(
       name: _Paths.VIDEO_PLAYER,
       page: () => const VideoPlayerView(),
-      binding: VideoPlayerBinding(),
     ),
     GetPage(
       name: _Paths.LOGIN,
@@ -94,7 +91,6 @@ class AppPages {
     GetPage(
       name: _Paths.CONVERT,
       page: () => const ConvertView(),
-      binding: ConvertBinding(),
     ),
     GetPage(
       name: _Paths.MORE,

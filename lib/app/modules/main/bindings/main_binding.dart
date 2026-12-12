@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 import '../controllers/workspace_controller.dart';
 import '../../history/controllers/history_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
-import '../../video/convert/controllers/convert_controller.dart';
 
 class MainBinding extends Bindings {
   @override
@@ -21,11 +20,6 @@ class MainBinding extends Bindings {
     Get.put<ProfileController>(
       ProfileController(),
       permanent: true,
-    );
-
-    Get.lazyPut<ConvertController>(
-      () => ConvertController(),
-      fenix: true,
     );
   }
 }

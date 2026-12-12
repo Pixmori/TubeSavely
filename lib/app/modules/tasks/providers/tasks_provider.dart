@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:open_file/open_file.dart';
 
 import '../../../core/navigation/app_navigator.dart';
@@ -15,7 +14,7 @@ import '../../../services/download_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/media_export_helper.dart';
 import '../../../utils/utils.dart';
-import '../../video/convert/controllers/convert_controller.dart';
+import '../../video/convert/providers/convert_provider.dart';
 
 @immutable
 class TasksUiState {
@@ -233,9 +232,7 @@ class TasksNotifier extends Notifier<TasksUiState> {
       Utils.showSnackbar('提示', '本地文件不存在，无法转换', isError: true);
       return;
     }
-    if (Get.isRegistered<ConvertController>()) {
-      Get.find<ConvertController>().addDownloadedFile(path);
-    }
+    ref.read(convertProvider.notifier).addDownloadedFile(path);
     AppNavigator.toNamed(Routes.CONVERT, arguments: {'filePath': path});
   }
 
