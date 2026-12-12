@@ -37,8 +37,6 @@ dependencies:
     sdk: flutter
 
   # GetX 核心
-  get: ^4.7.2
-  get_storage: ^2.1.1
   flutter_secure_storage: ^11.2.0
 
   # 网络和数据
