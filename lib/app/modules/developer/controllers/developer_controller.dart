@@ -7,6 +7,7 @@ import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../data/providers/api_provider.dart';
+import '../../../data/providers/app_http_response.dart';
 
 /// 开发者测试页面控制器
 class DeveloperController extends GetxController {
@@ -130,7 +131,7 @@ class DeveloperController extends GetxController {
       }
 
       // 发送请求
-      Response response;
+      AppHttpResponse<dynamic> response;
       switch (selectedMethod.value) {
         case 'GET':
           response = await _apiProvider.get(url, query: params);
@@ -160,7 +161,7 @@ class DeveloperController extends GetxController {
   }
 
   /// 格式化API响应
-  String _formatResponse(Response response) {
+  String _formatResponse(AppHttpResponse<dynamic> response) {
     try {
       final buffer = StringBuffer();
       buffer.writeln('Status: ${response.statusCode} ${response.statusText}');

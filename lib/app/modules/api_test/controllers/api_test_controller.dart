@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/providers/api_provider.dart';
+import '../../../data/providers/app_http_response.dart';
 import '../../../utils/logger.dart';
 
 /// API测试控制器
@@ -203,7 +204,7 @@ class ApiTestController extends GetxController {
       isLoading.value = true;
       
       final params = getParamsFromControllers();
-      Response<dynamic> response;
+      AppHttpResponse<dynamic> response;
       
       switch (selectedApi.value) {
         case '获取用户信息':
@@ -329,7 +330,7 @@ class ApiTestController extends GetxController {
   }
   
   /// 格式化响应
-  void _formatResponse(Response<dynamic> response) {
+  void _formatResponse(AppHttpResponse<dynamic> response) {
     final buffer = StringBuffer();
     
     buffer.writeln('状态码: ${response.statusCode}');

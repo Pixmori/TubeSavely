@@ -33,10 +33,22 @@ Future<void> initCoreServices() async {
   Logger.i('正在注册核心基础服务...');
 
   // 1. 注册核心本地存储（延迟到首帧渲染后在后台初始化 SharedPreferences，避免阻塞首帧渲染）
-  Get.put(StorageProvider(), permanent: true);
+  final storageProvider = StorageProvider();
+  Get.put(storageProvider, permanent: true);
 
   // 2. 注册网络 API 提供者
-  Get.put(ApiProvider(), permanent: true);
+  Get.put(
+    ApiProvider(
+      storageProvider: storageProvider,
+      onUnauthorizedNavigate: () {
+        final currentRoute = Get.currentRoute;
+        if (currentRoute != '/splash' && currentRoute.isNotEmpty) {
+          Get.offAllNamed('/login');
+        }
+      },
+    ),
+    permanent: true,
+  );
 
   // 3. 注册主题服务与多语言翻译服务（先使用默认配置，待存储就绪后自动同步）
   Get.put(ThemeService(), permanent: true);

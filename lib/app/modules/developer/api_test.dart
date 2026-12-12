@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tubesavely/app/data/providers/api_provider.dart';
+import 'package:tubesavely/app/data/providers/app_http_response.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 
 /// API测试工具
@@ -98,7 +99,7 @@ class ApiTest {
   }
 
   /// 记录响应
-  void _logResponse(String apiName, Response response) {
+  void _logResponse(String apiName, AppHttpResponse<dynamic> response) {
     Logger.d('$apiName API Response:');
     Logger.d('Status Code: ${response.statusCode}');
     Logger.d('Status Text: ${response.statusText}');
