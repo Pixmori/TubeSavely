@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/dev_utils.dart';
 import '../../../utils/logger.dart';

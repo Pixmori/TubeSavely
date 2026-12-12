@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/navigation/app_navigator.dart';
 import '../../data/providers/api_provider.dart';
 import '../../data/providers/storage_provider.dart';
+import '../../routes/app_router.dart';
+import '../../routes/app_routes.dart';
 import '../../data/repositories/download_repository.dart';
 import '../../data/repositories/feedback_repository.dart';
 import '../../data/repositories/task_repository.dart';
@@ -27,11 +28,7 @@ final apiProvider = Provider<ApiProvider>((ref) {
   return ApiProvider(
     storageProvider: storage,
     onUnauthorizedNavigate: () {
-      // 401 登出跳转：Phase 6 切 GoRouter 时替换为 router.go('/login')
-      final nav = AppNavigator.navigator;
-      if (nav != null) {
-        nav.pushNamedAndRemoveUntil('/login', (route) => false);
-      }
+      appRouter.go(Routes.LOGIN);
     },
   );
 });

@@ -8,7 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 import '../../../core/navigation/app_navigator.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';

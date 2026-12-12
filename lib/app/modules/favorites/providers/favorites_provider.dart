@@ -4,7 +4,7 @@ import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../utils/utils.dart';
 
 class FavoritesNotifier extends Notifier<List<VideoModel>> {

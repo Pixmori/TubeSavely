@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
-/// 全局根导航 Key，在 GetX 与 GoRouter 共存及纯 GoRouter 阶段统一用于无 context 弹窗与路由操作。
+import '../../routes/app_router.dart';
+
+/// 全局根导航 Key，统一用于无 context 弹窗与 GoRouter 路由操作。
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// 统一导航与无 context 弹窗封装。
@@ -104,23 +105,25 @@ class AppNavigator {
     }
   }
 
-  /// 压栈跳转到命名路由（过渡期代理 GetX，Phase 6 收尾时统一切换为 GoRouter）。
+  /// 压栈跳转到命名路由。
   static Future<T?>? toNamed<T>(String route, {Object? arguments}) {
-    return Get.toNamed<T>(route, arguments: arguments);
+    return appRouter.push<T>(route, extra: arguments);
   }
 
   /// 清栈跳转到命名路由。
   static Future<T?>? offAllNamed<T>(String route, {Object? arguments}) {
-    return Get.offAllNamed<T>(route, arguments: arguments);
+    appRouter.go(route, extra: arguments);
+    return Future<T?>.value(null);
   }
 
   /// 回退到指定命名路由。
   static void untilNamed(String route) {
-    Get.until((r) => r.settings.name == route);
+    appRouter.go(route);
   }
 
   /// 当前路由名。
-  static String get currentRoute => Get.currentRoute;
+  static String get currentRoute =>
+      appRouter.routerDelegate.currentConfiguration.uri.path;
 
   /// 关闭当前栈顶路由/弹窗。
   static void pop<T extends Object?>([T? result]) {

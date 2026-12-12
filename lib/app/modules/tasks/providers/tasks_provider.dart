@@ -9,7 +9,7 @@ import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/download_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/media_export_helper.dart';

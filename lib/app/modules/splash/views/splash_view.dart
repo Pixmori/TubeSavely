@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/platform/app_platform.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/init_services.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';

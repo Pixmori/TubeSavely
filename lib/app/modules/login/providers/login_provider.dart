@@ -8,7 +8,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../core/utils/app_validators.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';

@@ -4,19 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:get/get.dart';
 import 'package:toastification/toastification.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'app/core/i18n/locale_provider.dart';
-import 'app/core/navigation/app_navigator.dart';
 import 'app/core/platform/app_platform.dart';
 import 'app/core/providers/app_provider_container.dart';
 import 'app/core/theme/theme_provider.dart';
-import 'app/routes/app_pages.dart';
+import 'app/routes/app_router.dart';
 import 'app/services/init_services.dart';
 import 'app/theme/app_theme.dart';
-import 'app/translations/app_translations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,20 +73,14 @@ class MyApp extends ConsumerWidget {
     // 桌面平台：直接使用原生桌面缩放，启动原生专属 DesktopHomeView，绝不套用移动端 360px 缩放
     if (!AppPlatform.isMobile) {
       return ToastificationWrapper(
-        child: GetMaterialApp(
-          navigatorKey: rootNavigatorKey,
+        child: MaterialApp.router(
           title: 'TubeSavely',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeMode,
-          initialRoute: AppPages.INITIAL,
-          getPages: AppPages.routes,
-          defaultTransition: Transition.fade,
-          transitionDuration: const Duration(milliseconds: 200),
-          translations: AppTranslations(),
+          routerConfig: appRouter,
           locale: locale,
-          fallbackLocale: const Locale('en', 'US'),
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -107,20 +98,14 @@ class MyApp extends ConsumerWidget {
         minTextAdapt: true,
         splitScreenMode: true,
         builder: (context, child) {
-          return GetMaterialApp(
-            navigatorKey: rootNavigatorKey,
+          return MaterialApp.router(
             title: 'TubeSavely',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeMode,
-            initialRoute: AppPages.INITIAL,
-            getPages: AppPages.routes,
-            defaultTransition: Transition.fade,
-            transitionDuration: const Duration(milliseconds: 300),
-            translations: AppTranslations(),
+            routerConfig: appRouter,
             locale: locale,
-            fallbackLocale: const Locale('en', 'US'),
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,

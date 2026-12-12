@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:get/get.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart' as providers;
 import '../data/models/user_model.dart';
@@ -21,15 +20,15 @@ class UserService with ChangeNotifier {
             apiProvider ?? appProviderContainer.read(providers.apiProvider),
         _storageProvider = storageProvider ??
             appProviderContainer.read(providers.storageProvider) {
-    currentUser.listen((_) => notifyListeners());
-    isLoggedIn.listen((_) => notifyListeners());
+    currentUser.addListener(notifyListeners);
+    isLoggedIn.addListener(notifyListeners);
   }
 
   // 当前用户
-  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
+  final ValueNotifier<UserModel?> currentUser = ValueNotifier<UserModel?>(null);
 
   // 登录状态
-  final RxBool isLoggedIn = false.obs;
+  final ValueNotifier<bool> isLoggedIn = ValueNotifier<bool>(false);
 
   Future<void> _clearUnauthorizedSession() async {
     await _storageProvider.clearUserData();

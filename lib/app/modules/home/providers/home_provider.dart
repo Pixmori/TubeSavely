@@ -8,7 +8,7 @@ import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../data/repositories/video_repository.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';

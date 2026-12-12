@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
+import 'package:tubesavely/app/routes/app_routes.dart';
 
 import '../../../core/navigation/app_navigator.dart';
 import '../../../theme/app_colors.dart';

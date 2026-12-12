@@ -1,4 +1,3 @@
-import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../core/providers/app_provider_container.dart';
 import '../../core/providers/app_services_providers.dart';
@@ -18,9 +17,6 @@ class VideoPlayerRepository {
 
   /// 获取当前播放状态
   PlayerStatus get status => _videoPlayerService.status.value;
-
-  /// 监听播放状态
-  Rx<PlayerStatus> get statusRx => _videoPlayerService.status;
 
   /// 获取最近一次播放错误信息
   String get errorMessage => _videoPlayerService.errorMessage.value;

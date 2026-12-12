@@ -8,7 +8,7 @@ import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
+import 'package:tubesavely/app/routes/app_routes.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 import 'package:tubesavely/app/utils/utils.dart';

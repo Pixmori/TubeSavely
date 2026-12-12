@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../core/providers/app_provider_container.dart';
@@ -144,19 +143,19 @@ class VideoConverterService with ChangeNotifier {
   VideoConverterService({StorageProvider? storageProvider})
       : _storageProvider = storageProvider ??
             appProviderContainer.read(providers.storageProvider) {
-    conversionTasks.listen((_) => notifyListeners());
-    currentTask.listen((_) => notifyListeners());
-    isConverting.listen((_) => notifyListeners());
+    currentTask.addListener(notifyListeners);
+    isConverting.addListener(notifyListeners);
   }
 
   // 当前转换任务列表
-  final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;
+  final List<ConversionTask> conversionTasks = <ConversionTask>[];
 
   // 当前正在执行的任务
-  final Rx<ConversionTask?> currentTask = Rx<ConversionTask?>(null);
+  final ValueNotifier<ConversionTask?> currentTask =
+      ValueNotifier<ConversionTask?>(null);
 
   // 是否正在转换
-  final RxBool isConverting = false.obs;
+  final ValueNotifier<bool> isConverting = ValueNotifier<bool>(false);
 
   // 视频处理服务
   late final VideoProcessingService _videoProcessingService;
@@ -355,7 +354,10 @@ class VideoConverterService with ChangeNotifier {
   void _loadTasks() {
     try {
       final tasks = _storageProvider.getConversionTasks();
-      conversionTasks.assignAll(tasks);
+      conversionTasks
+        ..clear()
+        ..addAll(tasks);
+      notifyListeners();
 
       // 检查是否有未完成的任务
       final pendingTasks = tasks
@@ -385,6 +387,7 @@ class VideoConverterService with ChangeNotifier {
   /// 添加任务到列表和存储
   Future<void> _addTask(ConversionTask task) async {
     conversionTasks.add(task);
+    notifyListeners();
     await _storageProvider.addConversionTask(task);
   }
 
@@ -393,6 +396,7 @@ class VideoConverterService with ChangeNotifier {
     final index = conversionTasks.indexWhere((t) => t.id == task.id);
     if (index != -1) {
       conversionTasks[index] = task;
+      notifyListeners();
       if (saveToStorage) {
         await _storageProvider.updateConversionTask(task);
       }
@@ -402,6 +406,7 @@ class VideoConverterService with ChangeNotifier {
   /// 从列表和存储中移除任务
   Future<void> _removeTask(String taskId) async {
     conversionTasks.removeWhere((task) => task.id == taskId);
+    notifyListeners();
     await _storageProvider.removeConversionTask(taskId);
   }
 

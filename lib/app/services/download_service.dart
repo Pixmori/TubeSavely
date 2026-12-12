@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/foundation.dart';
-import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
@@ -18,14 +17,12 @@ import 'media_download_request.dart';
 
 class DownloadService with ChangeNotifier {
   final StorageProvider _storageProvider;
-  final RxList<DownloadTaskModel> tasks = <DownloadTaskModel>[].obs;
+  final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
 
   DownloadService({StorageProvider? storageProvider})
       : _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider) {
-    tasks.listen((_) => notifyListeners());
-  }
+            appProviderContainer.read(providers.storageProvider);
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -66,6 +63,7 @@ class DownloadService with ChangeNotifier {
                 ? DateTime.now()
                 : existingTask.completedAt,
           );
+          notifyListeners();
           await _persistTasks();
 
           if (update.status == TaskStatus.failed) {
@@ -101,6 +99,7 @@ class DownloadService with ChangeNotifier {
             downloadedBytes: downloaded,
             totalBytes: expected,
           );
+          notifyListeners();
         }
       }
     });
@@ -112,12 +111,15 @@ class DownloadService with ChangeNotifier {
       final saved = _storageProvider.getDownloadTasks();
       if (saved.isNotEmpty) {
         // 将上次遗留的 downloading 状态重置为 paused，避免假活跃状态
-        tasks.assignAll(saved.map((t) {
-          if (t.status == DownloadStatus.downloading) {
-            return t.copyWith(status: DownloadStatus.paused);
-          }
-          return t;
-        }));
+        tasks
+          ..clear()
+          ..addAll(saved.map((t) {
+            if (t.status == DownloadStatus.downloading) {
+              return t.copyWith(status: DownloadStatus.paused);
+            }
+            return t;
+          }));
+        notifyListeners();
       }
     } catch (_) {}
   }
@@ -247,6 +249,7 @@ class DownloadService with ChangeNotifier {
       );
 
       tasks.add(taskModel);
+      notifyListeners();
       await _persistTasks();
 
       final DownloadTask bgTask = DownloadTask(
@@ -271,6 +274,7 @@ class DownloadService with ChangeNotifier {
         final idx = tasks.indexWhere((t) => t.id == taskId);
         if (idx != -1) {
           tasks[idx] = tasks[idx].copyWith(status: DownloadStatus.failed);
+          notifyListeners();
           await _persistTasks();
         }
         return null;
@@ -309,6 +313,7 @@ class DownloadService with ChangeNotifier {
     final cached = _taskCache[taskId];
     if (cached is DownloadTask) {
       tasks[index] = task.copyWith(status: DownloadStatus.pending);
+      notifyListeners();
       await _persistTasks();
       return await FileDownloader().enqueue(cached);
     }
@@ -368,6 +373,7 @@ class DownloadService with ChangeNotifier {
     );
     _taskCache[task.id] = bgTask;
     tasks[index] = task.copyWith(status: DownloadStatus.pending);
+    notifyListeners();
     await _persistTasks();
     return await FileDownloader().enqueue(bgTask);
   }
@@ -375,6 +381,7 @@ class DownloadService with ChangeNotifier {
   Future<bool> deleteTask(String taskId) async {
     await cancelTask(taskId);
     tasks.removeWhere((task) => task.id == taskId);
+    notifyListeners();
     _taskCache.remove(taskId);
     await _persistTasks();
     return true;

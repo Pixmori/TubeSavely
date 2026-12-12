@@ -1,30 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../core/i18n/locale_provider.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart';
 import '../core/theme/theme_provider.dart';
-import '../data/providers/storage_provider.dart';
-import '../data/repositories/download_repository.dart';
-import '../data/repositories/task_repository.dart';
-import '../data/repositories/user_repository.dart';
-import '../data/repositories/video_converter_repository.dart';
-import '../data/repositories/video_player_repository.dart';
-import '../data/repositories/video_repository.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
-import 'download_service.dart';
 import 'theme_service.dart';
 import 'translation_service.dart';
-import 'user_service.dart';
-import 'video_compress_service.dart';
-import 'video_converter_service.dart';
-import 'video_parser_service.dart';
-import 'video_player_service.dart';
 
 final Completer<void> _servicesReadyCompleter = Completer<void>();
 
@@ -36,16 +22,8 @@ bool _isAsyncInitialized = false;
 /// 阶段一：极速注册核心基础服务（0ms 同步，不阻塞 runApp，避免首帧黑屏）
 Future<void> initCoreServices() async {
   Logger.i('正在注册核心基础服务...');
-
-  // 从 Riverpod 容器获取唯一单例，并在过渡期登记到 GetX 兼容未迁移模块
-  final storage = appProviderContainer.read(storageProvider);
-  final api = appProviderContainer.read(apiProvider);
-  Get.put(storage, permanent: true);
-  Get.put(api, permanent: true);
-
-  Get.put(ThemeService(storageProvider: storage), permanent: true);
-  Get.put(TranslationService(storageProvider: storage), permanent: true);
-
+  appProviderContainer.read(storageProvider);
+  appProviderContainer.read(apiProvider);
   Logger.i('核心基础服务注册完成');
 }
 
@@ -70,7 +48,7 @@ Future<void> initAsyncServices() async {
               .read(themeModeProvider.notifier)
               .setThemeMode(ThemeService.to.themeMode.value);
         }
-        final savedLocale = Get.find<TranslationService>().locale;
+        final savedLocale = TranslationService(storageProvider: storage).locale;
         if (savedLocale != null) {
           appProviderContainer
               .read(localeProvider.notifier)
@@ -90,10 +68,6 @@ Future<void> initAsyncServices() async {
         await videoPlayerService.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('MediaKit / VideoPlayerService 初始化失败: $e');
-      } finally {
-        if (!Get.isRegistered<VideoPlayerService>()) {
-          Get.put(videoPlayerService, permanent: true);
-        }
       }
     }();
 
@@ -105,10 +79,6 @@ Future<void> initAsyncServices() async {
           await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoParserService 初始化失败: $e');
-        } finally {
-          if (!Get.isRegistered<VideoParserService>()) {
-            Get.put(service, permanent: true);
-          }
         }
       }(),
       () async {
@@ -117,10 +87,6 @@ Future<void> initAsyncServices() async {
           await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('DownloadService 初始化失败: $e');
-        } finally {
-          if (!Get.isRegistered<DownloadService>()) {
-            Get.put(service, permanent: true);
-          }
         }
       }(),
       () async {
@@ -129,18 +95,11 @@ Future<void> initAsyncServices() async {
           await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoConverterService 初始化失败: $e');
-        } finally {
-          if (!Get.isRegistered<VideoConverterService>()) {
-            Get.put(service, permanent: true);
-          }
         }
       }(),
     ]);
 
-    Get.put(
-      appProviderContainer.read(videoCompressServiceProvider),
-      permanent: true,
-    );
+    appProviderContainer.read(videoCompressServiceProvider);
 
     // 并行组 3：用户服务
     final userFuture = () async {
@@ -149,10 +108,6 @@ Future<void> initAsyncServices() async {
         await service.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('UserService 初始化失败: $e');
-      } finally {
-        if (!Get.isRegistered<UserService>()) {
-          Get.put(service, permanent: true);
-        }
       }
     }();
 
@@ -166,37 +121,6 @@ Future<void> initAsyncServices() async {
   } catch (e) {
     Logger.e('后台服务初始化异常: $e');
   } finally {
-    if (!Get.isRegistered<UserRepository>()) {
-      Get.put(appProviderContainer.read(userRepositoryProvider), permanent: true);
-    }
-    if (!Get.isRegistered<VideoRepository>()) {
-      Get.put(
-        appProviderContainer.read(videoRepositoryProvider),
-        permanent: true,
-      );
-    }
-    if (!Get.isRegistered<DownloadRepository>()) {
-      Get.put(
-        appProviderContainer.read(downloadRepositoryProvider),
-        permanent: true,
-      );
-    }
-    if (!Get.isRegistered<VideoConverterRepository>()) {
-      Get.put(
-        appProviderContainer.read(videoConverterRepositoryProvider),
-        permanent: true,
-      );
-    }
-    if (!Get.isRegistered<VideoPlayerRepository>()) {
-      Get.put(
-        appProviderContainer.read(videoPlayerRepositoryProvider),
-        permanent: true,
-      );
-    }
-    if (!Get.isRegistered<TaskRepository>()) {
-      Get.put(appProviderContainer.read(taskRepositoryProvider), permanent: true);
-    }
-
     if (!_servicesReadyCompleter.isCompleted) {
       _servicesReadyCompleter.complete();
     }

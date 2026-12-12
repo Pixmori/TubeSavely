@@ -9,7 +9,7 @@ import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
 import '../../../data/providers/api_provider.dart';
 import '../../../data/providers/app_http_response.dart';
-import '../../../routes/app_pages.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';

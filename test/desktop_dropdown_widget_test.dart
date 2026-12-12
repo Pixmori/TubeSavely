@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart';
@@ -64,7 +63,7 @@ class _FakeStorageProvider implements StorageProvider {
 class _FakeVideoConverterService extends ChangeNotifier
     implements VideoConverterService {
   @override
-  final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;
+  final List<ConversionTask> conversionTasks = <ConversionTask>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
