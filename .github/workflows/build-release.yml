@@ -358,11 +358,37 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Extract App Version
+      - name: Extract App Version & Release Notes
         id: get_version
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d '\r\n')
+          CORE_VERSION="${VERSION%%+*}"
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          echo "CORE_VERSION=$CORE_VERSION" >> $GITHUB_OUTPUT
+
+          python3 - "$CORE_VERSION" "$VERSION" "${{ github.run_number }}" "${{ github.sha }}" "${{ github.ref_name }}" <<'PY'
+          import os, re, sys
+
+          core_ver, full_ver, build_num, sha, branch = sys.argv[1:6]
+          notes = ""
+          if os.path.exists("CHANGELOG.md"):
+              content = open("CHANGELOG.md", encoding="utf-8").read()
+              pattern = rf"^## \[{re.escape(core_ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+              m = re.search(pattern, content, re.MULTILINE | re.DOTALL)
+              if m:
+                  notes = m.group(1).strip()
+
+          with open("release-notes.md", "w", encoding="utf-8") as f:
+              if notes:
+                  f.write(f"### ✨ What's New in v{core_ver}\n\n{notes}\n\n---\n\n")
+              f.write("### 🚀 TubeSavely Multi-Platform Release\n")
+              f.write(f"- **Version:** {full_ver}\n")
+              f.write(f"- **Build Number:** {build_num}\n")
+              f.write(f"- **Commit:** {sha}\n")
+              f.write(f"- **Branch:** {branch}\n\n")
+              f.write("> 由 GitHub Actions 自动化并发打包并发布。\n")
+              f.write("> ✅ 静态检查与单元测试全部通过。\n")
+          PY
 
       - name: Download All Artifacts
         uses: actions/download-artifact@v8
@@ -379,15 +405,8 @@ jobs:
         with:
           tag_name: v${{ steps.get_version.outputs.VERSION }}-b${{ github.run_number }}
           name: TubeSavely v${{ steps.get_version.outputs.VERSION }} (Build ${{ github.run_number }})
-          body: |
-            ### 🚀 TubeSavely Multi-Platform Release
-            - **Version:** ${{ steps.get_version.outputs.VERSION }}
-            - **Build Number:** ${{ github.run_number }}
-            - **Commit:** ${{ github.sha }}
-            - **Branch:** ${{ github.ref_name }}
-
-            > 由 GitHub Actions 自动化并发打包并发布。
-            > ✅ 静态检查与单元测试全部通过。
+          body_path: release-notes.md
+          generate_release_notes: true
           draft: false
           prerelease: false
           files: release-dist/*
