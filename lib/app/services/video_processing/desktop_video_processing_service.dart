@@ -145,6 +145,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     Map<String, dynamic>? options,
     VideoProcessingProgressCallback? onProgress,
     VideoProcessingFailureCallback? onFailure,
+    Future<void>? cancellation,
   }) async {
     await _initialize();
 
@@ -214,6 +215,12 @@ class DesktopVideoProcessingService implements VideoProcessingService {
       Logger.d('FFmpeg convert command: $_ffmpegPath ${arguments.join(' ')}');
 
       final process = await Process.start(_ffmpegPath!, arguments);
+      var exited = false;
+      if (cancellation != null) {
+        unawaited(cancellation.then((_) {
+          if (!exited) process.kill();
+        }));
+      }
       final progressRegExp = RegExp(r'time=(\d+:\d+:\d+\.\d+)');
       final StringBuffer errorBuffer = StringBuffer();
 
@@ -235,6 +242,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
       });
 
       final exitCode = await process.exitCode;
+      exited = true;
 
       if (exitCode == 0) {
         Logger.d('FFmpeg convert success: $outputPath');

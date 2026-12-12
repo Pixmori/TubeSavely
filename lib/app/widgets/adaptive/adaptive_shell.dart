@@ -138,7 +138,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   Widget _buildDesktopLayout(BuildContext context, AppScreenType screenType) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     // 平板默认折叠，宽屏桌面默认展开
     final bool isCollapsed =

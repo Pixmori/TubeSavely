@@ -5,6 +5,7 @@ import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/i18n/locale_provider.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
+import '../../../../widgets/user_avatar.dart';
 import '../../../profile/providers/profile_provider.dart';
 import '../../controllers/workspace_controller.dart';
 
@@ -263,10 +264,14 @@ class WorkspaceSidebar extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                    child: const Icon(Icons.person_rounded, size: 16, color: AppColors.primary),
+                  UserAvatar(
+                    avatarUrl: user?.avatar,
+                    username: user?.username,
+                    email: user?.email,
+                    size: 28,
+                    isLoggedIn: isLogged,
+                    loggedOutIcon: Icons.person_rounded,
+                    loggedOutColor: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

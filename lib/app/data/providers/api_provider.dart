@@ -23,7 +23,9 @@ class ApiProvider {
 
   String? _authToken;
   Future<void> Function()? _unauthorizedHandler;
-  bool _handlingUnauthorized = false;
+  int _sessionRevision = 0;
+  Future<void> _sessionWrites = Future<void>.value();
+  static const _sessionRevisionKey = 'sessionRevision';
 
   ApiProvider({
     required StorageProvider storageProvider,
@@ -65,12 +67,18 @@ class ApiProvider {
           final token = _authToken;
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
+            options.extra[_sessionRevisionKey] = _sessionRevision;
           }
           handler.next(options);
         },
         onResponse: (response, handler) {
-          if (response.statusCode == 401) {
-            unawaited(_handleUnauthorized());
+          final request = response.requestOptions;
+          final revision = request.extra[_sessionRevisionKey];
+          if (response.statusCode == 401 && revision is int) {
+            final authorization = request.headers['Authorization'];
+            if (authorization is String && authorization.startsWith('Bearer ')) {
+              unawaited(_handleUnauthorized(authorization.substring(7), revision));
+            }
           }
           handler.next(response);
         },
@@ -80,32 +88,45 @@ class ApiProvider {
 
   void setAuthToken(String? token) {
     _authToken = token;
+    _sessionRevision++;
+  }
+
+  Future<void> _writeSession(Future<void> Function() write) {
+    final operation = _sessionWrites.then((_) => write());
+    _sessionWrites = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return operation;
+  }
+
+  Future<void> saveAuthToken(String token) => _writeSession(() async {
+        await _storageProvider.saveUserToken(token);
+        setAuthToken(token);
+      });
+
+  Future<void> clearAuthSession() => _writeSession(_clearAuthSession);
+
+  Future<void> _clearAuthSession() async {
+    setAuthToken(null);
+    await _storageProvider.clearUserData();
   }
 
   void setUnauthorizedHandler(Future<void> Function()? handler) {
     _unauthorizedHandler = handler;
   }
 
-  Future<void> _handleUnauthorized() async {
-    if (_handlingUnauthorized) return;
-    _handlingUnauthorized = true;
+  Future<void> _handleUnauthorized(String token, int revision) async {
     try {
-      final storedToken = await _storageProvider.getUserToken();
-      final hadSession = (_authToken != null && _authToken!.isNotEmpty) ||
-          (storedToken != null && storedToken.isNotEmpty);
-      if (!hadSession) {
-        return;
-      }
-      _authToken = null;
-      await _storageProvider.clearUserToken();
-      if (_unauthorizedHandler != null) {
-        await _unauthorizedHandler!();
-      }
-      if (AppPlatform.isMobile) {
-        _onUnauthorizedNavigate?.call();
-      }
-    } finally {
-      _handlingUnauthorized = false;
+      await _writeSession(() async {
+        if (revision != _sessionRevision) return;
+        final activeToken = _authToken ?? await _storageProvider.getUserToken();
+        if (revision != _sessionRevision || activeToken != token) return;
+        await _clearAuthSession();
+        await _unauthorizedHandler?.call();
+        if (AppPlatform.isMobile && _sessionRevision == revision + 1) {
+          _onUnauthorizedNavigate?.call();
+        }
+      });
+    } catch (error) {
+      Logger.e('Could not clear expired session: $error');
     }
   }
 
@@ -313,8 +334,9 @@ class ApiProvider {
 
   /// 解析视频链接（使用独立 25s 超时实例）
   Future<AppHttpResponse<dynamic>> parseVideo(String url) async {
-    final token = _authToken ?? await _storageProvider.getUserToken();
     try {
+      final revision = _sessionRevision;
+      final token = _authToken ?? await _storageProvider.getUserToken();
       final response = await _parseDio.get<dynamic>(
         '${Constants.API_BASE_URL}/api/v1/videos/parse',
         queryParameters: {'url': url},
@@ -334,7 +356,7 @@ class ApiProvider {
       if (wrapped.status.isUnauthorized &&
           token != null &&
           token.isNotEmpty) {
-        await _handleUnauthorized();
+        await _handleUnauthorized(token, revision);
       }
       return wrapped;
     } on DioException catch (e) {

@@ -44,6 +44,15 @@ CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
 
 final GoRouter appRouter = createAppRouter();
 
+void redirectExpiredSession(GoRouter router) {
+  final delegate = router.routerDelegate;
+  if (delegate.navigatorKey.currentState == null ||
+      router.state.uri.path == Routes.SPLASH) {
+    return;
+  }
+  router.go(Routes.LOGIN);
+}
+
 GoRouter createAppRouter({String initialLocation = Routes.SPLASH}) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,

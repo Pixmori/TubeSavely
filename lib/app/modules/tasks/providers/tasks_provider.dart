@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/download_task_model.dart';
@@ -102,13 +103,13 @@ class TasksNotifier extends Notifier<TasksUiState> {
     try {
       final result = await _downloadRepository.pauseDownloadTask(taskId);
       if (result) {
-        Utils.showSnackbar('成功', '任务已暂停');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_paused_ok'));
       } else {
-        Utils.showSnackbar('错误', '暂停任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_pause_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('暂停任务时出错: $e');
-      Utils.showSnackbar('错误', '暂停任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_pause_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -116,13 +117,13 @@ class TasksNotifier extends Notifier<TasksUiState> {
     try {
       final result = await _downloadRepository.resumeDownloadTask(taskId);
       if (result) {
-        Utils.showSnackbar('成功', '任务已恢复');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_resumed_ok'));
       } else {
-        Utils.showSnackbar('错误', '恢复任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_resume_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('恢复任务时出错: $e');
-      Utils.showSnackbar('错误', '恢复任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_resume_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -130,13 +131,13 @@ class TasksNotifier extends Notifier<TasksUiState> {
     try {
       final result = await _downloadRepository.cancelDownloadTask(taskId);
       if (result) {
-        Utils.showSnackbar('成功', '任务已取消');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_canceled_ok'));
       } else {
-        Utils.showSnackbar('错误', '取消任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_cancel_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('取消任务时出错: $e');
-      Utils.showSnackbar('错误', '取消任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_cancel_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -144,13 +145,13 @@ class TasksNotifier extends Notifier<TasksUiState> {
     try {
       final result = await _downloadRepository.deleteDownloadTask(taskId);
       if (result) {
-        Utils.showSnackbar('成功', '任务已删除');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_deleted_ok'));
       } else {
-        Utils.showSnackbar('错误', '删除任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_delete_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('删除任务时出错: $e');
-      Utils.showSnackbar('错误', '删除任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_delete_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -193,10 +194,10 @@ class TasksNotifier extends Notifier<TasksUiState> {
       for (final taskId in toDelete) {
         await _downloadRepository.deleteDownloadTask(taskId);
       }
-      Utils.showSnackbar('成功', '已删除选中的任务');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_selected_deleted'));
     } catch (e) {
       Logger.e('删除任务时出错: $e');
-      Utils.showSnackbar('错误', '删除任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_delete_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -220,7 +221,7 @@ class TasksNotifier extends Notifier<TasksUiState> {
   Future<void> openTaskFile(DownloadTaskModel task) async {
     final path = task.savePath;
     if (path == null || path.isEmpty || !File(path).existsSync()) {
-      Utils.showSnackbar('提示', '本地文件不存在或已被移动', isError: true);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ws_local_file_missing'), isError: true);
       return;
     }
     await OpenFile.open(path);
@@ -229,7 +230,7 @@ class TasksNotifier extends Notifier<TasksUiState> {
   void convertTaskFile(DownloadTaskModel task) {
     final path = task.savePath;
     if (path == null || path.isEmpty || !File(path).existsSync()) {
-      Utils.showSnackbar('提示', '本地文件不存在，无法转换', isError: true);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ws_cannot_convert_missing'), isError: true);
       return;
     }
     ref.read(convertProvider.notifier).addDownloadedFile(path);
@@ -239,7 +240,7 @@ class TasksNotifier extends Notifier<TasksUiState> {
   Future<void> exportTaskFile(DownloadTaskModel task) async {
     final path = task.savePath;
     if (path == null || path.isEmpty || !File(path).existsSync()) {
-      Utils.showSnackbar('提示', '本地文件不存在或已被移动', isError: true);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ws_local_file_missing'), isError: true);
       return;
     }
     await MediaExportHelper.exportFile(path);
@@ -249,19 +250,19 @@ class TasksNotifier extends Notifier<TasksUiState> {
     try {
       final result = await _downloadService.retryTask(taskId);
       if (result) {
-        Utils.showSnackbar('成功', '已重新加入下载队列');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_requeued'));
       } else {
-        Utils.showSnackbar('错误', '重试任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_retry_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('重试任务时出错: $e');
-      Utils.showSnackbar('错误', '重试任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_retry_error', params: {'error': '$e'}), isError: true);
     }
   }
 
   Future<void> copyTaskLink(DownloadTaskModel task) async {
     await Clipboard.setData(ClipboardData(text: task.url));
-    Utils.showSnackbar('已复制', '视频链接已复制到剪贴板');
+    Utils.showSnackbar(AppStrings.tr('copied'), AppStrings.tr('tasks_link_copied'));
   }
 }
 

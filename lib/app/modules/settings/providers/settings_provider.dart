@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../core/theme/theme_provider.dart';
@@ -108,7 +109,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
       ),
     );
 
-    Future.microtask(calculateCacheSize);
+    final lifecycle = ref;
+    Future.microtask(() async {
+      if (lifecycle.mounted) await calculateCacheSize();
+    });
     return initialState;
   }
 
@@ -133,12 +137,24 @@ class SettingsNotifier extends Notifier<SettingsState> {
         await dir.create(recursive: true);
       }
 
+      if (!ref.mounted) return;
       state = state.copyWith(downloadPath: selectedDirectory);
       await _storageProvider.saveSetting('download_path', selectedDirectory);
-      Utils.showSnackbar('成功', '下载路径已更新');
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('settings_download_path_updated'),
+        );
+      }
     } catch (e) {
       Logger.e('选择下载路径时出错: $e');
-      Utils.showSnackbar('错误', '选择下载路径时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('settings_download_path_error', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     }
   }
 
@@ -168,6 +184,8 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   Future<void> calculateCacheSize() async {
+    final lifecycle = ref;
+    if (!lifecycle.mounted) return;
     try {
       final tempDir = await getTemporaryDirectory();
       final cacheDir = await getApplicationCacheDirectory();
@@ -175,11 +193,14 @@ class SettingsNotifier extends Notifier<SettingsState> {
       final tempSize = await _calculateDirSize(tempDir);
       final cacheSize = await _calculateDirSize(cacheDir);
 
+      if (!lifecycle.mounted) return;
       final totalSize = tempSize + cacheSize;
       state = state.copyWith(cacheSize: Utils.formatFileSize(totalSize));
     } catch (e) {
       Logger.e('计算缓存大小时出错: $e');
-      state = state.copyWith(cacheSize: '未知');
+      if (lifecycle.mounted) {
+        state = state.copyWith(cacheSize: AppStrings.tr('unknown'));
+      }
     }
   }
 
@@ -207,10 +228,21 @@ class SettingsNotifier extends Notifier<SettingsState> {
       await _deleteDirectoryContents(cacheDir);
 
       await calculateCacheSize();
-      Utils.showSnackbar('成功', '缓存已清除');
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('settings_cache_cleared'),
+        );
+      }
     } catch (e) {
       Logger.e('清除缓存时出错: $e');
-      Utils.showSnackbar('错误', '清除缓存时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('settings_cache_clear_error', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     }
   }
 

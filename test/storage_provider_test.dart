@@ -131,4 +131,48 @@ void main() {
     expect(storage.getThemeMode(), ThemeMode.dark);
     expect(storage.getData('locale'), 'en_US');
   });
+
+  test(
+    'migration preserves current values and restores missing legacy tasks',
+    () async {
+      await storage.saveData('locale', 'ja_JP');
+      final tmpDir = await Directory.systemTemp.createTemp('gs_migrate_test');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final gsFile = File('${tmpDir.path}/GetStorage.gs');
+      final task = DownloadTaskModel(
+        id: 'legacy-task',
+        videoId: 'v1',
+        title: 'Legacy Download',
+        url: 'https://example.com/file.mp4',
+        status: DownloadStatus.pending,
+        createdAt: DateTime(2026, 1, 1),
+      );
+      await gsFile.writeAsString(
+        jsonEncode({
+          'locale': 'en_US',
+          'settings': jsonEncode({'download_path': '/legacy/downloads'}),
+          'download_tasks': jsonEncode([task.toJson()]),
+        }),
+      );
+
+      final migration = storage.migrateLegacyGetStorageIfNeeded(
+        legacyFilePath: gsFile.path,
+      );
+      expect(
+        storage.migrateLegacyGetStorageIfNeeded(legacyFilePath: gsFile.path),
+        same(migration),
+      );
+      await migration;
+
+      expect(storage.getData('locale'), 'ja_JP');
+      expect(storage.getDownloadPath(), '/legacy/downloads');
+      expect(storage.getDownloadTasks().single.id, 'legacy-task');
+
+      await storage.removeDownloadTask('legacy-task');
+      await storage.migrateLegacyGetStorageIfNeeded(
+        legacyFilePath: gsFile.path,
+      );
+      expect(storage.getDownloadTasks(), isEmpty);
+    },
+  );
 }

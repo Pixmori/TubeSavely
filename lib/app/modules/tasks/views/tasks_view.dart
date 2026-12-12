@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/download_task_model.dart';
@@ -54,7 +55,7 @@ class TasksView extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('下载任务'),
+        title: Text(AppStrings.tr('tasks_title')),
         actions: [
           IconButton(
             icon: Icon(
@@ -89,7 +90,7 @@ class TasksView extends ConsumerWidget {
             TextButton.icon(
               onPressed: () => notifier.selectAll(activeOnly: embedded),
               icon: const Icon(Icons.select_all_rounded, size: 17),
-              label: const Text('全选', style: TextStyle(fontSize: 13)),
+              label: Text(AppStrings.tr('common_select_all'), style: const TextStyle(fontSize: 13)),
             ),
             const Spacer(),
             TextButton.icon(
@@ -102,7 +103,7 @@ class TasksView extends ConsumerWidget {
                     : context.appTextSecondary,
               ),
               label: Text(
-                '删除 ($selectedCount)',
+                AppStrings.tr('common_delete_count', params: {'count': '$selectedCount'}),
                 style: TextStyle(
                   fontSize: 13,
                   color: selectedCount > 0
@@ -122,19 +123,19 @@ class TasksView extends ConsumerWidget {
     return Row(
       children: [
         StudioStatusBadge(
-          label: '活跃 $active',
+          label: AppStrings.tr('tasks_active_count', params: {'count': '$active'}),
           color: active > 0 ? AppColors.primary : context.appTextSecondary,
         ),
         const SizedBox(width: 6),
         StudioStatusBadge(
-          label: '完成 $completed',
+          label: AppStrings.tr('tasks_completed_count', params: {'count': '$completed'}),
           color: AppColors.success,
         ),
         const Spacer(),
         TextButton.icon(
           onPressed: notifier.pauseAll,
           icon: const Icon(Icons.pause_rounded, size: 15),
-          label: const Text('全部暂停', style: TextStyle(fontSize: 12)),
+          label: Text(AppStrings.tr('tasks_pause_all'), style: const TextStyle(fontSize: 12)),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             minimumSize: Size.zero,
@@ -145,7 +146,7 @@ class TasksView extends ConsumerWidget {
         TextButton.icon(
           onPressed: notifier.resumeAll,
           icon: const Icon(Icons.play_arrow_rounded, size: 15),
-          label: const Text('全部继续', style: TextStyle(fontSize: 12)),
+          label: Text(AppStrings.tr('tasks_resume_all'), style: const TextStyle(fontSize: 12)),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             minimumSize: Size.zero,
@@ -166,10 +167,10 @@ class TasksView extends ConsumerWidget {
     if (tasks.isEmpty) {
       return EmptyState(
         icon: Icons.download_for_offline_outlined,
-        title: embedded ? '暂无进行中的任务' : '暂无下载任务',
+        title: embedded ? AppStrings.tr('tasks_empty_ongoing') : AppStrings.tr('tasks_empty_all'),
         subtitle: embedded
-            ? '已完成的下载请切换到右侧“已完成”标签查看'
-            : '在首页解析视频链接后即可添加到下载队列',
+            ? AppStrings.tr('tasks_empty_ongoing_sub')
+            : AppStrings.tr('tasks_empty_all_sub'),
       );
     }
 
@@ -313,14 +314,14 @@ class TasksView extends ConsumerWidget {
                 _actionIcon(
                   context,
                   icon: Icons.pause_rounded,
-                  tooltip: '暂停',
+                  tooltip: AppStrings.tr('pause'),
                   onTap: () => notifier.pauseTask(task.id),
                 ),
               if (task.status == DownloadStatus.paused)
                 _actionIcon(
                   context,
                   icon: Icons.play_arrow_rounded,
-                  tooltip: '继续',
+                  tooltip: AppStrings.tr('resume'),
                   color: AppColors.primary,
                   onTap: () => notifier.resumeTask(task.id),
                 ),
@@ -329,7 +330,7 @@ class TasksView extends ConsumerWidget {
                 _actionIcon(
                   context,
                   icon: Icons.refresh_rounded,
-                  tooltip: '重试',
+                  tooltip: AppStrings.tr('retry'),
                   color: AppColors.primary,
                   onTap: () => notifier.retryTask(task.id),
                 ),
@@ -337,35 +338,35 @@ class TasksView extends ConsumerWidget {
                 _actionIcon(
                   context,
                   icon: Icons.folder_open_rounded,
-                  tooltip: '打开文件',
+                  tooltip: AppStrings.tr('open_file'),
                   color: AppColors.success,
                   onTap: () => notifier.openTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.save_alt_rounded,
-                  tooltip: '保存到相册/下载',
+                  tooltip: AppStrings.tr('save_to_gallery_downloads'),
                   color: AppColors.info,
                   onTap: () => notifier.exportTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.transform_rounded,
-                  tooltip: '去转换',
+                  tooltip: AppStrings.tr('go_convert'),
                   color: AppColors.primary,
                   onTap: () => notifier.convertTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.link_rounded,
-                  tooltip: '复制链接',
+                  tooltip: AppStrings.tr('copy_link'),
                   onTap: () => notifier.copyTaskLink(task),
                 ),
               ],
               _actionIcon(
                 context,
                 icon: Icons.delete_outline_rounded,
-                tooltip: '删除',
+                tooltip: AppStrings.tr('delete'),
                 color: AppColors.error,
                 onTap: () => notifier.deleteTask(task.id),
               ),
@@ -400,17 +401,17 @@ class TasksView extends ConsumerWidget {
   (String, Color) _statusMeta(BuildContext context, DownloadStatus status) {
     switch (status) {
       case DownloadStatus.downloading:
-        return ('下载中', AppColors.primary);
+        return (AppStrings.tr('status_downloading'), AppColors.primary);
       case DownloadStatus.pending:
-        return ('等待中', AppColors.info);
+        return (AppStrings.tr('status_pending'), AppColors.info);
       case DownloadStatus.paused:
-        return ('已暂停', AppColors.warning);
+        return (AppStrings.tr('status_paused'), AppColors.warning);
       case DownloadStatus.completed:
-        return ('已完成', AppColors.success);
+        return (AppStrings.tr('status_completed'), AppColors.success);
       case DownloadStatus.failed:
-        return ('失败', AppColors.error);
+        return (AppStrings.tr('status_failed'), AppColors.error);
       case DownloadStatus.canceled:
-        return ('已取消', context.appTextSecondary);
+        return (AppStrings.tr('status_canceled'), context.appTextSecondary);
     }
   }
 

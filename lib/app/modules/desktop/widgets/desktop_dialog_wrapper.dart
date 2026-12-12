@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 /// 桌面端通用弹窗外层容器
@@ -15,7 +14,9 @@ class DesktopDialogWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isMac = Platform.isMacOS;
+    final closeAlignment = theme.platform == TargetPlatform.macOS
+        ? Alignment.centerLeft
+        : Alignment.centerRight;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -42,21 +43,20 @@ class DesktopDialogWrapper extends StatelessWidget {
             // 顶栏关闭按钮
             Padding(
               padding: const EdgeInsets.only(top: 8, left: 10, right: 10),
-              child: Row(
-                mainAxisAlignment: isMac ? MainAxisAlignment.start : MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    iconSize: 18,
-                    splashRadius: 16,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    icon: Icon(
-                      Icons.close,
-                      color: theme.colorScheme.onSurface.withOpacity(0.6),
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
+              child: Align(
+                alignment: closeAlignment,
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  iconSize: 18,
+                  splashRadius: 16,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  icon: Icon(
+                    Icons.close,
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
                   ),
-                ],
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ),
             ),
             // 内容区域

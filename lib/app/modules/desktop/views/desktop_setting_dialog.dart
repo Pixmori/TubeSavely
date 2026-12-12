@@ -14,6 +14,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../utils/constants.dart';
 import '../../../widgets/app_about_dialog.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
+import '../widgets/desktop_dropdown.dart';
 import 'desktop_about_dialog.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
@@ -48,7 +49,16 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
   bool _mergeAudio = true;
   String _convertFormat = 'MP4';
 
-  final List<String> _languages = ['简体中文', 'English', '日本語', '한국어'];
+  final List<String> _languages = [
+    'English',
+    '简体中文',
+    '繁體中文',
+    'Español',
+    'Français',
+    'Deutsch',
+    '日本語',
+    '한국어',
+  ];
   final List<String> _qualities = ['480P', '720P', '1080P', '2K', '4K'];
   final List<String> _formats = ['MP4', 'MKV', 'MOV', 'AVI', 'WEBM', 'MP3', 'AAC', 'WAV', 'FLAC'];
 
@@ -63,13 +73,20 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
     final savedTheme = _storage.getThemeMode();
     if (savedTheme != null) _themeMode = savedTheme;
 
-    final locale = ref.read(localeProvider).languageCode;
+    final activeLocale = ref.read(localeProvider);
+    final locale = activeLocale.languageCode;
     if (locale == 'zh') {
-      _language = '简体中文';
+      _language = activeLocale.countryCode == 'TW' ? '繁體中文' : '简体中文';
     } else if (locale == 'ja') {
       _language = '日本語';
     } else if (locale == 'ko') {
       _language = '한국어';
+    } else if (locale == 'es') {
+      _language = 'Español';
+    } else if (locale == 'fr') {
+      _language = 'Français';
+    } else if (locale == 'de') {
+      _language = 'Deutsch';
     } else {
       _language = 'English';
     }
@@ -127,11 +144,23 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
       case '简体中文':
         targetLocale = const Locale('zh', 'CN');
         break;
+      case '繁體中文':
+        targetLocale = const Locale('zh', 'TW');
+        break;
       case '日本語':
         targetLocale = const Locale('ja', 'JP');
         break;
       case '한국어':
         targetLocale = const Locale('ko', 'KR');
+        break;
+      case 'Español':
+        targetLocale = const Locale('es', 'ES');
+        break;
+      case 'Français':
+        targetLocale = const Locale('fr', 'FR');
+        break;
+      case 'Deutsch':
+        targetLocale = const Locale('de', 'DE');
         break;
       default:
         targetLocale = const Locale('en', 'US');
@@ -146,8 +175,8 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -357,7 +386,7 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
         _buildLinkItem(AppStrings.tr('terms_of_service'), Icons.description_outlined, () {
           launchUrl(Uri.parse(Constants.TERMS_URL), mode: LaunchMode.externalApplication);
         }),
-        _buildLinkItem('开源许可', Icons.verified_user_outlined, () {
+        _buildLinkItem(AppStrings.tr('about_licenses'), Icons.verified_user_outlined, () {
           Navigator.of(context).pop();
           AppAboutDialog.showLicenses();
         }),
@@ -412,7 +441,6 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
   }
 
   Widget _buildDivider() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Divider(
@@ -480,47 +508,14 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
     required List<String> items,
     required ValueChanged<String?> onChanged,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final selected = items.contains(value) ? value : items.first;
 
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: context.appPanelCanvas,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(
-          color: context.appPanelBorder,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selected,
-          isDense: true,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          dropdownColor: theme.colorScheme.surface,
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 16,
-            color: AppColors.textSecondary,
-          ),
-          items: items
-              .map((item) => DropdownMenuItem<String>(
-                    value: item,
-                    child: Text(
-                      item,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ))
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ),
+    return DesktopDropdown<String>(
+      value: selected,
+      items: items
+          .map((item) => DesktopDropdownItem<String>(value: item, label: item))
+          .toList(),
+      onChanged: onChanged,
     );
   }
 }

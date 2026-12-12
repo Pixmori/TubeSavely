@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
@@ -145,17 +146,17 @@ class _ApiTestPageState extends State<ApiTestPage> {
   void _runTest(Future<void> Function() testFunction) async {
     setState(() {
       _isLoading = true;
-      _testResults = '测试中...';
+      _testResults = AppStrings.tr('api_test_testing');
     });
 
     try {
       await testFunction();
       setState(() {
-        _testResults = '测试完成，请查看控制台日志';
+        _testResults = AppStrings.tr('api_test_done_console');
       });
     } catch (e) {
       setState(() {
-        _testResults = '测试出错: $e';
+        _testResults = AppStrings.tr('api_test_err_detail', params: {'error': '$e'});
       });
     } finally {
       setState(() {
@@ -168,7 +169,7 @@ class _ApiTestPageState extends State<ApiTestPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('API测试'),
+        title: Text(AppStrings.tr('api_test_title')),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -177,10 +178,10 @@ class _ApiTestPageState extends State<ApiTestPage> {
           children: [
             TextField(
               controller: _urlController,
-              decoration: const InputDecoration(
-                labelText: '视频URL',
-                hintText: '输入要解析的视频URL',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppStrings.tr('api_test_video_url'),
+                hintText: AppStrings.tr('api_test_video_url_hint'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16.0),
@@ -188,47 +189,47 @@ class _ApiTestPageState extends State<ApiTestPage> {
               onPressed: _isLoading
                   ? null
                   : () => _runTest(() => _apiTest.testVideoParser(_urlController.text)),
-              child: const Text('测试视频解析'),
+              child: Text(AppStrings.tr('api_test_btn_parse')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testUserProfile),
-              child: const Text('测试用户信息'),
+              child: Text(AppStrings.tr('api_test_btn_user')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetCredits),
-              child: const Text('测试获取积分'),
+              child: Text(AppStrings.tr('api_test_btn_credits')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetCreditsHistory),
-              child: const Text('测试获取积分历史'),
+              child: Text(AppStrings.tr('api_test_btn_credits_history')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetCreditAmounts),
-              child: const Text('测试获取积分套餐'),
+              child: Text(AppStrings.tr('api_test_btn_packages')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetVideoHistory),
-              child: const Text('测试获取视频历史'),
+              child: Text(AppStrings.tr('api_test_btn_video_history')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetTaskList),
-              child: const Text('测试获取任务列表'),
+              child: Text(AppStrings.tr('api_test_btn_tasks')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.testGetTransactions),
-              child: const Text('测试获取交易记录'),
+              child: Text(AppStrings.tr('api_test_btn_transactions')),
             ),
             const SizedBox(height: 8.0),
             ElevatedButton(
               onPressed: _isLoading ? null : () => _runTest(_apiTest.runAllTests),
-              child: const Text('运行所有测试'),
+              child: Text(AppStrings.tr('api_test_btn_all')),
             ),
             const SizedBox(height: 16.0),
             Container(

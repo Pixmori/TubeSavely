@@ -113,7 +113,7 @@ class FavoritesView extends ConsumerWidget {
             ),
           ),
           IconButton(
-            tooltip: '取消收藏',
+            tooltip: AppStrings.tr('favorite_remove'),
             icon: const Icon(
               Icons.bookmark_remove_outlined,
               size: 20,

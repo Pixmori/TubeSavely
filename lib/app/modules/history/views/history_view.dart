@@ -66,8 +66,6 @@ class HistoryView extends ConsumerWidget {
     HistoryState state,
     HistoryNotifier notifier,
   ) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     if (state.isEditing) {
       final selectedCount = state.selectedItems.length;
@@ -119,7 +117,8 @@ class HistoryView extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: context.appBorder, width: 1),
       ),
-      child: TextField(
+      child: TextFormField(
+        initialValue: state.searchKeyword,
         onChanged: notifier.searchHistory,
         style: AppTextStyles.bodyMedium.copyWith(
           color: context.appTextPrimary,

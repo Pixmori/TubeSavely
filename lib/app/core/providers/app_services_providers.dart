@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers/api_provider.dart';
 import '../../data/providers/storage_provider.dart';
 import '../../routes/app_router.dart';
-import '../../routes/app_routes.dart';
 import '../../data/repositories/download_repository.dart';
 import '../../data/repositories/feedback_repository.dart';
 import '../../data/repositories/task_repository.dart';
@@ -27,9 +26,7 @@ final apiProvider = Provider<ApiProvider>((ref) {
   final storage = ref.read(storageProvider);
   return ApiProvider(
     storageProvider: storage,
-    onUnauthorizedNavigate: () {
-      appRouter.go(Routes.LOGIN);
-    },
+    onUnauthorizedNavigate: () => redirectExpiredSession(appRouter),
   );
 });
 

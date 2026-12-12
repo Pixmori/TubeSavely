@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
@@ -166,7 +167,7 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
 
       final url = apiUrlController.text.trim();
       if (url.isEmpty) {
-        Utils.showSnackbar('错误', 'API路径不能为空', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_path_empty'), isError: true);
         return;
       }
 
@@ -175,7 +176,7 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
         try {
           params = json.decode(apiParamsController.text);
         } catch (e) {
-          Utils.showSnackbar('错误', '参数格式错误: $e', isError: true);
+          Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_param_format_error', params: {'error': '$e'}), isError: true);
           return;
         }
       }
@@ -239,24 +240,24 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       final password = passwordController.text;
 
       if (email.isEmpty || password.isEmpty) {
-        Utils.showSnackbar('错误', '邮箱和密码不能为空', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_email_pass_empty'), isError: true);
         return;
       }
 
       final result = await _userService.login(email, password);
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', 'API登录成功');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('dev_api_login_ok'));
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? 'API登录失败，请检查邮箱和密码',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('dev_api_login_fail'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('API login error: $e');
-      Utils.showSnackbar('错误', 'API登录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_login_err', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoginLoading: false);
     }
@@ -271,24 +272,24 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       final name = mockNameController.text.trim();
 
       if (email.isEmpty || password.isEmpty || name.isEmpty) {
-        Utils.showSnackbar('错误', '邮箱、密码和用户名不能为空', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_email_pass_user_empty'), isError: true);
         return;
       }
 
       final result = await _userService.register(email, password, name);
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', 'API注册成功');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('dev_api_register_ok'));
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? 'API注册失败，请检查输入信息',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('dev_api_register_fail'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('API register error: $e');
-      Utils.showSnackbar('错误', 'API注册时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_register_err', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoginLoading: false);
     }
@@ -301,24 +302,24 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       final email = emailController.text.trim();
 
       if (email.isEmpty) {
-        Utils.showSnackbar('错误', '邮箱不能为空', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_email_empty'), isError: true);
         return;
       }
 
       final result = await _userService.sendResetPasswordEmail(email);
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', 'API重置密码邮件已发送');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('dev_api_reset_ok'));
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? 'API重置密码邮件发送失败',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('dev_api_reset_fail'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('API reset password error: $e');
-      Utils.showSnackbar('错误', 'API重置密码时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_reset_err', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoginLoading: false);
     }
@@ -331,14 +332,14 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       final user = await _userService.getUserInfo();
 
       if (user != null) {
-        Utils.showSnackbar('成功', 'API获取用户信息成功');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('dev_api_userinfo_ok'));
         state = state.copyWith(apiResponse: json.encode(user.toJson()));
       } else {
-        Utils.showSnackbar('错误', 'API获取用户信息失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_userinfo_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('API get user info error: $e');
-      Utils.showSnackbar('错误', 'API获取用户信息时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_api_userinfo_err', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoginLoading: false);
     }
@@ -359,27 +360,27 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       );
 
       _userService.mockLogin(user);
-      Utils.showSnackbar('成功', '模拟登录成功');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('dev_mock_login_ok'));
       AppNavigator.offAllNamed(Routes.MAIN);
     } catch (e) {
       Logger.e('Mock login error: $e');
-      Utils.showSnackbar('错误', '模拟登录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_mock_login_err', params: {'error': '$e'}), isError: true);
     }
   }
 
   Future<void> logout() async {
     try {
       await _userService.logout();
-      Utils.showSnackbar('成功', '已退出登录');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('logout_success'));
     } catch (e) {
       Logger.e('Logout error: $e');
-      Utils.showSnackbar('错误', '退出登录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_logout_err', params: {'error': '$e'}), isError: true);
     }
   }
 
   void togglePremiumUser() {
     if (!state.isLoggedIn || state.currentUser == null) {
-      Utils.showSnackbar('错误', '请先登录', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_login_first'), isError: true);
       return;
     }
 
@@ -391,16 +392,16 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       _userService.mockUpdateUser(updatedUser);
 
       state = state.copyWith(isPremiumUser: nextPremium);
-      Utils.showSnackbar('成功', nextPremium ? '已切换为高级用户' : '已切换为普通用户');
+      Utils.showSnackbar(AppStrings.tr('success'), nextPremium ? AppStrings.tr('dev_switched_premium') : AppStrings.tr('dev_switched_free'));
     } catch (e) {
       Logger.e('Toggle premium user error: $e');
-      Utils.showSnackbar('错误', '切换高级用户状态时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_switch_premium_err', params: {'error': '$e'}), isError: true);
     }
   }
 
   void toggleProUser() {
     if (!state.isLoggedIn || state.currentUser == null) {
-      Utils.showSnackbar('错误', '请先登录', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_login_first'), isError: true);
       return;
     }
 
@@ -412,10 +413,10 @@ class DeveloperNotifier extends Notifier<DeveloperState> {
       _userService.mockUpdateUser(updatedUser);
 
       state = state.copyWith(isProUser: nextPro);
-      Utils.showSnackbar('成功', nextPro ? '已切换为专业用户' : '已切换为高级用户');
+      Utils.showSnackbar(AppStrings.tr('success'), nextPro ? AppStrings.tr('dev_switched_pro') : AppStrings.tr('dev_switched_premium'));
     } catch (e) {
       Logger.e('Toggle pro user error: $e');
-      Utils.showSnackbar('错误', '切换专业用户状态时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('dev_switch_pro_err', params: {'error': '$e'}), isError: true);
     }
   }
 }

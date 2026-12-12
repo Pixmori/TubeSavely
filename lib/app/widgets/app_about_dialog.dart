@@ -4,6 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../core/i18n/app_strings.dart';
 import '../core/navigation/app_navigator.dart';
+import '../core/platform/app_platform.dart';
+import '../modules/desktop/views/desktop_licenses_dialog.dart';
 import '../utils/constants.dart';
 import '../utils/utils.dart';
 
@@ -38,12 +40,17 @@ class AppAboutDialog {
 
   static void showLicenses({String? version}) {
     ensureCustomLicensesRegistered();
+    final navContext = AppNavigator.navigator?.context;
+    if (AppPlatform.isDesktop && navContext != null) {
+      DesktopLicensesDialog.show(navContext, version: version);
+      return;
+    }
     AppNavigator.navigator?.push(
       MaterialPageRoute<void>(
         builder: (_) => FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
-            final resolvedVer = version ?? snapshot.data?.version ?? '1.1.0';
+            final resolvedVer = version ?? snapshot.data?.version ?? '1.2.0';
             return LicensePage(
               applicationName: 'TubeSavely',
               applicationVersion: 'v$resolvedVer',
@@ -99,7 +106,7 @@ class AppAboutDialog {
               FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snapshot) {
-                  final ver = snapshot.data?.version ?? '1.1.0';
+                  final ver = snapshot.data?.version ?? '1.2.0';
                   final build = snapshot.data?.buildNumber ?? '';
                   final versionStr =
                       build.isNotEmpty ? 'v$ver ($build)' : 'v$ver';

@@ -77,9 +77,9 @@ class WorkspaceInspector extends ConsumerWidget {
             color: context.appColors.textMuted,
           ),
           const SizedBox(width: 8),
-          const Text(
-            '任务检视器',
-            style: TextStyle(
+          Text(
+            AppStrings.tr('ws_inspector_title'),
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -88,7 +88,7 @@ class WorkspaceInspector extends ConsumerWidget {
           if (task != null) _buildStatusPill(task, isDark),
           const SizedBox(width: 4),
           IconButton(
-            tooltip: '收起检视器',
+            tooltip: AppStrings.tr('ws_collapse_inspector'),
             icon: const Icon(Icons.close_rounded, size: 16),
             onPressed: notifier.toggleInspector,
             visualDensity: VisualDensity.compact,
@@ -101,20 +101,20 @@ class WorkspaceInspector extends ConsumerWidget {
   Widget _buildStatusPill(DownloadTaskModel task, bool isDark) {
     Color bg = AppColors.primary.withValues(alpha: 0.15);
     Color fg = AppColors.primary;
-    String label = '下载中';
+    String label = AppStrings.tr('status_downloading');
 
     if (task.status == DownloadStatus.completed) {
       bg = AppColors.success.withValues(alpha: 0.15);
       fg = AppColors.success;
-      label = '已完成';
+      label = AppStrings.tr('status_completed');
     } else if (task.status == DownloadStatus.paused) {
       bg = AppColors.warning.withValues(alpha: 0.15);
       fg = AppColors.warning;
-      label = '已暂停';
+      label = AppStrings.tr('status_paused');
     } else if (task.status == DownloadStatus.failed) {
       bg = AppColors.error.withValues(alpha: 0.15);
       fg = AppColors.error;
-      label = '失败';
+      label = AppStrings.tr('status_failed');
     }
 
     return Container(
@@ -180,7 +180,10 @@ class WorkspaceInspector extends ConsumerWidget {
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: task.url));
-                  Utils.showSnackbar('已复制', '源视频链接已复制到剪贴板');
+                  Utils.showSnackbar(
+                    AppStrings.tr('copied'),
+                    AppStrings.tr('ws_source_url_copied'),
+                  );
                 },
                 borderRadius: BorderRadius.circular(4),
                 child: const Padding(
@@ -347,7 +350,7 @@ class WorkspaceInspector extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '实时传输速率',
+                AppStrings.tr('ws_realtime_speed'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -379,14 +382,14 @@ class WorkspaceInspector extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '已下载: ${task.formattedDownloadedBytes}',
+                AppStrings.tr('ws_downloaded_label', params: {'size': task.formattedDownloadedBytes}),
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
                   color: context.appColors.textMuted,
                 ),
               ),
               Text(
-                '总计: ${task.formattedTotalBytes} (${task.progressText})',
+                AppStrings.tr('ws_total_progress_label', params: {'size': task.formattedTotalBytes, 'progress': task.progressText}),
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
                   color: context.appColors.textMuted,
@@ -422,9 +425,9 @@ class WorkspaceInspector extends ConsumerWidget {
                   color: context.appColors.textMuted,
                 ),
                 const SizedBox(width: 6),
-                const Text(
-                  '媒体元数据',
-                  style: TextStyle(
+                Text(
+                  AppStrings.tr('ws_media_metadata'),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -437,10 +440,10 @@ class WorkspaceInspector extends ConsumerWidget {
             thickness: 1,
             color: context.appColors.panelBorder,
           ),
-          _buildMetaRow('封装格式', (task.format ?? 'MP4').toUpperCase(), isDark),
-          _buildMetaRow('目标规格', task.quality ?? '1080P Full HD', isDark),
-          _buildMetaRow('文件总大小', Utils.formatFileSize(task.totalBytes), isDark),
-          _buildMetaRow('解析平台', task.platform ?? 'Universal', isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_format'), (task.format ?? 'MP4').toUpperCase(), isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_quality'), task.quality ?? '1080P Full HD', isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_size'), Utils.formatFileSize(task.totalBytes), isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_platform'), task.platform ?? 'Universal', isDark),
           if (task.savePath != null && task.savePath!.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -451,7 +454,7 @@ class WorkspaceInspector extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '本地路径',
+                        AppStrings.tr('ws_local_path'),
                         style: TextStyle(
                           fontSize: 11,
                           color: context.appColors.textMuted,
@@ -460,10 +463,13 @@ class WorkspaceInspector extends ConsumerWidget {
                       InkWell(
                         onTap: () {
                           Clipboard.setData(ClipboardData(text: task.savePath!));
-                          Utils.showSnackbar('已复制', '本地存储路径已复制');
+                          Utils.showSnackbar(
+                            AppStrings.tr('copied'),
+                            AppStrings.tr('ws_local_path_copied'),
+                          );
                         },
-                        child: const Text(
-                          '复制路径',
+                        child: Text(
+                          AppStrings.tr('ws_copy_path'),
                           style: TextStyle(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -536,7 +542,7 @@ class WorkspaceInspector extends ConsumerWidget {
           ElevatedButton.icon(
             onPressed: () => notifier.openTaskFile(task),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: const Text('播放 / 打开本地文件', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+            label: Text(AppStrings.tr('ws_play_open_btn'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -550,7 +556,7 @@ class WorkspaceInspector extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => notifier.openTaskFolder(task),
             icon: const Icon(Icons.folder_open_rounded, size: 16),
-            label: const Text('在系统文件夹中定位', style: TextStyle(fontSize: 12)),
+            label: Text(AppStrings.tr('ws_locate_btn'), style: const TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
               foregroundColor: context.appColors.textPrimary,
               side: BorderSide(
@@ -572,7 +578,7 @@ class WorkspaceInspector extends ConsumerWidget {
               child: OutlinedButton.icon(
                 onPressed: () => notifier.sendToConvert(task),
                 icon: const Icon(Icons.transform_rounded, size: 14, color: AppColors.info),
-                label: const Text('转到格式转换', style: TextStyle(fontSize: 11.5)),
+                label: Text(AppStrings.tr('ws_go_convert'), style: const TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   shape: RoundedRectangleBorder(
@@ -586,7 +592,7 @@ class WorkspaceInspector extends ConsumerWidget {
               child: OutlinedButton.icon(
                 onPressed: () => notifier.sendToCompress(task),
                 icon: const Icon(Icons.compress_rounded, size: 14, color: AppColors.success),
-                label: const Text('转到智能压缩', style: TextStyle(fontSize: 11.5)),
+                label: Text(AppStrings.tr('ws_go_compress'), style: const TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   shape: RoundedRectangleBorder(
@@ -615,7 +621,7 @@ class WorkspaceInspector extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '选择左侧任意任务',
+              AppStrings.tr('ws_select_task_title'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -624,7 +630,7 @@ class WorkspaceInspector extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '可检视视频规格、查看下载速率曲线或直达转换/压缩工作流',
+              AppStrings.tr('ws_select_task_desc'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,

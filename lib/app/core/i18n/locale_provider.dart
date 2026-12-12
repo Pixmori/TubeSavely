@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 应用支持的语言列表。
 const List<Locale> kSupportedLocales = [
-  Locale('zh', 'CN'),
   Locale('en', 'US'),
+  Locale('zh', 'CN'),
+  Locale('zh', 'TW'),
+  Locale('es', 'ES'),
+  Locale('fr', 'FR'),
+  Locale('de', 'DE'),
   Locale('ja', 'JP'),
   Locale('ko', 'KR'),
 ];
@@ -16,6 +20,18 @@ class LocaleNotifier extends Notifier<Locale> {
   @override
   Locale build() {
     final deviceLocale = PlatformDispatcher.instance.locale;
+    for (final supported in kSupportedLocales) {
+      if (supported.languageCode == deviceLocale.languageCode &&
+          supported.countryCode == deviceLocale.countryCode) {
+        return supported;
+      }
+    }
+    if (deviceLocale.languageCode == 'zh' &&
+        (deviceLocale.scriptCode == 'Hant' ||
+            deviceLocale.countryCode == 'HK' ||
+            deviceLocale.countryCode == 'MO')) {
+      return const Locale('zh', 'TW');
+    }
     for (final supported in kSupportedLocales) {
       if (supported.languageCode == deviceLocale.languageCode) {
         return supported;

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../providers/task_provider.dart';
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/task_model.dart';
 import '../../../theme/app_colors.dart';
@@ -17,13 +19,14 @@ class TaskView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final taskState = ref.watch(taskProvider);
     final notifier = ref.read(taskProvider.notifier);
 
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          '我的任务',
+          AppStrings.tr('task_my_tasks'),
           style: AppTextStyles.titleLarge,
         ),
         centerTitle: true,
@@ -36,7 +39,7 @@ class TaskView extends ConsumerWidget {
         ],
       ),
       cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('我的任务'),
+        middle: Text(AppStrings.tr('task_my_tasks')),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: () => _showFilterDialog(notifier),
@@ -67,14 +70,14 @@ class TaskView extends ConsumerWidget {
             ),
             SizedBox(height: 16.h),
             Text(
-              '暂无任务',
+              AppStrings.tr('task_empty_title'),
               style: AppTextStyles.titleMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),
             SizedBox(height: 8.h),
             Text(
-              '您还没有创建任何任务',
+              AppStrings.tr('task_empty_sub'),
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -151,7 +154,7 @@ class TaskView extends ConsumerWidget {
                   ),
                   Spacer(),
                   Text(
-                    '${task.creditsCost} 积分',
+                    AppStrings.tr('credits_title', params: {'count': '${task.creditsCost}'}),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.warning,
                       fontWeight: FontWeight.bold,
@@ -196,7 +199,7 @@ class TaskView extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '创建时间: ${_formatDateTime(task.createdAt)}',
+                    AppStrings.tr('task_created_at', params: {'time': _formatDateTime(task.createdAt)}),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -204,7 +207,7 @@ class TaskView extends ConsumerWidget {
                   if (task.canCancel)
                     TextButton(
                       onPressed: () => _cancelTask(task, notifier),
-                      child: Text('取消任务'),
+                      child: Text(AppStrings.tr('task_cancel')),
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.error,
                         padding: EdgeInsets.symmetric(
@@ -239,7 +242,7 @@ class TaskView extends ConsumerWidget {
       alignment: Alignment.center,
       child: TextButton(
         onPressed: notifier.loadMoreTasks,
-        child: const Text('加载更多'),
+        child: Text(AppStrings.tr('load_more')),
       ),
     );
   }
@@ -248,31 +251,31 @@ class TaskView extends ConsumerWidget {
   void _showTaskDetail(TaskModel task, TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text('任务详情'),
+        title: Text(AppStrings.tr('task_detail_title')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('标题: ${task.title}'),
-              if (task.description != null) Text('描述: ${task.description}'),
-              Text('类型: ${task.typeText}'),
-              Text('状态: ${task.statusText}'),
-              Text('积分消耗: ${task.creditsCost}'),
-              Text('创建时间: ${_formatDateTime(task.createdAt)}'),
+              Text(AppStrings.tr('player_meta_title', params: {'title': task.title})),
+              if (task.description != null) Text(AppStrings.tr('task_detail_desc', params: {'desc': task.description!})),
+              Text(AppStrings.tr('task_detail_type', params: {'type': task.typeText})),
+              Text(AppStrings.tr('task_detail_status', params: {'status': task.statusText})),
+              Text(AppStrings.tr('task_detail_credits', params: {'credits': '${task.creditsCost}'})),
+              Text(AppStrings.tr('task_created_at', params: {'time': _formatDateTime(task.createdAt)})),
               if (task.updatedAt != null)
-                Text('更新时间: ${_formatDateTime(task.updatedAt!)}'),
+                Text(AppStrings.tr('task_detail_updated', params: {'time': _formatDateTime(task.updatedAt!)})),
               if (task.completedAt != null)
-                Text('完成时间: ${_formatDateTime(task.completedAt!)}'),
+                Text(AppStrings.tr('task_detail_completed', params: {'time': _formatDateTime(task.completedAt!)})),
               if (task.status == TaskStatus.failed && task.errorMessage != null)
-                Text('错误信息: ${task.errorMessage}'),
+                Text(AppStrings.tr('task_detail_error', params: {'error': task.errorMessage!})),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('关闭'),
+            child: Text(AppStrings.tr('common_close')),
           ),
           if (task.canCancel)
             TextButton(
@@ -280,7 +283,7 @@ class TaskView extends ConsumerWidget {
                 Navigator.of(dialogContext).pop();
                 _cancelTask(task, notifier);
               },
-              child: const Text('取消任务'),
+              child: Text(AppStrings.tr('task_cancel')),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.error,
               ),
@@ -294,24 +297,24 @@ class TaskView extends ConsumerWidget {
   void _cancelTask(TaskModel task, TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text('取消任务'),
-        content: const Text('确定要取消该任务吗？此操作不可撤销。'),
+        title: Text(AppStrings.tr('task_cancel')),
+        content: Text(AppStrings.tr('task_cancel_confirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text(AppStrings.tr('cancel')),
           ),
           TextButton(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               final success = await notifier.cancelTask(task.id!);
               if (success) {
-                Utils.showSnackbar('成功', '任务已取消');
+                Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_canceled_ok'));
               } else {
-                Utils.showSnackbar('失败', '取消任务失败，请稍后重试', isError: true);
+                Utils.showSnackbar(AppStrings.tr('status_failed'), AppStrings.tr('task_cancel_fail_retry'), isError: true);
               }
             },
-            child: const Text('确定'),
+            child: Text(AppStrings.tr('confirm')),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.error,
             ),
@@ -325,26 +328,26 @@ class TaskView extends ConsumerWidget {
   void _showFilterDialog(TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text('筛选任务'),
+        title: Text(AppStrings.tr('task_filter_title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: const Text('全部任务'),
+              title: Text(AppStrings.tr('task_filter_all')),
               onTap: () {
                 notifier.filterByTaskType(null);
                 Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: const Text('转换任务'),
+              title: Text(AppStrings.tr('task_type_convert')),
               onTap: () {
                 notifier.filterByTaskType(TaskType.convert);
                 Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: const Text('生成任务'),
+              title: Text(AppStrings.tr('task_type_generate')),
               onTap: () {
                 notifier.filterByTaskType(TaskType.generate);
                 Navigator.of(dialogContext).pop();

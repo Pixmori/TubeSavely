@@ -1,7 +1,6 @@
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
-import 'package:tubesavely/app/data/models/feedback_model.dart';
 import 'package:tubesavely/app/data/providers/api_provider.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 

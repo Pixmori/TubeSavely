@@ -399,12 +399,12 @@ class WorkspaceCenterList extends ConsumerWidget {
                     children: [
                       Text(
                         isCompleted
-                            ? '已完成 · ${task.formattedTotalBytes}'
+                            ? AppStrings.tr('ws_completed_size', params: {'size': task.formattedTotalBytes})
                             : isDownloading
                                 ? '${task.progressText} · ${task.formattedDownloadedBytes} / ${task.formattedTotalBytes}'
                                 : isPaused
-                                    ? '已暂停 · ${task.progressText}'
-                                    : '等待中...',
+                                    ? AppStrings.tr('ws_paused_progress', params: {'progress': task.progressText})
+                                    : AppStrings.tr('ws_waiting'),
                         style: AppTextStyles.dataSmall.copyWith(
                           fontSize: 11,
                           color: context.appColors.textMuted,
@@ -442,13 +442,13 @@ class WorkspaceCenterList extends ConsumerWidget {
                   )
                 else ...[
                   IconButton(
-                    tooltip: '播放/打开文件',
+                    tooltip: AppStrings.tr('ws_play_open_tooltip'),
                     icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: AppColors.primary),
                     onPressed: () => notifier.openTaskFile(task),
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
-                    tooltip: '在文件夹中定位',
+                    tooltip: AppStrings.tr('ws_locate_tooltip'),
                     icon: Icon(
                       Icons.folder_open_rounded,
                       size: 18,
@@ -459,7 +459,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                   ),
                 ],
                 IconButton(
-                  tooltip: '删除任务',
+                  tooltip: AppStrings.tr('ws_delete_tooltip'),
                   icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 18,
@@ -530,7 +530,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 90, child: Text('操作', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+              SizedBox(width: 90, child: Text(AppStrings.tr('ws_col_actions'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
             ],
           ),
         ),
@@ -714,7 +714,7 @@ class WorkspaceCenterList extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            '当前分类暂无下载任务',
+            AppStrings.tr('ws_empty_title'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -723,7 +723,7 @@ class WorkspaceCenterList extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '在顶部工具栏粘贴任意视频链接，按回车立即极速解析',
+            AppStrings.tr('ws_empty_subtitle'),
             style: TextStyle(
               fontSize: 12,
               color: context.appColors.textMuted,
@@ -733,7 +733,7 @@ class WorkspaceCenterList extends ConsumerWidget {
           ElevatedButton.icon(
             onPressed: notifier.pasteFromClipboard,
             icon: const Icon(Icons.content_paste_rounded, size: 15),
-            label: const Text('从剪贴板粘贴链接', style: TextStyle(fontSize: 12)),
+            label: Text(AppStrings.tr('ws_paste_clipboard_btn'), style: const TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -772,7 +772,7 @@ class WorkspaceCenterList extends ConsumerWidget {
         return Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
-            title: const Text('热门发现与推荐', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            title: Text(AppStrings.tr('ws_trending_title'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             backgroundColor: Colors.transparent,
             elevation: 0,
             actions: [
@@ -834,7 +834,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            video.author ?? '知名创作者',
+                            video.author ?? AppStrings.tr('ws_popular_creator'),
                             style: TextStyle(
                               fontSize: 10,
                               color: context.appColors.textMuted,

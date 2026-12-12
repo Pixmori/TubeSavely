@@ -1,3 +1,5 @@
+import '../../core/i18n/app_strings.dart';
+
 /// 任务状态枚举
 enum TaskStatus {
   pending,    // 等待中
@@ -178,15 +180,15 @@ class TaskModel {
   String get statusText {
     switch (status) {
       case TaskStatus.pending:
-        return '等待中';
+        return AppStrings.tr('status_pending');
       case TaskStatus.processing:
-        return '处理中';
+        return AppStrings.tr('status_processing');
       case TaskStatus.completed:
-        return '已完成';
+        return AppStrings.tr('status_completed');
       case TaskStatus.failed:
-        return '失败';
+        return AppStrings.tr('status_failed');
       case TaskStatus.canceled:
-        return '已取消';
+        return AppStrings.tr('status_canceled');
     }
   }
 
@@ -194,9 +196,9 @@ class TaskModel {
   String get typeText {
     switch (type) {
       case TaskType.convert:
-        return '转换任务';
+        return AppStrings.tr('task_type_convert');
       case TaskType.generate:
-        return '生成任务';
+        return AppStrings.tr('task_type_generate');
     }
   }
 

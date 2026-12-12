@@ -42,10 +42,6 @@ class FFmpegInstallerService {
   static const String _macFfmpegUrl = 'https://evermeet.cx/ffmpeg/getrelease/zip';
   static const String _macFfprobeUrl = 'https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip';
 
-  // Linux x64 静态包
-  static const String _linuxDownloadUrl =
-      'https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz';
-
   String? _customBinDir;
   String? _cachedFfmpegPath;
   String? _cachedFfprobePath;
@@ -233,7 +229,7 @@ class FFmpegInstallerService {
       } else if (Platform.isLinux) {
         await _installForLinux(binDir, tempDir, onProgress);
       } else {
-        throw UnsupportedError('当前平台暂不支持自动安装 FFmpeg');
+        throw UnsupportedError(AppStrings.tr('ffmpeg_install_unsupported'));
       }
 
       // 验证生成的文件
@@ -270,7 +266,7 @@ class FFmpegInstallerService {
         onProgress?.call(_status, _progress, _message);
         return true;
       } else {
-        throw Exception('安装后未检测到有效可执行文件');
+        throw Exception(AppStrings.tr('ffmpeg_install_missing_bin'));
       }
     } catch (e) {
       Logger.e('Error during FFmpeg auto installation: $e');
@@ -360,7 +356,7 @@ class FFmpegInstallerService {
       final aptRes = await Process.run('apt-get', ['-v']);
       if (aptRes.exitCode == 0) {
         _status = FFmpegInstallStatus.installing;
-        _message = '正在通过系统包管理器安装...';
+        _message = AppStrings.tr('ffmpeg_installing_pkg_mgr');
         onProgress?.call(_status, 0.5, _message);
         await Process.run('pkexec', ['apt-get', 'install', '-y', 'ffmpeg']);
       }

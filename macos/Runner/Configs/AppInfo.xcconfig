@@ -11,7 +11,7 @@ PRODUCT_NAME = TubeSavely
 PRODUCT_BUNDLE_IDENTIFIER = com.xhx.tubesavely
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2023 TubeSavely. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 TubeSavely. All rights reserved.
 
 // Code Signing settings for CI / Local builds
 CODE_SIGN_STYLE = Manual

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -14,6 +15,7 @@ class SettingsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
 
@@ -191,12 +193,20 @@ class SettingsView extends ConsumerWidget {
     switch (code) {
       case 'zh_CN':
         return '简体中文';
+      case 'zh_TW':
+        return '繁體中文';
       case 'en_US':
         return 'English';
       case 'ja_JP':
         return '日本語';
       case 'ko_KR':
         return '한국어';
+      case 'es_ES':
+        return 'Español';
+      case 'fr_FR':
+        return 'Français';
+      case 'de_DE':
+        return 'Deutsch';
       default:
         return code;
     }
@@ -208,8 +218,12 @@ class SettingsView extends ConsumerWidget {
     SettingsNotifier notifier,
   ) {
     const options = [
-      ('简体中文', 'zh', 'CN'),
       ('English', 'en', 'US'),
+      ('简体中文', 'zh', 'CN'),
+      ('繁體中文', 'zh', 'TW'),
+      ('Español', 'es', 'ES'),
+      ('Français', 'fr', 'FR'),
+      ('Deutsch', 'de', 'DE'),
       ('日本語', 'ja', 'JP'),
       ('한국어', 'ko', 'KR'),
     ];

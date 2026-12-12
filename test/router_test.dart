@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
@@ -8,6 +9,32 @@ import 'package:tubesavely/app/routes/app_router.dart';
 import 'package:tubesavely/app/routes/app_routes.dart';
 
 void main() {
+  testWidgets('expired sessions keep splash and redirect from main', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: Routes.SPLASH,
+      routes: [
+        for (final path in [Routes.SPLASH, Routes.MAIN, Routes.LOGIN])
+          GoRoute(path: path, builder: (_, _) => Text(path)),
+      ],
+    );
+    addTearDown(router.dispose);
+    redirectExpiredSession(router);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    redirectExpiredSession(router);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, Routes.SPLASH);
+
+    router.go(Routes.MAIN);
+    await tester.pumpAndSettle();
+    redirectExpiredSession(router);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, Routes.LOGIN);
+  });
+
   test('createAppRouter registers all expected routes', () {
     final router = createAppRouter(initialLocation: Routes.SETTINGS);
     final paths = router.configuration.routes

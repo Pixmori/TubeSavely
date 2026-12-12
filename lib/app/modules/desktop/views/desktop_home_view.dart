@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
+import '../../../widgets/user_avatar.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 import 'desktop_auth_dialog.dart';
@@ -103,7 +104,7 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                           FutureBuilder<PackageInfo>(
                             future: _packageInfoFuture,
                             builder: (context, snapshot) {
-                              final version = snapshot.data?.version ?? '1.1.0';
+                              final version = snapshot.data?.version ?? '1.2.0';
                               return Text(
                                 version,
                                 style: TextStyle(
@@ -245,31 +246,16 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (isLoggedIn &&
-                                          user?.avatar != null &&
-                                          user!.avatar!.isNotEmpty &&
-                                          !user.avatar!.toLowerCase().contains('.svg'))
-                                        ClipOval(
-                                          child: Image.network(
-                                            user.avatar!,
-                                            width: 20,
-                                            height: 20,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) => Icon(
-                                              Icons.account_circle,
-                                              size: 20,
-                                              color: primaryColor,
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        Icon(
-                                          isLoggedIn ? Icons.account_circle : Icons.account_circle_outlined,
-                                          size: 20,
-                                          color: isLoggedIn
-                                              ? primaryColor
-                                              : theme.colorScheme.onSurface.withOpacity(0.55),
-                                        ),
+                                      UserAvatar(
+                                        avatarUrl: user?.avatar,
+                                        username: user?.username,
+                                        email: user?.email,
+                                        size: 20,
+                                        isLoggedIn: isLoggedIn,
+                                        loggedOutColor: theme
+                                            .colorScheme.onSurface
+                                            .withOpacity(0.55),
+                                      ),
                                       const SizedBox(width: 4),
                                       Text(
                                         isLoggedIn

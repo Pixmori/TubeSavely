@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/providers/app_services_providers.dart';
 import '../../../../data/models/video_compress_model.dart';
 import '../../../../services/video_compress_service.dart';
@@ -147,7 +148,7 @@ class CompressNotifier extends Notifier<CompressState> {
       }
     } catch (e) {
       Logger.e('Error picking videos: $e');
-      Utils.showSnackbar('错误', '选择视频文件失败: $e');
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('compress_pick_error', params: {'error': '$e'}));
     }
   }
 
@@ -206,7 +207,7 @@ class CompressNotifier extends Notifier<CompressState> {
         .where((t) => t.status == CompressTaskStatus.pending)
         .toList();
     if (pendingTasks.isEmpty) {
-      Utils.showSnackbar('提示', '当前没有待处理的压缩任务');
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('compress_no_pending_tasks'));
       return;
     }
 
@@ -282,7 +283,7 @@ class CompressNotifier extends Notifier<CompressState> {
       taskId,
       (t) => t.copyWith(
         status: CompressTaskStatus.canceled,
-        errorMessage: '已取消',
+        errorMessage: AppStrings.tr('status_canceled'),
       ),
     );
   }
@@ -326,7 +327,7 @@ class CompressNotifier extends Notifier<CompressState> {
     if (await File(targetPath).exists()) {
       await OpenFile.open(targetPath);
     } else {
-      Utils.showSnackbar('提示', '文件不存在');
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('file_not_exist'));
     }
   }
 

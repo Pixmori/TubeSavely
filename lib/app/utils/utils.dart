@@ -219,6 +219,6 @@ class Utils {
   static Future<void> shareText(String text) async {
     // 使用剪贴板代替分享功能
     await Clipboard.setData(ClipboardData(text: text));
-    showSnackbar('已复制', '内容已复制到剪贴板');
+    showSnackbar(AppStrings.tr('copied'), AppStrings.tr('copied_to_clipboard'));
   }
 }

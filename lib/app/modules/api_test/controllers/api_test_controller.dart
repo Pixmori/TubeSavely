@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/providers/api_provider.dart';
 import '../../../data/providers/app_http_response.dart';
@@ -198,7 +199,7 @@ class ApiTestNotifier extends Notifier<ApiTestState> {
           break;
         case '上传用户头像':
           state = state.copyWith(
-            apiResponse: '上传头像需要文件选择器，请在应用中测试',
+            apiResponse: AppStrings.tr('api_test_upload_avatar_hint'),
             isLoading: false,
           );
           return;
@@ -297,7 +298,7 @@ class ApiTestNotifier extends Notifier<ApiTestState> {
           break;
         default:
           state = state.copyWith(
-            apiResponse: '未知API: ${state.selectedApi}',
+            apiResponse: AppStrings.tr('api_test_unknown_api', params: {'api': state.selectedApi}),
             isLoading: false,
           );
           return;
@@ -306,7 +307,7 @@ class ApiTestNotifier extends Notifier<ApiTestState> {
       state = state.copyWith(apiResponse: _formatResponse(response));
     } catch (e) {
       Logger.e('API测试错误: $e');
-      state = state.copyWith(apiResponse: '错误: $e');
+      state = state.copyWith(apiResponse: AppStrings.tr('api_test_error_prefix', params: {'error': '$e'}));
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -314,22 +315,22 @@ class ApiTestNotifier extends Notifier<ApiTestState> {
 
   String _formatResponse(AppHttpResponse<dynamic> response) {
     final buffer = StringBuffer();
-    buffer.writeln('状态码: ${response.statusCode}');
-    buffer.writeln('状态文本: ${response.statusText}');
+    buffer.writeln(AppStrings.tr('api_test_status_code', params: {'code': '${response.statusCode}'}));
+    buffer.writeln(AppStrings.tr('api_test_status_text', params: {'text': '${response.statusText}'}));
     buffer.writeln('');
 
     if (response.bodyString != null) {
       try {
         final json = jsonDecode(response.bodyString!);
         final prettyJson = const JsonEncoder.withIndent('  ').convert(json);
-        buffer.writeln('响应体:');
+        buffer.writeln(AppStrings.tr('api_test_body'));
         buffer.writeln(prettyJson);
       } catch (e) {
-        buffer.writeln('响应体:');
+        buffer.writeln(AppStrings.tr('api_test_body'));
         buffer.writeln(response.bodyString);
       }
     } else {
-      buffer.writeln('响应体为空');
+      buffer.writeln(AppStrings.tr('api_test_body_empty'));
     }
     return buffer.toString();
   }

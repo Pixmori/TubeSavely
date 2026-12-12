@@ -8,6 +8,7 @@ import '../../../services/video_converter_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
+import '../widgets/desktop_dropdown.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端专属转换主页面（完全兼容原生桌面端布局，对应截图 2 与截图 5）
@@ -24,6 +25,7 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
       ref.read(videoConverterServiceProvider);
 
   String _targetFormat = 'AVI';
+  final Map<String, int> _fileSizeCache = {};
   final List<String> _formats = [
     'AVI',
     'MP4',
@@ -124,6 +126,41 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  ListenableBuilder(
+                    listenable: _converterService,
+                    builder: (context, _) {
+                      final finished = _converterService.conversionTasks
+                          .where((t) =>
+                              t.status == ConversionStatus.completed ||
+                              t.status == ConversionStatus.failed ||
+                              t.status == ConversionStatus.canceled)
+                          .toList();
+                      if (finished.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: TextButton.icon(
+                          onPressed: () {
+                            for (final t in finished) {
+                              _converterService.deleteTask(t.id);
+                            }
+                          },
+                          icon: Icon(
+                            Icons.clear_all,
+                            size: 16,
+                            color: theme.colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                          label: Text(
+                            AppStrings.tr('clear_completed'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color:
+                                  theme.colorScheme.onSurface.withOpacity(0.65),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   Text(
                     AppStrings.tr('convert_to'),
                     style: TextStyle(
@@ -190,36 +227,43 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
   }
 
   Widget _buildFormatDropdown() {
-    final theme = Theme.of(context);
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        value: _formats.contains(_targetFormat) ? _targetFormat : _formats.first,
-        isDense: true,
-        borderRadius: BorderRadius.circular(8),
-        dropdownColor: theme.colorScheme.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        items: _formats
-            .map((item) => DropdownMenuItem<String>(
-                  value: item,
-                  child: Text(
-                    item,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ))
-            .toList(),
-        onChanged: (val) {
-          if (val != null) {
-            setState(() {
-              _targetFormat = val;
-            });
-          }
-        },
-      ),
+    final selected = _formats.contains(_targetFormat) ? _targetFormat : _formats.first;
+    return DesktopDropdown<String>(
+      value: selected,
+      minMenuWidth: 110,
+      items: _formats
+          .map((item) => DesktopDropdownItem<String>(value: item, label: item))
+          .toList(),
+      onChanged: (val) {
+        setState(() {
+          _targetFormat = val;
+        });
+      },
     );
+  }
+
+  int _getFileSize(String path) {
+    if (path.isEmpty) return 0;
+    final cached = _fileSizeCache[path];
+    if (cached != null && cached > 0) return cached;
+    try {
+      final file = File(path);
+      final size = file.existsSync() ? file.lengthSync() : 0;
+      if (size > 0) _fileSizeCache[path] = size;
+      return size;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes <= 0) return '0 B';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
   Widget _buildTaskCard(ConversionTask task, {Key? key}) {
@@ -229,6 +273,37 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
     final isConverting = task.status == ConversionStatus.converting;
     final isCompleted = task.status == ConversionStatus.completed;
     final isFailed = task.status == ConversionStatus.failed;
+
+    final sourceBytes = _getFileSize(task.sourceFilePath);
+    final targetMeta =
+        '${task.format.toUpperCase()}${task.resolution.isNotEmpty && task.resolution != 'Original' ? ' · ${task.resolution}' : ''}';
+
+    final String statusText;
+    final Color statusColor;
+    if (isCompleted) {
+      final targetBytes = _getFileSize(task.targetFilePath);
+      if (sourceBytes > 0 && targetBytes > 0) {
+        statusText =
+            '${_formatFileSize(sourceBytes)} → ${_formatFileSize(targetBytes)} ($targetMeta)';
+      } else {
+        statusText = '${AppStrings.tr('target_label')}: $targetMeta';
+      }
+      statusColor = Colors.green.shade600;
+    } else if (isFailed) {
+      statusText =
+          '${AppStrings.tr('convert_failed')}: ${task.errorMessage ?? ""}';
+      statusColor = Colors.red.shade600;
+    } else if (isConverting) {
+      statusText = (task.statusMessage?.isNotEmpty ?? false)
+          ? task.statusMessage!
+          : '${AppStrings.tr('converting')} ($targetMeta)';
+      statusColor = primaryColor;
+    } else {
+      statusText = sourceBytes > 0
+          ? '${AppStrings.tr('original_size')}: ${_formatFileSize(sourceBytes)} · ${AppStrings.tr('target_label')}: $targetMeta'
+          : '${AppStrings.tr('target_label')}: $targetMeta';
+      statusColor = theme.colorScheme.onSurface.withOpacity(0.55);
+    }
 
     return Container(
       key: key,
@@ -279,24 +354,13 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                     ),
                   ),
                   Text(
-                    isFailed
-                        ? '${AppStrings.tr('convert_failed')}: ${task.errorMessage ?? ""}'
-                        : (isCompleted
-                            ? AppStrings.tr('convert_success')
-                            : (isConverting
-                                ? ((task.statusMessage?.isNotEmpty ?? false)
-                                    ? task.statusMessage!
-                                    : AppStrings.tr('converting'))
-                                : task.sourceFilePath)),
+                    statusText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isFailed
-                          ? Colors.red.shade600
-                          : (isCompleted
-                              ? Colors.green.shade600
-                              : theme.colorScheme.onSurface.withOpacity(0.45)),
+                      fontWeight: isCompleted ? FontWeight.w600 : FontWeight.normal,
+                      color: statusColor,
                     ),
                   ),
                   Row(
@@ -370,7 +434,7 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: '打开所在目录',
+                tooltip: AppStrings.tr('open_folder_tooltip'),
                 icon: Icon(
                   Icons.folder_open,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),
@@ -380,7 +444,7 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: 'delete',
+                tooltip: AppStrings.tr('delete'),
                 icon: Icon(
                   Icons.delete_outline,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),

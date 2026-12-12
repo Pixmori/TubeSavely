@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../core/utils/app_validators.dart';
@@ -126,7 +127,11 @@ class LoginNotifier extends Notifier<LoginState> {
 
   Future<void> login() async {
     if (!state.isFormValid) {
-      Utils.showSnackbar('错误', '请填写正确的邮箱和密码', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('login_invalid_email_password'),
+        isError: true,
+      );
       return;
     }
 
@@ -137,28 +142,42 @@ class LoginNotifier extends Notifier<LoginState> {
       final password = passwordController.text;
 
       final result = await _userService.login(email, password);
+      if (!ref.mounted) return;
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', '登录成功');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('login_success'),
+        );
         AppNavigator.offAllNamed(Routes.MAIN);
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? '登录失败，请检查邮箱和密码',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('login_failed'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('Login error: $e');
-      Utils.showSnackbar('错误', '登录时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('login_error_detail', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 
   Future<void> register() async {
     if (!state.isFormValid) {
-      Utils.showSnackbar('错误', '请填写正确的信息', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('register_invalid_info'),
+        isError: true,
+      );
       return;
     }
 
@@ -170,39 +189,52 @@ class LoginNotifier extends Notifier<LoginState> {
       final name = nameController.text.trim();
 
       final result = await _userService.register(email, password, name);
+      if (!ref.mounted) return;
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', '注册成功');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('register_success'),
+        );
         AppNavigator.offAllNamed(Routes.MAIN);
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? '注册失败，请稍后重试',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('register_failed'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('Register error: $e');
-      Utils.showSnackbar('错误', '注册时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('register_error_detail', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 
   void forgotPassword() {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text('忘记密码', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          AppStrings.tr('forgot_password_title'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('请输入您的注册邮箱，我们将向您发送重置密码的链接'),
+            Text(AppStrings.tr('forgot_password_desc')),
             const SizedBox(height: 16),
             TextField(
               controller: emailController,
               decoration: InputDecoration(
-                labelText: '邮箱',
-                hintText: '请输入您的邮箱',
+                labelText: AppStrings.tr('login_email'),
+                hintText: AppStrings.tr('forgot_password_email_hint'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -222,7 +254,7 @@ class LoginNotifier extends Notifier<LoginState> {
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(dialogContext).colorScheme.onSurface,
             ),
-            child: const Text('取消'),
+            child: Text(AppStrings.tr('cancel')),
           ),
           ElevatedButton(
             onPressed: () => _sendResetPasswordEmail(),
@@ -233,7 +265,7 @@ class LoginNotifier extends Notifier<LoginState> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text('发送'),
+            child: Text(AppStrings.tr('send')),
           ),
         ],
       ),
@@ -243,35 +275,54 @@ class LoginNotifier extends Notifier<LoginState> {
   Future<void> _sendResetPasswordEmail() async {
     try {
       if (emailController.text.isEmpty) {
-        Utils.showSnackbar('错误', '请输入邮箱', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('enter_email'),
+          isError: true,
+        );
         return;
       }
 
       if (!AppValidators.isEmail(emailController.text)) {
-        Utils.showSnackbar('错误', '请输入有效的邮箱', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('enter_valid_email'),
+          isError: true,
+        );
         return;
       }
 
       AppNavigator.pop();
       state = state.copyWith(isLoading: true);
 
-      final result =
-          await _userService.sendResetPasswordEmail(emailController.text);
+      final result = await _userService.sendResetPasswordEmail(
+        emailController.text,
+      );
+      if (!ref.mounted) return;
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', '重置密码邮件已发送，请查收');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('reset_email_sent'),
+        );
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? '发送重置密码邮件失败，请稍后重试',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('reset_email_failed'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('Send reset password email error: $e');
-      Utils.showSnackbar('错误', '发送重置密码邮件时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('reset_email_error_detail', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 
@@ -283,10 +334,15 @@ class LoginNotifier extends Notifier<LoginState> {
       if (!_googleSignInInitialized) {
         await googleSignIn.initialize();
         _googleSignInInitialized = true;
+        if (!ref.mounted) return;
       }
 
       if (!googleSignIn.supportsAuthenticate()) {
-        Utils.showSnackbar('错误', '当前平台暂不支持 Google 登录', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('google_login_unsupported'),
+          isError: true,
+        );
         return;
       }
 
@@ -298,17 +354,27 @@ class LoginNotifier extends Notifier<LoginState> {
       } on GoogleSignInException catch (e) {
         if (e.code == GoogleSignInExceptionCode.canceled ||
             e.code == GoogleSignInExceptionCode.interrupted) {
-          Utils.showSnackbar('提示', '已取消 Google 登录');
+          if (ref.mounted) {
+            Utils.showSnackbar(
+              AppStrings.tr('tips'),
+              AppStrings.tr('google_login_canceled'),
+            );
+          }
           return;
         }
         rethrow;
       }
+      if (!ref.mounted) return;
 
       final GoogleSignInAuthentication googleAuth = googleUser.authentication;
       final String? idToken = googleAuth.idToken;
 
       if (idToken == null) {
-        Utils.showSnackbar('错误', 'Google 登录失败，请稍后重试', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('google_login_failed'),
+          isError: true,
+        );
         return;
       }
 
@@ -317,22 +383,32 @@ class LoginNotifier extends Notifier<LoginState> {
         email: googleUser.email,
         name: googleUser.displayName,
       );
+      if (!ref.mounted) return;
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', 'Google 登录成功');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('google_login_success'),
+        );
         AppNavigator.offAllNamed(Routes.MAIN);
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? 'Google 登录失败，请稍后重试',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('google_login_failed'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('Google login error: $e');
-      Utils.showSnackbar('错误', 'Google 登录时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('google_login_error_detail', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 
@@ -341,8 +417,13 @@ class LoginNotifier extends Notifier<LoginState> {
       state = state.copyWith(isLoading: true);
 
       final isAvailable = await SignInWithApple.isAvailable();
+      if (!ref.mounted) return;
       if (!isAvailable && Platform.isIOS) {
-        Utils.showSnackbar('错误', '您的设备不支持 Apple 登录', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('apple_login_unsupported'),
+          isError: true,
+        );
         return;
       }
 
@@ -360,6 +441,7 @@ class LoginNotifier extends Notifier<LoginState> {
               )
             : null,
       );
+      if (!ref.mounted) return;
 
       final String? email = credential.email;
       final String? givenName = credential.givenName;
@@ -367,7 +449,11 @@ class LoginNotifier extends Notifier<LoginState> {
       final String? identityToken = credential.identityToken;
 
       if (identityToken == null) {
-        Utils.showSnackbar('错误', 'Apple 登录失败，请稍后重试', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('apple_login_failed'),
+          isError: true,
+        );
         return;
       }
 
@@ -381,27 +467,41 @@ class LoginNotifier extends Notifier<LoginState> {
         email: email,
         name: name,
       );
+      if (!ref.mounted) return;
 
       if (result['success'] == true) {
-        Utils.showSnackbar('成功', 'Apple 登录成功');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('apple_login_success'),
+        );
         AppNavigator.offAllNamed(Routes.MAIN);
       } else {
         Utils.showSnackbar(
-          '错误',
-          result['message'] ?? 'Apple 登录失败，请稍后重试',
+          AppStrings.tr('error'),
+          result['message'] ?? AppStrings.tr('apple_login_failed'),
           isError: true,
         );
       }
     } catch (e) {
       Logger.e('Apple login error: $e');
-      Utils.showSnackbar('错误', 'Apple 登录时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('apple_login_error_detail', params: {'error': '$e'}),
+          isError: true,
+        );
+      }
     } finally {
-      state = state.copyWith(isLoading: false);
+      if (ref.mounted) state = state.copyWith(isLoading: false);
     }
   }
 
   void goBack() {
-    AppNavigator.pop();
+    if (AppNavigator.navigator?.canPop() ?? false) {
+      AppNavigator.pop();
+    } else {
+      AppNavigator.offAllNamed(Routes.MAIN);
+    }
   }
 }
 

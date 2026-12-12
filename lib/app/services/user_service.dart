@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../core/i18n/app_strings.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart' as providers;
 import '../data/models/user_model.dart';
@@ -31,7 +32,6 @@ class UserService with ChangeNotifier {
   final ValueNotifier<bool> isLoggedIn = ValueNotifier<bool>(false);
 
   Future<void> _clearUnauthorizedSession() async {
-    await _storageProvider.clearUserData();
     isLoggedIn.value = false;
     currentUser.value = null;
     notifyListeners();
@@ -83,8 +83,7 @@ class UserService with ChangeNotifier {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -117,7 +116,7 @@ class UserService with ChangeNotifier {
       Logger.e('Login error: $e');
       return {
         'success': false,
-        'message': '登录失败: $e',
+        'message': AppStrings.tr('auth_login_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -146,8 +145,7 @@ class UserService with ChangeNotifier {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -180,7 +178,7 @@ class UserService with ChangeNotifier {
       Logger.e('Register error: $e');
       return {
         'success': false,
-        'message': '注册失败: $e',
+        'message': AppStrings.tr('auth_register_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -235,8 +233,7 @@ class UserService with ChangeNotifier {
       Logger.d('User logout');
 
       // 清除本地存储的用户数据
-      await _storageProvider.clearUserData();
-      _apiProvider.setAuthToken(null);
+      await _apiProvider.clearAuthSession();
 
       // 更新状态
       isLoggedIn.value = false;
@@ -321,7 +318,7 @@ class UserService with ChangeNotifier {
       Logger.e('Send reset password email error: $e');
       return {
         'success': false,
-        'message': '发送重置密码邮件失败: $e',
+        'message': AppStrings.tr('auth_reset_email_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -360,8 +357,7 @@ class UserService with ChangeNotifier {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -394,7 +390,7 @@ class UserService with ChangeNotifier {
       Logger.e('Login with Apple error: $e');
       return {
         'success': false,
-        'message': 'Apple登录失败: $e',
+        'message': AppStrings.tr('auth_apple_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -433,8 +429,7 @@ class UserService with ChangeNotifier {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -467,7 +462,7 @@ class UserService with ChangeNotifier {
       Logger.e('Login with Google error: $e');
       return {
         'success': false,
-        'message': 'Google登录失败: $e',
+        'message': AppStrings.tr('auth_google_error', params: {'error': '$e'}),
         'code': 500,
       };
     }

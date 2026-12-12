@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tubesavely/app/core/navigation/app_navigator.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
 import 'package:tubesavely/app/data/repositories/feedback_repository.dart';
@@ -35,11 +35,11 @@ class FeedbackNotifier extends Notifier<FeedbackState> {
   late final TextEditingController emailController;
   late final TextEditingController nameController;
 
-  final List<Map<String, dynamic>> feedbackTypes = [
-    {'value': 'bug', 'label': '问题报告'},
-    {'value': 'feature', 'label': '功能建议'},
-    {'value': 'general', 'label': '一般反馈'},
-    {'value': 'other', 'label': '其他'},
+  List<Map<String, dynamic>> get feedbackTypes => [
+    {'value': 'bug', 'label': AppStrings.tr('feedback_type_bug')},
+    {'value': 'feature', 'label': AppStrings.tr('feedback_type_feature')},
+    {'value': 'general', 'label': AppStrings.tr('feedback_type_general')},
+    {'value': 'other', 'label': AppStrings.tr('feedback_type_other')},
   ];
 
   @override
@@ -61,10 +61,10 @@ class FeedbackNotifier extends Notifier<FeedbackState> {
     state = state.copyWith(selectedType: type);
   }
 
-  Future<void> submitFeedback() async {
+  Future<bool> submitFeedback() async {
     if (contentController.text.trim().isEmpty) {
-      Utils.showSnackbar('错误', '请输入反馈内容', isError: true);
-      return;
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('feedback_enter_content'), isError: true);
+      return false;
     }
 
     try {
@@ -80,23 +80,27 @@ class FeedbackNotifier extends Notifier<FeedbackState> {
             : null,
         type: state.selectedType,
       );
+      if (!ref.mounted) return false;
 
       if (success) {
-        Utils.showSnackbar('成功', '感谢您的反馈！');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('feedback_thanks'));
         contentController.clear();
         emailController.clear();
         nameController.clear();
         state = state.copyWith(selectedType: 'bug');
-        AppNavigator.pop();
+        return true;
       } else {
-        Utils.showSnackbar('错误', '提交反馈失败，请稍后重试', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('feedback_submit_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('Error submitting feedback: $e');
-      Utils.showSnackbar('错误', '提交反馈时出错: $e', isError: true);
+      if (ref.mounted) {
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('feedback_submit_error', params: {'error': '$e'}), isError: true);
+      }
     } finally {
-      state = state.copyWith(isSubmitting: false);
+      if (ref.mounted) state = state.copyWith(isSubmitting: false);
     }
+    return false;
   }
 }
 

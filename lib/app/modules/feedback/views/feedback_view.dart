@@ -80,7 +80,7 @@ class FeedbackView extends ConsumerWidget {
               SizedBox(height: 24.h),
 
               // 提交按钮
-              _buildSubmitButton(state, notifier),
+              _buildSubmitButton(context, state, notifier),
             ],
           ),
         ),
@@ -94,7 +94,6 @@ class FeedbackView extends ConsumerWidget {
     FeedbackState state,
     FeedbackNotifier notifier,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Wrap(
       spacing: 8.w,
       runSpacing: 8.h,
@@ -179,11 +178,24 @@ class FeedbackView extends ConsumerWidget {
   }
 
   // 提交按钮
-  Widget _buildSubmitButton(FeedbackState state, FeedbackNotifier notifier) {
+  Widget _buildSubmitButton(
+    BuildContext context,
+    FeedbackState state,
+    FeedbackNotifier notifier,
+  ) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: state.isSubmitting ? null : notifier.submitFeedback,
+        onPressed: state.isSubmitting
+            ? null
+            : () async {
+                final submitted = await notifier.submitFeedback();
+                if (submitted &&
+                    context.mounted &&
+                    ModalRoute.of(context)?.isCurrent == true) {
+                  Navigator.of(context).maybePop();
+                }
+              },
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           padding: EdgeInsets.symmetric(vertical: 12.h),

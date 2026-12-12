@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../routes/app_routes.dart';
 import '../../../utils/constants.dart';
@@ -81,6 +82,17 @@ class MoreNotifier extends Notifier<MoreState> {
 
   static const List<ReleaseEntry> fallbackChangelogs = [
     ReleaseEntry(
+      version: '1.2.0',
+      date: '2026-12-12',
+      changes: [
+        '全面迁移至 Riverpod + GoRouter 架构，彻底移除 GetX 依赖',
+        '支持 8 种界面语言（英/简中/繁中/西/法/德/日/韩）与实时切换',
+        '重构语义化主题 Token 系统，启动页与桌面端弹窗全面适配浅色/深色主题',
+        '优化桌面端下拉菜单、下载空状态链接输入、实时速度显示与统一任务状态样式',
+        '新增统一用户头像组件，支持 SVG 与按用户名生成个性插画头像',
+      ],
+    ),
+    ReleaseEntry(
       version: '1.1.0',
       date: '2026-12-11',
       changes: [
@@ -130,8 +142,8 @@ class MoreNotifier extends Notifier<MoreState> {
       Logger.e('Error loading app info: $e');
       state = state.copyWith(
         appName: 'TubeSavely',
-        version: '1.1.0',
-        buildNumber: '9',
+        version: '1.2.0',
+        buildNumber: '10',
       );
     }
   }
@@ -172,7 +184,7 @@ class MoreNotifier extends Notifier<MoreState> {
             .replaceFirst(RegExp(r'^#+\s+'), ''))
         .where((line) => line.isNotEmpty)
         .toList();
-    return lines.isNotEmpty ? lines : const ['常规性能优化与问题修复'];
+    return lines.isNotEmpty ? lines : [AppStrings.tr('more_changelog_default')];
   }
 
   String _pickDownloadUrl(Map<String, dynamic> release) {
@@ -247,27 +259,27 @@ class MoreNotifier extends Notifier<MoreState> {
 
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
-          title: const Text('检查更新'),
+          title: Text(AppStrings.tr('more_check_update')),
           content: Text(
-              '暂时无法自动获取远程版本信息（HTTP ${res.statusCode}），当前版本 v${state.version}，可前往 GitHub Releases 查看最新发布。'),
+              AppStrings.tr('more_check_update_fallback', params: {'code': '${res.statusCode}', 'version': state.version})),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
+              child: Text(AppStrings.tr('common_close')),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
                 launchUrl(releasesUrl);
               },
-              child: const Text('前往 Releases'),
+              child: Text(AppStrings.tr('more_goto_releases')),
             ),
           ],
         ),
       );
     } catch (e) {
       Logger.w('Check update error: $e');
-      Utils.showSnackbar('检查更新失败', '网络异常，请稍后重试或前往 GitHub 查看', isError: true);
+      Utils.showSnackbar(AppStrings.tr('more_check_update_fail'), AppStrings.tr('more_check_update_network_err'), isError: true);
     } finally {
       state = state.copyWith(isCheckingUpdate: false);
     }
@@ -332,17 +344,17 @@ class MoreNotifier extends Notifier<MoreState> {
     required List<String> notes,
     required String downloadUrl,
   }) {
-    final current = state.version.isNotEmpty ? state.version : '1.1.0';
+    final current = state.version.isNotEmpty ? state.version : '1.2.0';
     if (remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0) {
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
-          title: Text('发现新版本 $remoteTag'),
+          title: Text(AppStrings.tr('more_new_version_found', params: {'tag': remoteTag})),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('当前版本：v$current'),
+                Text(AppStrings.tr('more_current_version', params: {'version': current})),
                 const SizedBox(height: 12),
                 ...notes.take(8).map((n) => Padding(
                       padding: const EdgeInsets.only(bottom: 4),
@@ -354,14 +366,14 @@ class MoreNotifier extends Notifier<MoreState> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('稍后'),
+              child: Text(AppStrings.tr('later')),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
                 launchUrl(downloadUrl);
               },
-              child: const Text('前往下载'),
+              child: Text(AppStrings.tr('more_goto_download')),
             ),
           ],
         ),
@@ -369,7 +381,7 @@ class MoreNotifier extends Notifier<MoreState> {
       return;
     }
 
-    Utils.showSnackbar('检查更新', '当前已是最新版本 (v$current)');
+    Utils.showSnackbar(AppStrings.tr('more_check_update'), AppStrings.tr('more_latest_version', params: {'version': current}));
   }
 
   Future<List<ReleaseEntry>> _fetchReleasesFromAtom() async {
@@ -440,11 +452,11 @@ class MoreNotifier extends Notifier<MoreState> {
         uri,
         mode: url_launcher.LaunchMode.externalApplication,
       )) {
-        Utils.showSnackbar('错误', '无法打开链接: $url', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('more_cannot_open_url', params: {'url': url}), isError: true);
       }
     } catch (e) {
       Logger.e('Error launching URL: $e');
-      Utils.showSnackbar('错误', '打开链接时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('more_open_url_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -453,49 +465,51 @@ class MoreNotifier extends Notifier<MoreState> {
       scheme: 'mailto',
       path: developerEmail,
       queryParameters: {
-        'subject': '关于 TubeSavely 的反馈',
-        'body':
-            '应用版本: ${state.version} (${state.buildNumber})\n设备: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n\n',
+        'subject': AppStrings.tr('more_email_subject'),
+        'body': AppStrings.tr('more_email_body', params: {
+          'version': state.version,
+          'build': state.buildNumber,
+          'os': Platform.operatingSystem,
+          'osVersion': Platform.operatingSystemVersion,
+        }),
       },
     );
 
     try {
       if (!await url_launcher.launchUrl(emailUri)) {
-        Utils.showSnackbar('错误', '无法发送邮件', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('more_cannot_send_email'), isError: true);
       }
     } catch (e) {
       Logger.e('Error sending email: $e');
-      Utils.showSnackbar('错误', '发送邮件时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('more_send_email_error', params: {'error': '$e'}), isError: true);
     }
   }
 
   Future<void> shareApp() async {
     await Utils.shareText(
-      '推荐 TubeSavely — 开源跨平台视频下载与格式转换工具：${Constants.WEB_URL}',
+      AppStrings.tr('more_share_text', params: {'url': Constants.WEB_URL}),
     );
   }
 
   void rateApp() {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text('支持 TubeSavely'),
-        content: const Text(
-          '如果您觉得 TubeSavely 好用，欢迎前往 GitHub 为我们点亮 Star，或通过意见反馈提出宝贵建议！',
-        ),
+        title: Text(AppStrings.tr('more_support_title')),
+        content: Text(AppStrings.tr('more_support_msg')),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               AppNavigator.toNamed(Routes.FEEDBACK);
             },
-            child: const Text('意见反馈'),
+            child: Text(AppStrings.tr('more_feedback_btn')),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               launchUrl(githubUrl);
             },
-            child: const Text('前往 GitHub'),
+            child: Text(AppStrings.tr('more_goto_github')),
           ),
         ],
       ),

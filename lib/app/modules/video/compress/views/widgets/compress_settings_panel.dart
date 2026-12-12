@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/i18n/app_strings.dart';
+import '../../../../../core/i18n/locale_provider.dart';
 import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
@@ -29,9 +31,9 @@ class _CompressSettingsPanelState
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final compressState = ref.watch(compressProvider);
     final cfg = compressState.config;
 
@@ -66,7 +68,7 @@ class _CompressSettingsPanelState
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  '压缩配置与策略',
+                  AppStrings.tr('compress_settings_title'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -77,7 +79,7 @@ class _CompressSettingsPanelState
 
             // 1. 压缩模式
             Text(
-              '压缩策略',
+              AppStrings.tr('compress_strategy'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -87,11 +89,11 @@ class _CompressSettingsPanelState
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                _buildPresetChip(CompressPreset.balanced, '★ 推荐平衡 (保真省空间)'),
-                _buildPresetChip(CompressPreset.small, '极速减容 (体积减少70%+)'),
-                _buildPresetChip(CompressPreset.quality, '高清微损 (画质优先)'),
-                _buildPresetChip(CompressPreset.targetSize, '指定体积限制 (MB)'),
-                _buildPresetChip(CompressPreset.custom, '自定义'),
+                _buildPresetChip(CompressPreset.balanced, AppStrings.tr('compress_preset_balanced')),
+                _buildPresetChip(CompressPreset.small, AppStrings.tr('compress_preset_small')),
+                _buildPresetChip(CompressPreset.quality, AppStrings.tr('compress_preset_quality')),
+                _buildPresetChip(CompressPreset.targetSize, AppStrings.tr('compress_preset_target')),
+                _buildPresetChip(CompressPreset.custom, AppStrings.tr('compress_preset_custom')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -99,7 +101,7 @@ class _CompressSettingsPanelState
             // 目标大小输入框 (仅在 targetSize 模式下展示)
             if (cfg.preset == CompressPreset.targetSize) ...[
               Text(
-                '期望体积上限',
+                AppStrings.tr('compress_target_size_label'),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -160,7 +162,7 @@ class _CompressSettingsPanelState
 
             // 2. 分辨率控制
             Text(
-              '输出分辨率',
+              AppStrings.tr('compress_output_res'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -170,7 +172,7 @@ class _CompressSettingsPanelState
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                _buildResolutionChip(CompressResolution.original, '保持原画'),
+                _buildResolutionChip(CompressResolution.original, AppStrings.tr('compress_keep_original')),
                 _buildResolutionChip(CompressResolution.r1080p, '1080P'),
                 _buildResolutionChip(CompressResolution.r720p, '720P'),
                 _buildResolutionChip(CompressResolution.r480p, '480P'),
@@ -180,7 +182,7 @@ class _CompressSettingsPanelState
 
             // 3. 编码格式
             Text(
-              '编码格式',
+              AppStrings.tr('compress_codec_label'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -189,8 +191,8 @@ class _CompressSettingsPanelState
             Wrap(
               spacing: AppSpacing.sm,
               children: [
-                _buildCodecChip(VideoCodecType.h264, 'H.264 (兼容最佳)'),
-                _buildCodecChip(VideoCodecType.h265, 'H.265 (压缩率高)'),
+                _buildCodecChip(VideoCodecType.h264, AppStrings.tr('compress_codec_h264')),
+                _buildCodecChip(VideoCodecType.h265, AppStrings.tr('compress_codec_h265')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -198,8 +200,8 @@ class _CompressSettingsPanelState
             // 硬件加速开关
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('GPU 硬件加速 (VideoToolbox / NVENC / QSV)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              subtitle: const Text('开启后大幅减少编码耗时，并显著降低 CPU 占用', style: TextStyle(fontSize: 11)),
+              title: Text(AppStrings.tr('compress_hw_accel_title'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(AppStrings.tr('compress_hw_accel_sub'), style: const TextStyle(fontSize: 11)),
               value: cfg.enableHardwareAcceleration,
               onChanged: (val) => ref
                   .read(compressProvider.notifier)
@@ -215,7 +217,7 @@ class _CompressSettingsPanelState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '保存路径',
+                        AppStrings.tr('compress_save_path'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -234,7 +236,7 @@ class _CompressSettingsPanelState
                   onPressed: () =>
                       ref.read(compressProvider.notifier).chooseOutputDir(),
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
-                  label: const Text('更改目录', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('compress_change_dir'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ],
@@ -266,7 +268,7 @@ class _CompressSettingsPanelState
                       )
                     : const Icon(Icons.play_arrow_rounded, size: 18),
                 label: Text(
-                  compressState.isProcessing ? '正在批量压缩中...' : '开始批量压缩',
+                  compressState.isProcessing ? AppStrings.tr('compress_processing_btn') : AppStrings.tr('compress_start_btn'),
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -311,7 +313,6 @@ class _CompressSettingsPanelState
   }) {
     return Builder(
       builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         return InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(10),

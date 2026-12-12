@@ -77,7 +77,9 @@ class _TransfersViewState extends ConsumerState<TransfersView>
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: isEditing ? '完成管理' : '批量管理',
+            tooltip: isEditing
+                ? AppStrings.tr('tasks_manage_done')
+                : AppStrings.tr('tasks_manage_batch'),
             icon: Icon(
               isEditing ? Icons.check_rounded : Icons.checklist_rounded,
               size: 21,

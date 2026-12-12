@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../controllers/api_test_controller.dart';
@@ -13,20 +15,21 @@ class ApiTestView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(apiTestProvider);
     final notifier = ref.read(apiTestProvider.notifier);
 
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          'API测试',
+          AppStrings.tr('api_test_title'),
           style: AppTextStyles.titleLarge,
         ),
         centerTitle: true,
         elevation: 0,
       ),
-      cupertinoNavBar: const CupertinoNavigationBar(
-        middle: Text('API测试'),
+      cupertinoNavBar: CupertinoNavigationBar(
+        middle: Text(AppStrings.tr('api_test_title')),
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16.w),
@@ -55,7 +58,7 @@ class ApiTestView extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'API测试',
+              AppStrings.tr('api_test_title'),
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -80,7 +83,7 @@ class ApiTestView extends ConsumerWidget {
                           ),
                         ),
                       )
-                    : const Text('发送请求'),
+                    : Text(AppStrings.tr('dev_send_request')),
               ),
             ),
           ],
@@ -95,7 +98,7 @@ class ApiTestView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '选择API',
+          AppStrings.tr('api_test_select'),
           style: AppTextStyles.bodyMedium.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -103,9 +106,9 @@ class ApiTestView extends ConsumerWidget {
         SizedBox(height: 8.h),
         DropdownButtonFormField<String>(
           value: state.selectedApi,
-          decoration: const InputDecoration(
-            labelText: 'API接口',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: AppStrings.tr('api_test_interface'),
+            border: const OutlineInputBorder(),
           ),
           items: notifier.apiList
               .map((api) => DropdownMenuItem(
@@ -129,7 +132,7 @@ class ApiTestView extends ConsumerWidget {
 
     if (params.isEmpty) {
       return Text(
-        '该API不需要参数',
+        AppStrings.tr('api_test_no_params'),
         style: AppTextStyles.bodyMedium,
       );
     }
@@ -138,7 +141,7 @@ class ApiTestView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '参数',
+          AppStrings.tr('api_test_params'),
           style: AppTextStyles.bodyMedium.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -183,7 +186,7 @@ class ApiTestView extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '响应结果',
+              AppStrings.tr('api_test_response'),
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -202,7 +205,7 @@ class ApiTestView extends ConsumerWidget {
                 maxHeight: 400.h,
               ),
               child: Text(
-                state.apiResponse.isEmpty ? '请发送请求...' : state.apiResponse,
+                state.apiResponse.isEmpty ? AppStrings.tr('dev_send_request_hint') : state.apiResponse,
                 style: AppTextStyles.code,
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/theme/app_colors.dart';
@@ -123,7 +124,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '播放出错',
+                  AppStrings.tr('player_play_error'),
                   style: AppTextStyles.bodyLarge.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 16),
@@ -132,7 +133,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.accent,
                   ),
-                  child: const Text('返回'),
+                  child: Text(AppStrings.tr('back')),
                 ),
               ],
             ),
@@ -197,7 +198,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
           // 视频标题
           Expanded(
             child: Text(
-              controller.currentVideo?.title ?? '视频播放',
+              controller.currentVideo?.title ?? AppStrings.tr('player_title_default'),
               style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -229,9 +230,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              '更多选项',
-                              style: TextStyle(
+                            Text(
+                              AppStrings.tr('more_options'),
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -249,7 +250,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                       // 选项列表
                       ListTile(
                         leading: const Icon(Icons.info_outline),
-                        title: const Text('视频信息'),
+                        title: Text(AppStrings.tr('player_video_info')),
                         onTap: () {
                           Navigator.of(sheetContext).pop();
                           if (controller.currentVideo != null) {
@@ -257,24 +258,24 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
 
                             AppNavigator.showAppDialog<void>(
                               builder: (dialogContext) => AlertDialog(
-                                title: const Text('视频信息'),
+                                title: Text(AppStrings.tr('player_video_info')),
                                 content: SingleChildScrollView(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text('标题: ${video.title}'),
+                                      Text(AppStrings.tr('player_meta_title', params: {'title': video.title})),
                                       const SizedBox(height: 8),
-                                      Text('来源: ${video.platform}'),
+                                      Text(AppStrings.tr('player_meta_source', params: {'source': video.platform ?? ''})),
                                       if (video.author != null) ...[
                                         const SizedBox(height: 8),
-                                        Text('作者: ${video.author}'),
+                                        Text(AppStrings.tr('player_meta_author', params: {'author': video.author!})),
                                       ],
                                       if (video.duration != null) ...[
                                         const SizedBox(height: 8),
                                         Text(
-                                            '时长: ${video.duration! ~/ 60}:${(video.duration! % 60).toString().padLeft(2, '0')}'),
+                                            AppStrings.tr('player_meta_duration', params: {'duration': '${video.duration! ~/ 60}:${(video.duration! % 60).toString().padLeft(2, '0')}'})),
                                       ],
                                       const SizedBox(height: 8),
                                       Text('URL: ${video.url}'),
@@ -285,7 +286,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.of(dialogContext).pop(),
-                                    child: const Text('关闭'),
+                                    child: Text(AppStrings.tr('common_close')),
                                   ),
                                 ],
                               ),

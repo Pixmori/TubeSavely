@@ -7,6 +7,7 @@ import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
 import '../../video/compress/providers/compress_provider.dart';
+import '../widgets/desktop_dropdown.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
@@ -247,72 +248,38 @@ class _DesktopCompressViewState extends ConsumerState<DesktopCompressView>
 
   Widget _buildPresetDropdown() {
     final currentPreset = ref.watch(compressProvider).config.preset;
-    final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
+    final selected = currentPreset == CompressPreset.custom
+        ? CompressPreset.balanced
+        : currentPreset;
 
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<CompressPreset>(
-        value: currentPreset,
-        isDense: true,
-        borderRadius: BorderRadius.circular(8),
-        dropdownColor: theme.colorScheme.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        items: [
-          DropdownMenuItem(
-            value: CompressPreset.balanced,
-            child: Text(
-              AppStrings.tr('preset_quick'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: onSurface,
-              ),
-            ),
-          ),
-          DropdownMenuItem(
-            value: CompressPreset.quality,
-            child: Text(
-              AppStrings.tr('preset_normal'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: onSurface,
-              ),
-            ),
-          ),
-          DropdownMenuItem(
-            value: CompressPreset.small,
-            child: Text(
-              AppStrings.tr('preset_extreme'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: onSurface,
-              ),
-            ),
-          ),
-          DropdownMenuItem(
-            value: CompressPreset.targetSize,
-            child: Text(
-              AppStrings.tr('preset_custom'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: onSurface,
-              ),
-            ),
-          ),
-        ],
-        onChanged: (val) {
-          if (val != null) {
-            if (val == CompressPreset.targetSize) {
-              _showCustomSizeDialog();
-            } else {
-              ref.read(compressProvider.notifier).setPreset(val);
-            }
-          }
-        },
-      ),
+    return DesktopDropdown<CompressPreset>(
+      value: selected,
+      minMenuWidth: 205,
+      items: [
+        DesktopDropdownItem(
+          value: CompressPreset.balanced,
+          label: AppStrings.tr('preset_quick'),
+        ),
+        DesktopDropdownItem(
+          value: CompressPreset.quality,
+          label: AppStrings.tr('preset_normal'),
+        ),
+        DesktopDropdownItem(
+          value: CompressPreset.small,
+          label: AppStrings.tr('preset_extreme'),
+        ),
+        DesktopDropdownItem(
+          value: CompressPreset.targetSize,
+          label: AppStrings.tr('preset_custom'),
+        ),
+      ],
+      onChanged: (val) {
+        if (val == CompressPreset.targetSize) {
+          _showCustomSizeDialog();
+        } else {
+          ref.read(compressProvider.notifier).setPreset(val);
+        }
+      },
     );
   }
 
@@ -513,7 +480,7 @@ class _DesktopCompressViewState extends ConsumerState<DesktopCompressView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: '打开所在目录',
+                tooltip: AppStrings.tr('open_folder_tooltip'),
                 icon: Icon(
                   Icons.folder_open,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),
@@ -523,7 +490,7 @@ class _DesktopCompressViewState extends ConsumerState<DesktopCompressView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: 'delete',
+                tooltip: AppStrings.tr('delete'),
                 icon: Icon(
                   Icons.delete_outline,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),

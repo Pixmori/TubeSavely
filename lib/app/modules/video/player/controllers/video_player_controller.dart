@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
@@ -124,7 +125,11 @@ class VideoPlayerController with ChangeNotifier {
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error playing video: $e');
-      Utils.showSnackbar('错误', '播放视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_play_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -136,7 +141,11 @@ class VideoPlayerController with ChangeNotifier {
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error playing local file: $e');
-      Utils.showSnackbar('错误', '播放本地视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_local_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -240,7 +249,11 @@ class VideoPlayerController with ChangeNotifier {
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error setting playback speed: $e');
-      Utils.showSnackbar('错误', '设置播放速度时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_speed_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -256,7 +269,11 @@ class VideoPlayerController with ChangeNotifier {
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error setting subtitle: $e');
-      Utils.showSnackbar('错误', '设置字幕时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_subtitle_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -268,7 +285,11 @@ class VideoPlayerController with ChangeNotifier {
       }
     } catch (e) {
       Logger.e('Error sharing video: $e');
-      Utils.showSnackbar('错误', '分享视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_share_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -279,7 +300,11 @@ class VideoPlayerController with ChangeNotifier {
       }
     } catch (e) {
       Logger.e('Error downloading video: $e');
-      Utils.showSnackbar('错误', '下载视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
@@ -290,22 +315,22 @@ class VideoPlayerController with ChangeNotifier {
 
         AppNavigator.showAppDialog<void>(
           builder: (dialogContext) => AlertDialog(
-            title: const Text('视频信息'),
+            title: Text(AppStrings.tr('player_video_info')),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('标题: ${video.title}'),
+                  Text(AppStrings.tr('player_meta_title', params: {'title': video.title})),
                   const SizedBox(height: 8),
-                  Text('来源: ${video.platform}'),
+                  Text(AppStrings.tr('player_meta_source', params: {'source': video.platform ?? ''})),
                   if (video.author != null) ...[
                     const SizedBox(height: 8),
-                    Text('作者: ${video.author}'),
+                    Text(AppStrings.tr('player_meta_author', params: {'author': video.author!})),
                   ],
                   if (video.duration != null) ...[
                     const SizedBox(height: 8),
-                    Text('时长: ${_formatDuration(video.duration!)}'),
+                    Text(AppStrings.tr('player_meta_duration', params: {'duration': _formatDuration(video.duration!)})),
                   ],
                   const SizedBox(height: 8),
                   Text('URL: ${video.url}'),
@@ -315,7 +340,7 @@ class VideoPlayerController with ChangeNotifier {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('关闭'),
+                child: Text(AppStrings.tr('common_close')),
               ),
             ],
           ),
@@ -323,7 +348,11 @@ class VideoPlayerController with ChangeNotifier {
       }
     } catch (e) {
       Logger.e('Error showing video info: $e');
-      Utils.showSnackbar('错误', '显示视频信息时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_info_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 

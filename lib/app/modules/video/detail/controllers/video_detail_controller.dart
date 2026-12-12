@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../core/providers/app_provider_container.dart';
 import '../../../../core/providers/app_services_providers.dart' as providers;
@@ -124,7 +125,7 @@ class VideoDetailController with ChangeNotifier {
       isPlaying = false;
       final rawError = _videoPlayerRepository.errorMessage;
       Utils.showSnackbar(
-        '播放失败',
+        AppStrings.tr('detail_play_failed'),
         _formatPlayerError(rawError),
         isError: true,
       );
@@ -147,18 +148,18 @@ class VideoDetailController with ChangeNotifier {
   String _formatPlayerError(String rawError) {
     final lower = rawError.toLowerCase();
     if (lower.contains('403') || lower.contains('forbidden')) {
-      return '该平台播放流受源站限制，建议直接点击下方下载按钮';
+      return AppStrings.tr('detail_stream_restricted');
     }
     if (lower.contains('timed out') ||
         lower.contains('0xffffff92') ||
         lower.contains('connection') ||
         lower.contains('network')) {
-      return '无法连接到视频源（连接超时），请检查网络或代理设置后重试';
+      return AppStrings.tr('detail_stream_timeout');
     }
     if (rawError.trim().isNotEmpty) {
-      return '视频流加载失败，请稍后重试';
+      return AppStrings.tr('detail_stream_load_failed');
     }
-    return '视频播放失败，请稍后重试';
+    return AppStrings.tr('detail_stream_play_failed');
   }
 
   void setQuality(String quality) {
@@ -194,8 +195,8 @@ class VideoDetailController with ChangeNotifier {
       final ok = await _activeParseFuture!;
       if (!ok && !silent) {
         Utils.showSnackbar(
-          '解析提示',
-          '暂未获取到可用视频流，请稍后重试',
+          AppStrings.tr('detail_parse_notice'),
+          AppStrings.tr('detail_no_streams_retry'),
           isError: true,
         );
       }
@@ -214,8 +215,8 @@ class VideoDetailController with ChangeNotifier {
         }
         if (!silent) {
           Utils.showSnackbar(
-            '解析提示',
-            '暂未获取到可用视频流，请稍后重试',
+            AppStrings.tr('detail_parse_notice'),
+            AppStrings.tr('detail_no_streams_retry'),
             isError: true,
           );
         }
@@ -223,7 +224,11 @@ class VideoDetailController with ChangeNotifier {
       } catch (e) {
         Logger.e('自动解析视频失败: $e');
         if (!silent) {
-          Utils.showSnackbar('错误', '解析视频失败: $e', isError: true);
+          Utils.showSnackbar(
+            AppStrings.tr('error'),
+            AppStrings.tr('detail_parse_failed_detail', params: {'error': '$e'}),
+            isError: true,
+          );
         }
         return false;
       } finally {
@@ -239,7 +244,11 @@ class VideoDetailController with ChangeNotifier {
   Future<void> downloadVideo() async {
     Logger.d('downloadVideo tapped: ${video?.title}');
     if (video == null) {
-      Utils.showSnackbar('错误', '视频信息不完整', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_incomplete_info'),
+        isError: true,
+      );
       return;
     }
 
@@ -261,13 +270,24 @@ class VideoDetailController with ChangeNotifier {
       if (task != null) {
         await _videoRepository.addToDownloadHistory(video!);
         AppNavigator.pop();
-        Utils.showSnackbar('成功', '已添加到下载队列');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('home_added_to_queue'),
+        );
       } else {
-        Utils.showSnackbar('错误', '创建下载任务失败', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('home_create_task_failed'),
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('下载视频时出错: $e');
-      Utils.showSnackbar('错误', '下载视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     } finally {
       isDownloading = false;
       _notify();
@@ -288,8 +308,10 @@ class VideoDetailController with ChangeNotifier {
     isFavorite = nowFavorited;
     _notify();
     Utils.showSnackbar(
-      '成功',
-      nowFavorited ? '已添加到收藏' : '已取消收藏',
+      AppStrings.tr('success'),
+      nowFavorited
+          ? AppStrings.tr('detail_favorite_added')
+          : AppStrings.tr('detail_favorite_removed'),
     );
   }
 
@@ -305,7 +327,10 @@ class VideoDetailController with ChangeNotifier {
       if (video!.formats.isEmpty &&
           video!.qualities.isEmpty &&
           !_isDirectMediaUrl(video!.url)) {
-        Utils.showSnackbar('提示', '正在解析视频播放流...');
+        Utils.showSnackbar(
+          AppStrings.tr('tips'),
+          AppStrings.tr('detail_parsing_playback'),
+        );
         final ok = await ensureParsed();
         if (!ok) return;
       }
@@ -368,7 +393,10 @@ class VideoDetailController with ChangeNotifier {
         if (videoUrl.contains('youtube.com/watch') ||
             videoUrl.contains('youtu.be')) {
           try {
-            Utils.showSnackbar('提示', '正在解析视频流，请稍候...');
+            Utils.showSnackbar(
+              AppStrings.tr('tips'),
+              AppStrings.tr('detail_parsing_wait'),
+            );
             final parsedVideo = await _videoParserService.parseVideo(videoUrl);
 
             if (parsedVideo != null) {
@@ -413,16 +441,28 @@ class VideoDetailController with ChangeNotifier {
               if (directStreamUrl != null) {
                 videoUrl = directStreamUrl;
               } else {
-                Utils.showSnackbar('错误', '无法解析YouTube视频的实际流URL', isError: true);
+                Utils.showSnackbar(
+                  AppStrings.tr('error'),
+                  AppStrings.tr('detail_youtube_stream_failed'),
+                  isError: true,
+                );
                 return;
               }
             } else {
-              Utils.showSnackbar('错误', '解析视频失败，返回结果为空', isError: true);
+              Utils.showSnackbar(
+                AppStrings.tr('error'),
+                AppStrings.tr('detail_parse_empty_result'),
+                isError: true,
+              );
               return;
             }
           } catch (e) {
             Logger.e('解析YouTube视频流时出错: $e');
-            Utils.showSnackbar('错误', '解析YouTube视频流时出错', isError: true);
+            Utils.showSnackbar(
+              AppStrings.tr('error'),
+              AppStrings.tr('detail_youtube_stream_error'),
+              isError: true,
+            );
             return;
           }
         }
@@ -438,11 +478,19 @@ class VideoDetailController with ChangeNotifier {
           Logger.e('添加到历史记录时出错: $historyError');
         }
       } else {
-        Utils.showSnackbar('错误', '无法播放视频，未找到有效的视频链接', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('detail_no_playable_url'),
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('播放视频时出错: $e');
-      Utils.showSnackbar('错误', '播放视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_play_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
       isPlaying = false;
       _notify();
     }

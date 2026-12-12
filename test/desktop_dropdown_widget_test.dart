@@ -5,6 +5,8 @@ import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart';
 import 'package:tubesavely/app/data/models/video_compress_model.dart';
+import 'package:tubesavely/app/data/models/video_model.dart';
+import 'package:tubesavely/app/modules/desktop/views/desktop_download_view.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_compress_view.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_convert_view.dart';
@@ -81,6 +83,21 @@ class _FakeVideoCompressService implements VideoCompressService {
 }
 
 void main() {
+  test('desktop downloads strip a trailing media extension only', () {
+    for (final title in ['clip.mp4', 'clip.MOV ', 'clip']) {
+      final item = DesktopDownloadItem(
+        video: VideoModel(title: title, url: 'https://example.com/clip.mp4'),
+      );
+      expect(item.downloadFileName, 'clip_Original.mp4');
+    }
+    final item = DesktopDownloadItem(
+      video: VideoModel(title: 'Episode 1.2', url: 'https://example.com/video'),
+      selectedQuality: '1080p',
+      selectedFormat: 'MKV',
+    );
+    expect(item.downloadFileName, 'Episode 1.2_1080p.mkv');
+  });
+
   setUp(() {
     appProviderContainer
         .read(localeProvider.notifier)

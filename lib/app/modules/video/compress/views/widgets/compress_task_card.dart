@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/i18n/app_strings.dart';
+import '../../../../../core/i18n/locale_provider.dart';
 import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
@@ -16,9 +18,9 @@ class CompressTaskCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final isCompressing = task.status == CompressTaskStatus.compressing;
 
     return Container(
@@ -79,7 +81,7 @@ class CompressTaskCard extends ConsumerWidget {
                           const SizedBox(width: 4),
                         ],
                         Text(
-                          '原始: ${Utils.formatFileSize(task.sourceSizeBytes)}',
+                          AppStrings.tr('compress_source_size', params: {'size': Utils.formatFileSize(task.sourceSizeBytes)}),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: AppColors.textSecondary,
                             fontSize: 11,
@@ -118,7 +120,7 @@ class CompressTaskCard extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  '速度: ${task.speed ?? "1.0x"}   剩余: ${task.eta ?? "计算中..."}',
+                  AppStrings.tr('compress_speed_eta', params: {'speed': task.speed ?? '1.0x', 'eta': task.eta ?? AppStrings.tr('compress_calculating')}),
                   style: AppTextStyles.dataSmall.copyWith(
                     color: AppColors.textSecondary,
                     fontSize: 11,
@@ -149,7 +151,7 @@ class CompressTaskCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '压缩后: ${Utils.formatFileSize(task.targetSizeBytes ?? 0)}',
+                    AppStrings.tr('compress_target_size', params: {'size': Utils.formatFileSize(task.targetSizeBytes ?? 0)}),
                     style: AppTextStyles.dataSmall.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.success,
@@ -158,7 +160,7 @@ class CompressTaskCard extends ConsumerWidget {
                   const Spacer(),
                   if (task.savedRatio != null)
                     Text(
-                      '已节省 ${task.savedRatio!.toStringAsFixed(1)}% (${Utils.formatFileSize(task.savedBytes)})',
+                      AppStrings.tr('compress_saved_ratio', params: {'ratio': task.savedRatio!.toStringAsFixed(1), 'size': Utils.formatFileSize(task.savedBytes)}),
                       style: AppTextStyles.dataSmall.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppColors.success,
@@ -179,7 +181,7 @@ class CompressTaskCard extends ConsumerWidget {
                   onPressed: () =>
                       ref.read(compressProvider.notifier).cancelTask(task.id),
                   icon: const Icon(Icons.cancel_rounded, size: 16),
-                  label: const Text('取消', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('cancel'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.error,
                     visualDensity: VisualDensity.compact,
@@ -191,7 +193,7 @@ class CompressTaskCard extends ConsumerWidget {
                       .read(compressProvider.notifier)
                       .openFile(task.targetPath),
                   icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                  label: const Text('播放', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('play'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.success,
                     visualDensity: VisualDensity.compact,
@@ -202,7 +204,7 @@ class CompressTaskCard extends ConsumerWidget {
                       .read(compressProvider.notifier)
                       .exportFile(task.targetPath),
                   icon: const Icon(Icons.save_alt_rounded, size: 16),
-                  label: const Text('导出', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('export'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.info,
                     visualDensity: VisualDensity.compact,
@@ -212,7 +214,7 @@ class CompressTaskCard extends ConsumerWidget {
                   onPressed: () =>
                       ref.read(compressProvider.notifier).openOutputFolder(),
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
-                  label: const Text('定位文件', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('compress_locate_file'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     visualDensity: VisualDensity.compact,
@@ -220,7 +222,7 @@ class CompressTaskCard extends ConsumerWidget {
                 ),
               ],
               IconButton(
-                tooltip: '移除记录',
+                tooltip: AppStrings.tr('compress_remove_record'),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 color: AppColors.textSecondary,
                 onPressed: () =>
@@ -258,27 +260,27 @@ class CompressTaskCard extends ConsumerWidget {
     switch (task.status) {
       case CompressTaskStatus.pending:
         color = AppColors.info;
-        text = '等待中';
+        text = AppStrings.tr('status_pending');
         break;
       case CompressTaskStatus.analyzing:
         color = AppColors.warning;
-        text = '分析中';
+        text = AppStrings.tr('compress_status_analyzing');
         break;
       case CompressTaskStatus.compressing:
         color = AppColors.primary;
-        text = '压缩中';
+        text = AppStrings.tr('compress_status_compressing');
         break;
       case CompressTaskStatus.completed:
         color = AppColors.success;
-        text = '已完成';
+        text = AppStrings.tr('status_completed');
         break;
       case CompressTaskStatus.failed:
         color = AppColors.error;
-        text = '失败';
+        text = AppStrings.tr('status_failed');
         break;
       case CompressTaskStatus.canceled:
         color = AppColors.textTertiary;
-        text = '已取消';
+        text = AppStrings.tr('status_canceled');
         break;
     }
 

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/video_model.dart';
@@ -23,7 +24,7 @@ class FavoritesNotifier extends Notifier<List<VideoModel>> {
   Future<void> removeFavorite(VideoModel video) async {
     await _storageProvider.toggleFavoriteVideo(video);
     loadFavorites();
-    Utils.showSnackbar('成功', '已取消收藏');
+    Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('detail_favorite_removed'));
   }
 
   Future<void> openVideoDetail(VideoModel video) async {

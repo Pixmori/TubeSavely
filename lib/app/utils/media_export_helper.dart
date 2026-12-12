@@ -4,6 +4,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/i18n/app_strings.dart';
 import 'logger.dart';
 import 'utils.dart';
 
@@ -44,7 +45,11 @@ class MediaExportHelper {
     try {
       final source = File(sourcePath);
       if (!await source.exists()) {
-        Utils.showSnackbar('错误', '文件不存在或已被移除', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('export_file_not_found'),
+          isError: true,
+        );
         return null;
       }
 
@@ -66,7 +71,11 @@ class MediaExportHelper {
           }
           if (status != PermissionStatus.granted &&
               status != PermissionStatus.partial) {
-            Utils.showSnackbar('错误', '需要存储权限才能保存到相册/下载目录', isError: true);
+            Utils.showSnackbar(
+              AppStrings.tr('error'),
+              AppStrings.tr('export_need_storage_perm'),
+              isError: true,
+            );
             return null;
           }
         } else if (Platform.isIOS &&
@@ -82,7 +91,11 @@ class MediaExportHelper {
           }
           if (status != PermissionStatus.granted &&
               status != PermissionStatus.partial) {
-            Utils.showSnackbar('错误', '需要相册写入权限才能保存媒体文件', isError: true);
+            Utils.showSnackbar(
+              AppStrings.tr('error'),
+              AppStrings.tr('export_need_photo_perm'),
+              isError: true,
+            );
             return null;
           }
         }
@@ -113,20 +126,28 @@ class MediaExportHelper {
         }
         if (exportedPath != null) {
           Utils.showSnackbar(
-            '成功',
+            AppStrings.tr('success'),
             toDownloads || dest == SharedStorage.downloads
-                ? '已保存到系统下载目录'
-                : '已保存到系统相册/媒体库',
+                ? AppStrings.tr('export_saved_downloads')
+                : AppStrings.tr('export_saved_gallery'),
           );
           return exportedPath;
         }
-        Utils.showSnackbar('错误', '导出失败，请检查系统存储权限', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('export_failed_perm'),
+          isError: true,
+        );
         return null;
       }
 
       final downloadsDir = await getDownloadsDirectory();
       if (downloadsDir == null) {
-        Utils.showSnackbar('错误', '无法定位系统下载目录', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('export_no_downloads_dir'),
+          isError: true,
+        );
         return null;
       }
       final targetDir = Directory(p.join(downloadsDir.path, 'TubeSavely'));
@@ -137,11 +158,18 @@ class MediaExportHelper {
       if (p.normalize(source.path) != p.normalize(targetPath)) {
         await source.copy(targetPath);
       }
-      Utils.showSnackbar('成功', '已导出到下载目录: $targetPath');
+      Utils.showSnackbar(
+        AppStrings.tr('success'),
+        AppStrings.tr('export_success_path', params: {'path': targetPath}),
+      );
       return targetPath;
     } catch (e) {
       Logger.e('Export file error: $e');
-      Utils.showSnackbar('错误', '导出文件失败: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('export_failed', params: {'error': '$e'}),
+        isError: true,
+      );
       return null;
     }
   }

@@ -39,9 +39,12 @@ class DesktopAboutDialog extends StatelessWidget {
         FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
-            final version = snapshot.data?.version ?? '1.1.0';
+            final version = snapshot.data?.version.trim();
+            if (version == null || version.isEmpty) {
+              return const SizedBox.shrink();
+            }
             return Text(
-              'Version $version',
+              AppStrings.tr('common_version', params: {'version': version}),
               style: TextStyle(
                 fontSize: 13,
                 color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -67,7 +70,10 @@ class DesktopAboutDialog extends StatelessWidget {
             TextButton.icon(
               onPressed: () => Utils.launchURL(Constants.WEB_URL),
               icon: const Icon(Icons.language_rounded, size: 15),
-              label: const Text('官方网站', style: TextStyle(fontSize: 12)),
+              label: Text(
+                AppStrings.tr('about_official_site'),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
             TextButton.icon(
               onPressed: () => Utils.launchURL(AppAboutDialog.githubUrl),
@@ -80,7 +86,10 @@ class DesktopAboutDialog extends StatelessWidget {
                 AppAboutDialog.showLicenses();
               },
               icon: const Icon(Icons.verified_user_outlined, size: 15),
-              label: const Text('开源许可', style: TextStyle(fontSize: 12)),
+              label: Text(
+                AppStrings.tr('about_licenses'),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
           ],
         ),

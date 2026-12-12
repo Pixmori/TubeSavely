@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
@@ -124,12 +125,20 @@ class HomeNotifier extends Notifier<HomeState> {
     final url = rawUrl.trim();
 
     if (url.isEmpty) {
-      Utils.showSnackbar('错误', '请输入视频链接', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_enter_video_url'),
+        isError: true,
+      );
       return;
     }
 
     if (!Utils.isValidUrl(url)) {
-      Utils.showSnackbar('错误', '请输入有效的URL', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_enter_valid_url'),
+        isError: true,
+      );
       return;
     }
 
@@ -164,18 +173,32 @@ class HomeNotifier extends Notifier<HomeState> {
             savePath: customPath.isNotEmpty ? customPath : null,
           );
           await _videoRepository.addToDownloadHistory(video);
-          Utils.showSnackbar('成功', '解析完成，已自动加入下载队列');
+          Utils.showSnackbar(
+            AppStrings.tr('success'),
+            AppStrings.tr('home_parsed_auto_queued'),
+          );
         } else {
-          Utils.showSnackbar('成功', '视频解析成功');
+          Utils.showSnackbar(
+            AppStrings.tr('success'),
+            AppStrings.tr('home_parsed_success'),
+          );
         }
 
         AppNavigator.toNamed(Routes.VIDEO_DETAIL, arguments: video);
       } else {
-        Utils.showSnackbar('错误', '无法解析此视频链接', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('home_parse_failed_url'),
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('解析视频时出错: $e');
-      Utils.showSnackbar('错误', '解析视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_parse_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -184,7 +207,11 @@ class HomeNotifier extends Notifier<HomeState> {
   Future<bool> downloadVideo() async {
     final video = state.currentVideo;
     if (video == null) {
-      Utils.showSnackbar('错误', '请先解析视频链接', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_parse_first'),
+        isError: true,
+      );
       return false;
     }
 
@@ -201,16 +228,27 @@ class HomeNotifier extends Notifier<HomeState> {
 
       if (task != null) {
         await _videoRepository.addToDownloadHistory(video);
-        Utils.showSnackbar('成功', '已添加到下载队列');
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('home_added_to_queue'),
+        );
         state = state.copyWith(currentVideo: () => null);
         return true;
       } else {
-        Utils.showSnackbar('错误', '创建下载任务失败', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('home_create_task_failed'),
+          isError: true,
+        );
         return false;
       }
     } catch (e) {
       Logger.e('下载视频时出错: $e');
-      Utils.showSnackbar('错误', '下载视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
       return false;
     } finally {
       state = state.copyWith(isLoading: false);

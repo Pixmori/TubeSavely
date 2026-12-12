@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/providers/app_services_providers.dart';
 import '../../../../data/models/download_task_model.dart';
 import '../../../../data/repositories/video_converter_repository.dart';
@@ -91,7 +92,7 @@ class ConvertNotifier extends Notifier<ConvertState> {
   void addDownloadedFile(String filePath) {
     final file = File(filePath);
     if (!file.existsSync()) {
-      Utils.showSnackbar('提示', '文件不存在，无法导入', isError: true);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('convert_file_missing_import'), isError: true);
       return;
     }
     if (!state.selectedFiles.any((f) => f.path == filePath)) {
@@ -115,7 +116,7 @@ class ConvertNotifier extends Notifier<ConvertState> {
       }
     } catch (e) {
       Logger.e('Error picking video files: $e');
-      Utils.showSnackbar('错误', '选择视频文件时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_pick_file_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -150,17 +151,21 @@ class ConvertNotifier extends Notifier<ConvertState> {
 
       if (task != null) {
         if (showSuccessToast) {
-          Utils.showSnackbar('成功', '已添加到转换队列');
+          Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('convert_added_to_queue'));
         }
         removeFile(file);
         return true;
       } else {
-        Utils.showSnackbar('错误', '创建转换任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_create_fail'), isError: true);
         return false;
       }
     } catch (e) {
       Logger.e('Error converting video: $e');
-      Utils.showSnackbar('错误', '转换视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        '${AppStrings.tr('convert_failed')}: $e',
+        isError: true,
+      );
       return false;
     } finally {
       state = state.copyWith(isLoading: false);
@@ -169,7 +174,7 @@ class ConvertNotifier extends Notifier<ConvertState> {
 
   Future<void> convertAllVideos() async {
     if (state.selectedFiles.isEmpty) {
-      Utils.showSnackbar('提示', '请先选择视频文件');
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('convert_select_file_first'));
       return;
     }
 
@@ -181,11 +186,11 @@ class ConvertNotifier extends Notifier<ConvertState> {
         if (ok) addedCount++;
       }
       if (addedCount > 0) {
-        Utils.showSnackbar('成功', '所有视频已添加到转换队列');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('convert_all_added'));
       }
     } catch (e) {
       Logger.e('Error converting all videos: $e');
-      Utils.showSnackbar('错误', '转换视频时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_error_detail', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -196,13 +201,13 @@ class ConvertNotifier extends Notifier<ConvertState> {
       final success =
           await _videoConverterRepository.cancelConversionTask(taskId);
       if (success) {
-        Utils.showSnackbar('成功', '已取消转换任务');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('convert_canceled_ok'));
       } else {
-        Utils.showSnackbar('错误', '取消转换任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_cancel_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('Error canceling conversion task: $e');
-      Utils.showSnackbar('错误', '取消转换任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_cancel_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -213,13 +218,13 @@ class ConvertNotifier extends Notifier<ConvertState> {
         deleteFile: deleteFile,
       );
       if (success) {
-        Utils.showSnackbar('成功', '已删除转换任务');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('convert_deleted_ok'));
       } else {
-        Utils.showSnackbar('错误', '删除转换任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_delete_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('Error deleting conversion task: $e');
-      Utils.showSnackbar('错误', '删除转换任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_delete_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -248,17 +253,17 @@ class ConvertNotifier extends Notifier<ConvertState> {
               }
             }
           }
-          Utils.showSnackbar('提示', '转换文件保存在: ${convertDir.path}');
+          Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('convert_saved_in', params: {'path': convertDir.path}));
         } else {
           await OpenFile.open(convertDir.path);
         }
       } else {
         await convertDir.create(recursive: true);
-        Utils.showSnackbar('提示', '输出文件夹已创建: ${convertDir.path}');
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('convert_dir_created', params: {'path': convertDir.path}));
       }
     } catch (e) {
       Logger.e('Error opening output folder: $e');
-      Utils.showSnackbar('错误', '打开输出文件夹时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_open_dir_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -268,11 +273,11 @@ class ConvertNotifier extends Notifier<ConvertState> {
       if (await file.exists()) {
         await OpenFile.open(filePath);
       } else {
-        Utils.showSnackbar('错误', '文件不存在', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('file_not_exist'), isError: true);
       }
     } catch (e) {
       Logger.e('Error opening file: $e');
-      Utils.showSnackbar('错误', '打开文件时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('open_file_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -282,7 +287,7 @@ class ConvertNotifier extends Notifier<ConvertState> {
       if (await file.exists()) {
         final directory = file.parent;
         if (Platform.isAndroid || Platform.isIOS) {
-          Utils.showSnackbar('文件位置', directory.path);
+          Utils.showSnackbar(AppStrings.tr('file_location'), directory.path);
           try {
             await OpenFile.open(directory.path);
           } catch (e) {
@@ -292,11 +297,11 @@ class ConvertNotifier extends Notifier<ConvertState> {
           await OpenFile.open(directory.path);
         }
       } else {
-        Utils.showSnackbar('错误', '文件不存在', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('file_not_exist'), isError: true);
       }
     } catch (e) {
       Logger.e('Error opening file location: $e');
-      Utils.showSnackbar('错误', '打开文件位置时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('open_location_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -313,13 +318,13 @@ class ConvertNotifier extends Notifier<ConvertState> {
         resolution: task.resolution,
       );
       if (newTask != null) {
-        Utils.showSnackbar('成功', '已重新添加到转换队列');
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('convert_requeued'));
       } else {
-        Utils.showSnackbar('错误', '重试转换任务失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_retry_fail'), isError: true);
       }
     } catch (e) {
       Logger.e('Error retrying conversion task: $e');
-      Utils.showSnackbar('错误', '重试转换任务时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('convert_retry_error', params: {'error': '$e'}), isError: true);
     }
   }
 }

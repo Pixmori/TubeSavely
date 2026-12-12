@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -44,6 +45,11 @@ class _MemoryStorageProvider extends StorageProvider {
 
   @override
   Future<String?> getUserToken() async => token;
+
+  @override
+  Future<void> saveUserToken(String value) async {
+    token = value;
+  }
 
   @override
   Future<void> clearUserToken() async {
@@ -139,6 +145,33 @@ void main() {
       expect(storage.token, isNull);
       expect(handlerCalls, 1);
     });
+
+    for (final parse in [false, true]) {
+      test('a late 401 preserves the new session (parse: $parse)', () async {
+        await apiProvider.saveAuthToken('old-session');
+        final started = Completer<void>();
+        final reply = Completer<ResponseBody>();
+        final client = parse ? parseDio : dio;
+        client.httpClientAdapter = _StubAdapter((options) {
+          expect(options.headers['Authorization'], 'Bearer old-session');
+          started.complete();
+          return reply.future;
+        });
+        var cleared = false;
+        apiProvider.setUnauthorizedHandler(() async => cleared = true);
+        final request = parse
+            ? apiProvider.parseVideo('https://example.com/video')
+            : apiProvider.getUserInfo();
+        await started.future;
+        await apiProvider.saveAuthToken('new-session');
+        reply.complete(_jsonResponse({'code': 401}, 401));
+
+        expect((await request).status.isUnauthorized, isTrue);
+        await Future<void>.delayed(Duration.zero);
+        expect(storage.token, 'new-session');
+        expect(cleared, isFalse);
+      });
+    }
 
     test('parseVideo uses dedicated 25s parseDio and sends token', () async {
       storage.token = 'parse-token';

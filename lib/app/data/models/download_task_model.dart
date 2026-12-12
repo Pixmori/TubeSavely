@@ -1,3 +1,5 @@
+import '../../core/i18n/app_strings.dart';
+
 enum DownloadStatus {
   pending,
   downloading,
@@ -182,17 +184,17 @@ class DownloadTaskModel {
   String get statusText {
     switch (status) {
       case DownloadStatus.pending:
-        return '等待中';
+        return AppStrings.tr('status_pending');
       case DownloadStatus.downloading:
-        return '下载中';
+        return AppStrings.tr('status_downloading');
       case DownloadStatus.paused:
-        return '已暂停';
+        return AppStrings.tr('status_paused');
       case DownloadStatus.completed:
-        return '已完成';
+        return AppStrings.tr('status_completed');
       case DownloadStatus.failed:
-        return '下载失败';
+        return AppStrings.tr('download_failed');
       case DownloadStatus.canceled:
-        return '已取消';
+        return AppStrings.tr('status_canceled');
     }
   }
 }

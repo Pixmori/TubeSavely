@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
@@ -19,10 +20,16 @@ class DownloadService with ChangeNotifier {
   final StorageProvider _storageProvider;
   final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
+  final Set<String> _retryingTasks = {};
+  final Future<bool> Function(DownloadTask) _enqueue;
 
-  DownloadService({StorageProvider? storageProvider})
+  DownloadService({
+    StorageProvider? storageProvider,
+    Future<bool> Function(DownloadTask)? enqueue,
+  })
       : _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider);
+            appProviderContainer.read(providers.storageProvider),
+        _enqueue = enqueue ?? ((task) => FileDownloader().enqueue(task));
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -73,7 +80,9 @@ class DownloadService with ChangeNotifier {
                 'Download failed (${existingTask.id}): code=$code, desc=$desc, url=${existingTask.url}');
             String reason = desc.isNotEmpty
                 ? desc
-                : (code != null ? 'HTTP $code' : '网络连接失败或超时');
+                : (code != null
+                    ? 'HTTP $code'
+                    : AppStrings.tr('network_error_or_timeout'));
             if (desc.trim().startsWith('{')) {
               try {
                 final parsed = jsonDecode(desc);
@@ -83,7 +92,7 @@ class DownloadService with ChangeNotifier {
               } catch (_) {}
             }
             Utils.showSnackbar(
-              '下载失败',
+              AppStrings.tr('download_failed'),
               '${existingTask.title}: $reason',
               isError: true,
             );
@@ -307,15 +316,21 @@ class DownloadService with ChangeNotifier {
   }
 
   Future<bool> retryTask(String taskId) async {
+    if (!_retryingTasks.add(taskId)) return false;
+    try {
+      return await _retryTask(taskId);
+    } finally {
+      _retryingTasks.remove(taskId);
+    }
+  }
+
+  Future<bool> _retryTask(String taskId) async {
     final index = tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
     final task = tasks[index];
     final cached = _taskCache[taskId];
     if (cached is DownloadTask) {
-      tasks[index] = task.copyWith(status: DownloadStatus.pending);
-      notifyListeners();
-      await _persistTasks();
-      return await FileDownloader().enqueue(cached);
+      return _enqueueRetry(task, cached);
     }
 
     final fileName = task.savePath != null && task.savePath!.isNotEmpty
@@ -371,11 +386,36 @@ class DownloadService with ChangeNotifier {
       allowPause: !isPostRelay,
       metaData: task.id,
     );
-    _taskCache[task.id] = bgTask;
-    tasks[index] = task.copyWith(status: DownloadStatus.pending);
+    return _enqueueRetry(task, bgTask);
+  }
+
+  Future<bool> _enqueueRetry(
+    DownloadTaskModel previous,
+    DownloadTask download,
+  ) async {
+    final index = tasks.indexWhere((task) => task.id == previous.id);
+    if (index == -1 || !identical(tasks[index], previous)) return false;
+
+    final pending = previous.copyWith(status: DownloadStatus.pending);
+    _taskCache[previous.id] = download;
+    tasks[index] = pending;
     notifyListeners();
     await _persistTasks();
-    return await FileDownloader().enqueue(bgTask);
+
+    try {
+      if (!tasks.any((task) => identical(task, pending))) return false;
+      if (await _enqueue(download)) return true;
+    } catch (e) {
+      Logger.e('Could not enqueue retry for ${previous.id}: $e');
+    }
+
+    final pendingIndex = tasks.indexWhere((task) => identical(task, pending));
+    if (pendingIndex != -1) {
+      tasks[pendingIndex] = previous;
+      notifyListeners();
+      await _persistTasks();
+    }
+    return false;
   }
 
   Future<bool> deleteTask(String taskId) async {

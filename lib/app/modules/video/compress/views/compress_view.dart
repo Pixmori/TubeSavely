@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../widgets/adaptive/adaptive_scaffold.dart';
@@ -16,12 +18,13 @@ class CompressView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
 
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          '智能视频压缩',
+          AppStrings.tr('compress_title'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -29,20 +32,20 @@ class CompressView extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.folder_open_rounded),
-            tooltip: '打开输出目录',
+            tooltip: AppStrings.tr('open_output_dir'),
             onPressed: () =>
                 ref.read(compressProvider.notifier).openOutputFolder(),
           ),
           IconButton(
             icon: const Icon(Icons.clear_all_rounded),
-            tooltip: '清空已完成',
+            tooltip: AppStrings.tr('clear_completed'),
             onPressed: () =>
                 ref.read(compressProvider.notifier).clearCompleted(),
           ),
         ],
       ),
       cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('智能视频压缩'),
+        middle: Text(AppStrings.tr('compress_title')),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -117,7 +120,7 @@ class CompressView extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           const CompressSettingsPanel(),
           const SizedBox(height: AppSpacing.lg),
-          Text('任务队列',
+          Text(AppStrings.tr('compress_queue'),
               style: Theme.of(context)
                   .textTheme
                   .titleSmall
@@ -134,7 +137,6 @@ class CompressView extends ConsumerWidget {
   Widget _buildHeaderActionBar(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final compressState = ref.watch(compressProvider);
 
     return Container(
@@ -155,7 +157,7 @@ class CompressView extends ConsumerWidget {
               onPressed: () =>
                   ref.read(compressProvider.notifier).pickVideos(),
               icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
-              label: const Text('添加视频文件 (支持批量多选)'),
+              label: Text(AppStrings.tr('compress_add_files')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -170,13 +172,13 @@ class CompressView extends ConsumerWidget {
           const SizedBox(width: AppSpacing.md),
           Row(
             children: [
-              _buildStatPill('队列', '${compressState.tasks.length}'),
+              _buildStatPill(AppStrings.tr('compress_stat_queue'), '${compressState.tasks.length}'),
               const SizedBox(width: AppSpacing.xs),
-              _buildStatPill('已完成', '${compressState.completedCount}'),
+              _buildStatPill(AppStrings.tr('status_completed'), '${compressState.completedCount}'),
               if (compressState.totalSavedMB > 0) ...[
                 const SizedBox(width: AppSpacing.xs),
                 _buildStatPill(
-                  '已节省',
+                  AppStrings.tr('compress_stat_saved'),
                   '${compressState.totalSavedMB.toStringAsFixed(1)} MB',
                   isHighlight: true,
                 ),
@@ -243,7 +245,6 @@ class CompressView extends ConsumerWidget {
   Widget _buildEmptyState(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       height: 220,
@@ -265,14 +266,14 @@ class CompressView extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '暂无待压缩视频',
+            AppStrings.tr('compress_empty_title'),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            '点击上方按钮导入视频文件，支持高效批量瘦身',
+            AppStrings.tr('compress_empty_sub'),
             style: theme.textTheme.labelSmall?.copyWith(
               color: AppColors.textSecondary,
               fontSize: 11,

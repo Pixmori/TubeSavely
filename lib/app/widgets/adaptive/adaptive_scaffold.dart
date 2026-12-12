@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/i18n/app_strings.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/platform_util.dart';
 import 'responsive_layout.dart';
@@ -359,10 +361,10 @@ class AdaptiveAlertDialog extends StatelessWidget {
   final String content;
   
   /// 取消按钮文本
-  final String cancelText;
+  final String? cancelText;
   
   /// 确认按钮文本
-  final String confirmText;
+  final String? confirmText;
   
   /// 取消回调
   final VoidCallback? onCancel;
@@ -374,14 +376,16 @@ class AdaptiveAlertDialog extends StatelessWidget {
     super.key,
     required this.title,
     required this.content,
-    this.cancelText = '取消',
-    this.confirmText = '确认',
+    this.cancelText,
+    this.confirmText,
     this.onCancel,
     this.onConfirm,
   });
 
   @override
   Widget build(BuildContext context) {
+    final resolvedCancel = cancelText ?? AppStrings.tr('cancel');
+    final resolvedConfirm = confirmText ?? AppStrings.tr('confirm');
     if (PlatformUtil.isIOS) {
       return CupertinoAlertDialog(
         title: Text(title),
@@ -389,12 +393,12 @@ class AdaptiveAlertDialog extends StatelessWidget {
         actions: [
           CupertinoDialogAction(
             onPressed: onCancel ?? () => Navigator.pop(context),
-            child: Text(cancelText),
+            child: Text(resolvedCancel),
           ),
           CupertinoDialogAction(
             onPressed: onConfirm ?? () => Navigator.pop(context),
             isDefaultAction: true,
-            child: Text(confirmText),
+            child: Text(resolvedConfirm),
           ),
         ],
       );
@@ -405,11 +409,11 @@ class AdaptiveAlertDialog extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: onCancel ?? () => Navigator.pop(context),
-            child: Text(cancelText),
+            child: Text(resolvedCancel),
           ),
           TextButton(
             onPressed: onConfirm ?? () => Navigator.pop(context),
-            child: Text(confirmText),
+            child: Text(resolvedConfirm),
           ),
         ],
       );

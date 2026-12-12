@@ -10,6 +10,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../utils/dev_utils.dart';
 import '../../../widgets/studio_widgets.dart';
+import '../../../widgets/user_avatar.dart';
 import '../providers/profile_provider.dart';
 
 /// 个人中心视图 (Studio Obsidian & Alabaster)
@@ -234,24 +235,11 @@ class ProfileView extends ConsumerWidget {
     return StudioCard(
       child: Row(
         children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: const BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                username.isNotEmpty
-                    ? username.characters.first.toUpperCase()
-                    : 'U',
-                style: AppTextStyles.titleLarge.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+          UserAvatar(
+            avatarUrl: user.avatar,
+            username: username,
+            email: email,
+            size: 54,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -262,7 +250,7 @@ class ProfileView extends ConsumerWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        username.isNotEmpty ? username : 'TubeSavely 用户',
+                        username.isNotEmpty ? username : AppStrings.tr('profile_default_user'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.titleMedium.copyWith(
@@ -282,7 +270,7 @@ class ProfileView extends ConsumerWidget {
                 Text(
                   email.isNotEmpty
                       ? email
-                      : '注册时间 ${notifier.getRegistrationDate()}',
+                      : AppStrings.tr('profile_reg_time', params: {'date': notifier.getRegistrationDate()}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall.copyWith(

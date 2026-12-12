@@ -64,7 +64,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
       notifier.clearClipboardSuggestion();
       await notifier.parseVideo(text);
     } else {
-      Utils.showSnackbar('提示', '剪切板中暂无有效链接');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('home_clipboard_no_valid_url'),
+      );
     }
   }
 
@@ -242,8 +245,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   // ==================== 2. Hero 解析工作舱 ====================
   Widget _buildHeroParseCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return StudioCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -305,7 +306,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       color: context.appTextPrimary,
                     ),
                     decoration: InputDecoration(
-                      hintText: '支持 YouTube / TikTok / Bilibili / XHS...',
+                      hintText: AppStrings.tr('home_input_hint'),
                       hintStyle: AppTextStyles.bodySmall.copyWith(
                         color: context.appTextSecondary,
                       ),
@@ -326,7 +327,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       size: 18,
                       color: context.appTextSecondary,
                     ),
-                    tooltip: '清空',
+                    tooltip: AppStrings.tr('clear'),
                     onPressed: () {
                       _urlController.clear();
                       ref.read(homeProvider.notifier).clearCurrentVideo();
@@ -367,7 +368,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '检测到链接：$clip',
+                          AppStrings.tr('home_detected_link', params: {'url': clip}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.labelSmall.copyWith(
@@ -378,7 +379,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '立即解析',
+                        AppStrings.tr('home_parse_now'),
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
@@ -399,7 +400,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             return SizedBox(
               width: double.infinity,
               child: StudioPrimaryButton(
-                label: isLoading ? '正在解析...' : '解析视频',
+                label: isLoading ? AppStrings.tr('home_parsing') : AppStrings.tr('home_parse_video'),
                 icon: Icons.bolt_rounded,
                 isLoading: isLoading,
                 onPressed: () => ref
@@ -438,8 +439,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
             children: [
               Row(
                 children: [
-                  const StudioStatusBadge(
-                    label: '解析就绪',
+                  StudioStatusBadge(
+                    label: AppStrings.tr('home_parse_ready'),
                     color: AppColors.success,
                     icon: Icons.check_circle_rounded,
                   ),
@@ -490,8 +491,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         const SizedBox(height: 4),
                         Text(
                           (video.duration ?? 0) > 0
-                              ? '${video.author ?? "未知作者"} · ${Utils.formatDuration(Duration(seconds: video.duration!))}'
-                              : (video.author ?? '未知作者'),
+                              ? '${video.author ?? AppStrings.tr('unknown_author')} · ${Utils.formatDuration(Duration(seconds: video.duration!))}'
+                              : (video.author ?? AppStrings.tr('unknown_author')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.dataSmall.copyWith(
@@ -511,14 +512,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       onPressed: () =>
                           ref.read(homeProvider.notifier).openVideoDetail(video),
                       icon: const Icon(Icons.tune_rounded, size: 16),
-                      label: const Text('选画质 / 格式'),
+                      label: Text(AppStrings.tr('home_select_quality_format')),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: StudioPrimaryButton(
                       height: 42,
-                      label: '直接下载',
+                      label: AppStrings.tr('home_direct_download'),
                       icon: Icons.download_rounded,
                       onPressed: () async {
                         final ok = await ref
@@ -646,7 +647,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           Row(
             children: [
               Text(
-                '热门示例',
+                AppStrings.tr('home_hot_examples'),
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w700,
@@ -654,7 +655,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               const Spacer(),
               Text(
-                '点击快速查看',
+                AppStrings.tr('home_tap_to_view'),
                 style: AppTextStyles.labelSmall.copyWith(
                   color: context.appTextSecondary,
                 ),
@@ -728,7 +729,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      video.author ?? '创作者',
+                      video.author ?? AppStrings.tr('creator'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSmall.copyWith(
@@ -760,7 +761,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '支持平台',
+                AppStrings.tr('home_supported_platforms'),
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w700,
@@ -775,7 +776,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '查看全部 (${platforms.length}+)',
+                        AppStrings.tr('home_view_all_count', params: {'count': '${platforms.length}'}),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w600,
@@ -883,7 +884,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '支持平台 (${platforms.length}+)',
+                    AppStrings.tr('home_supported_platforms_count', params: {'count': '${platforms.length}'}),
                     style: AppTextStyles.titleMedium.copyWith(
                       fontWeight: FontWeight.w700,
                     ),

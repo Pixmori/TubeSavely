@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
@@ -206,14 +207,20 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       globalUrlController.text = data.text!.trim();
       await triggerGlobalParse();
     } else {
-      Utils.showSnackbar('提示', '剪贴板中未发现有效内容');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_clipboard_empty'),
+      );
     }
   }
 
   Future<void> triggerGlobalParse() async {
     final url = globalUrlController.text.trim();
     if (url.isEmpty) {
-      Utils.showSnackbar('提示', '请输入或粘贴视频分享链接');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_enter_or_paste_url'),
+      );
       return;
     }
 
@@ -251,7 +258,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
         await _downloadRepository.pauseDownloadTask(task.id);
       }
     }
-    Utils.showSnackbar('提示', '已暂停所有下载任务');
+    Utils.showSnackbar(
+      AppStrings.tr('tips'),
+      AppStrings.tr('ws_all_paused_msg'),
+    );
   }
 
   Future<void> resumeAll() async {
@@ -260,7 +270,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
         await _downloadRepository.resumeDownloadTask(task.id);
       }
     }
-    Utils.showSnackbar('提示', '已恢复所有下载任务');
+    Utils.showSnackbar(
+      AppStrings.tr('tips'),
+      AppStrings.tr('ws_all_resumed_msg'),
+    );
   }
 
   Future<void> clearCompleted() async {
@@ -271,7 +284,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     for (final id in toRemove) {
       await _downloadRepository.deleteDownloadTask(id);
     }
-    Utils.showSnackbar('成功', '已清空已完成记录');
+    Utils.showSnackbar(
+      AppStrings.tr('success'),
+      AppStrings.tr('ws_cleared_completed_msg'),
+    );
   }
 
   Future<void> deleteTask(String taskId) async {
@@ -289,20 +305,29 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
   Future<void> openTaskFile(DownloadTaskModel task) async {
     if (task.savePath == null || task.savePath!.isEmpty) {
-      Utils.showSnackbar('提示', '该任务尚未生成本地文件');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_no_local_file_yet'),
+      );
       return;
     }
     final file = File(task.savePath!);
     if (await file.exists()) {
       await OpenFile.open(task.savePath!);
     } else {
-      Utils.showSnackbar('错误', '本地文件不存在或已被移动');
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('ws_local_file_missing'),
+      );
     }
   }
 
   Future<void> openTaskFolder(DownloadTaskModel task) async {
     if (task.savePath == null || task.savePath!.isEmpty) {
-      Utils.showSnackbar('提示', '未找到本地路径');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_local_path_missing'),
+      );
       return;
     }
 
@@ -318,14 +343,20 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
   Future<void> sendToConvert(DownloadTaskModel task) async {
     if (task.savePath == null || !(await File(task.savePath!).exists())) {
-      Utils.showSnackbar('提示', '本地视频文件不存在，无法进行转换');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_cannot_convert_missing'),
+      );
       return;
     }
 
     try {
       ref.read(convertProvider.notifier).addDownloadedFile(task.savePath!);
       state = state.copyWith(currentSection: WorkspaceSection.convert);
-      Utils.showSnackbar('已导入', '视频已载入格式转换工作台');
+      Utils.showSnackbar(
+        AppStrings.tr('ws_imported'),
+        AppStrings.tr('ws_loaded_to_convert'),
+      );
     } catch (e) {
       Logger.e('导入转换失败: $e');
     }
@@ -333,14 +364,20 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
   Future<void> sendToCompress(DownloadTaskModel task) async {
     if (task.savePath == null || !(await File(task.savePath!).exists())) {
-      Utils.showSnackbar('提示', '本地视频文件不存在，无法进行压缩');
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('ws_cannot_compress_missing'),
+      );
       return;
     }
 
     try {
       await ref.read(compressProvider.notifier).addVideoFiles([task.savePath!]);
       state = state.copyWith(currentSection: WorkspaceSection.compress);
-      Utils.showSnackbar('已导入', '视频已载入智能压缩工作台');
+      Utils.showSnackbar(
+        AppStrings.tr('ws_imported'),
+        AppStrings.tr('ws_loaded_to_compress'),
+      );
     } catch (e) {
       Logger.e('导入压缩失败: $e');
     }

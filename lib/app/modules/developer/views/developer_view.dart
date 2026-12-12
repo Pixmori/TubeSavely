@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
@@ -16,20 +18,21 @@ class DeveloperView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(developerProvider);
     final notifier = ref.read(developerProvider.notifier);
 
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          '开发者测试',
+          AppStrings.tr('dev_title'),
           style: AppTextStyles.titleLarge,
         ),
         centerTitle: true,
         elevation: 0,
       ),
-      cupertinoNavBar: const CupertinoNavigationBar(
-        middle: Text('开发者测试'),
+      cupertinoNavBar: CupertinoNavigationBar(
+        middle: Text(AppStrings.tr('dev_title')),
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16.w),
@@ -37,31 +40,31 @@ class DeveloperView extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 功能分组标题
-            _buildSectionTitle('账户管理（登录/注册）'),
+            _buildSectionTitle(AppStrings.tr('dev_sec_account')),
             _buildLoginTestSection(state, notifier),
             SizedBox(height: 16.h),
             _buildMockLoginSection(state, notifier),
             SizedBox(height: 24.h),
 
             // 用户信息区域
-            _buildSectionTitle('用户信息'),
+            _buildSectionTitle(AppStrings.tr('dev_sec_user_info')),
             _buildUserInfoSection(state, notifier),
             SizedBox(height: 24.h),
 
             // 高级用户测试
-            _buildSectionTitle('会员功能测试'),
+            _buildSectionTitle(AppStrings.tr('dev_sec_membership')),
             _buildPremiumTestSection(state, notifier),
             SizedBox(height: 24.h),
 
             // API测试（放在最后，不常用）
-            _buildSectionTitle('API测试工具'),
+            _buildSectionTitle(AppStrings.tr('dev_sec_api_tools')),
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () => AppNavigator.toNamed(Routes.API_TEST),
                     icon: const Icon(Icons.api),
-                    label: const Text('打开API接口测试工具'),
+                    label: Text(AppStrings.tr('dev_open_api_tool')),
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
@@ -146,14 +149,14 @@ class DeveloperView extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user.username ?? '未设置用户名',
+                            user.username ?? AppStrings.tr('dev_no_username'),
                             style: AppTextStyles.titleMedium.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           SizedBox(height: 4.h),
                           Text(
-                            user.email ?? '未设置邮箱',
+                            user.email ?? AppStrings.tr('dev_no_email'),
                             style: AppTextStyles.bodyMedium,
                           ),
                           SizedBox(height: 4.h),
@@ -172,8 +175,8 @@ class DeveloperView extends ConsumerWidget {
                                 ),
                                 child: Text(
                                   user.isPro
-                                      ? '专业用户'
-                                      : (user.isPremium ? '高级用户' : '普通用户'),
+                                      ? AppStrings.tr('dev_tier_pro')
+                                      : (user.isPremium ? AppStrings.tr('dev_tier_premium') : AppStrings.tr('dev_tier_free')),
                                   style: TextStyle(
                                     fontSize: 10.sp,
                                     color: user.isPremium
@@ -193,7 +196,7 @@ class DeveloperView extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(4.r),
                                 ),
                                 child: Text(
-                                  '积分: ${user.credits}',
+                                  AppStrings.tr('dev_credits_count', params: {'count': '${user.credits}'}),
                                   style: TextStyle(
                                     fontSize: 10.sp,
                                     color: AppColors.info,
@@ -222,15 +225,16 @@ class DeveloperView extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildInfoRow('ID', user.id?.toString() ?? ''),
-                      _buildInfoRow('用户ID', user.userId ?? ''),
-                      _buildInfoRow('等级', '${user.level}'),
+                      _buildInfoRow(AppStrings.tr('dev_user_id'), user.userId ?? ''),
+                      _buildInfoRow(AppStrings.tr('dev_level'), '${user.level}'),
                       _buildInfoRow(
-                          '会员到期',
+                          AppStrings.tr('dev_membership_expiry'),
                           user.membershipExpiry != null
                               ? '${user.membershipExpiry!.year}-${user.membershipExpiry!.month.toString().padLeft(2, '0')}-${user.membershipExpiry!.day.toString().padLeft(2, '0')}'
-                              : '无'),
+                              : AppStrings.tr('dev_none')),
                       _buildInfoRow(
-                          '会员状态', user.isMembershipActive ? '有效' : '无效'),
+                          AppStrings.tr('dev_membership_status'),
+                          user.isMembershipActive ? AppStrings.tr('dev_status_active') : AppStrings.tr('dev_status_inactive')),
                     ],
                   ),
                 ),
@@ -242,7 +246,7 @@ class DeveloperView extends ConsumerWidget {
                   child: ElevatedButton.icon(
                     onPressed: notifier.logout,
                     icon: Icon(Icons.logout),
-                    label: Text('退出登录'),
+                    label: Text(AppStrings.tr('dev_logout')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.error.withAlpha(30),
                       foregroundColor: AppColors.error,
@@ -268,14 +272,14 @@ class DeveloperView extends ConsumerWidget {
                       ),
                       SizedBox(height: 16.h),
                       Text(
-                        '未登录',
+                        AppStrings.tr('dev_not_logged_in'),
                         style: AppTextStyles.titleMedium.copyWith(
                           color: AppColors.textSecondary,
                         ),
                       ),
                       SizedBox(height: 8.h),
                       Text(
-                        '请使用上方的登录功能登录账号',
+                        AppStrings.tr('dev_login_prompt'),
                         style: AppTextStyles.bodyMedium.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -313,7 +317,7 @@ class DeveloperView extends ConsumerWidget {
                   child: TextField(
                     controller: notifier.apiUrlController,
                     decoration: InputDecoration(
-                      labelText: 'API路径',
+                      labelText: AppStrings.tr('dev_api_path'),
                       hintText: '/parse',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.link),
@@ -326,7 +330,7 @@ class DeveloperView extends ConsumerWidget {
                   child: DropdownButtonFormField<String>(
                     value: state.selectedMethod,
                     decoration: InputDecoration(
-                      labelText: '方法',
+                      labelText: AppStrings.tr('dev_method'),
                       border: OutlineInputBorder(),
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 12.w,
@@ -354,7 +358,7 @@ class DeveloperView extends ConsumerWidget {
             TextField(
               controller: notifier.apiParamsController,
               decoration: InputDecoration(
-                labelText: '参数 (JSON)',
+                labelText: AppStrings.tr('dev_params_json'),
                 hintText: '{"url": "https://example.com/video"}',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.code),
@@ -379,7 +383,7 @@ class DeveloperView extends ConsumerWidget {
                             ),
                           )
                         : Icon(Icons.send),
-                    label: Text('发送请求'),
+                    label: Text(AppStrings.tr('dev_send_request')),
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
@@ -393,7 +397,7 @@ class DeveloperView extends ConsumerWidget {
                 Icon(Icons.receipt_long, size: 16.sp),
                 SizedBox(width: 4.w),
                 Text(
-                  '响应结果:',
+                  AppStrings.tr('dev_response_label'),
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -414,7 +418,7 @@ class DeveloperView extends ConsumerWidget {
                 maxHeight: 200.h,
               ),
               child: Text(
-                state.apiResponse.isEmpty ? '请发送请求...' : state.apiResponse,
+                state.apiResponse.isEmpty ? AppStrings.tr('dev_send_request_hint') : state.apiResponse,
                 style: AppTextStyles.code,
               ),
             ),
@@ -443,7 +447,7 @@ class DeveloperView extends ConsumerWidget {
             TextField(
               controller: notifier.emailController,
               decoration: InputDecoration(
-                labelText: '邮箱',
+                labelText: AppStrings.tr('login_email'),
                 hintText: 'user@example.com',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.email_outlined),
@@ -454,7 +458,7 @@ class DeveloperView extends ConsumerWidget {
             TextField(
               controller: notifier.passwordController,
               decoration: InputDecoration(
-                labelText: '密码',
+                labelText: AppStrings.tr('dev_password'),
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.lock_outline),
               ),
@@ -464,7 +468,7 @@ class DeveloperView extends ConsumerWidget {
             TextField(
               controller: notifier.mockNameController,
               decoration: InputDecoration(
-                labelText: '用户名 (注册时需要)',
+                labelText: AppStrings.tr('dev_username_register'),
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.person_outline),
               ),
@@ -488,7 +492,7 @@ class DeveloperView extends ConsumerWidget {
                             ),
                           )
                         : Icon(Icons.login),
-                    label: Text('登录'),
+                    label: Text(AppStrings.tr('dev_login')),
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
@@ -500,7 +504,7 @@ class DeveloperView extends ConsumerWidget {
                     onPressed:
                         state.isLoginLoading ? null : notifier.apiRegister,
                     icon: Icon(Icons.person_add),
-                    label: Text('注册'),
+                    label: Text(AppStrings.tr('dev_register')),
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
@@ -519,19 +523,19 @@ class DeveloperView extends ConsumerWidget {
                   onPressed:
                       state.isLoginLoading ? null : notifier.apiResetPassword,
                   icon: Icon(Icons.restore, size: 16.sp),
-                  label: Text('重置密码'),
+                  label: Text(AppStrings.tr('dev_reset_password')),
                 ),
                 OutlinedButton.icon(
                   onPressed:
                       state.isLoginLoading ? null : notifier.apiGetUserInfo,
                   icon: Icon(Icons.info_outline, size: 16.sp),
-                  label: Text('获取用户信息'),
+                  label: Text(AppStrings.tr('dev_get_user_info')),
                 ),
                 state.isLoggedIn
                     ? OutlinedButton.icon(
                         onPressed: notifier.logout,
                         icon: Icon(Icons.logout, size: 16.sp),
-                        label: Text('退出登录'),
+                        label: Text(AppStrings.tr('dev_logout')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.error,
                           side: BorderSide(color: AppColors.error),
@@ -568,7 +572,7 @@ class DeveloperView extends ConsumerWidget {
                   child: TextField(
                     controller: notifier.mockNameController,
                     decoration: InputDecoration(
-                      labelText: '用户名',
+                      labelText: AppStrings.tr('dev_username'),
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.person_outline),
                     ),
@@ -579,7 +583,7 @@ class DeveloperView extends ConsumerWidget {
                   child: TextField(
                     controller: notifier.mockEmailController,
                     decoration: InputDecoration(
-                      labelText: '邮箱',
+                      labelText: AppStrings.tr('login_email'),
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
@@ -597,7 +601,7 @@ class DeveloperView extends ConsumerWidget {
                   child: TextField(
                     controller: notifier.mockIdController,
                     decoration: InputDecoration(
-                      labelText: '用户ID',
+                      labelText: AppStrings.tr('dev_user_id'),
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.badge_outlined),
                     ),
@@ -607,10 +611,10 @@ class DeveloperView extends ConsumerWidget {
                 Expanded(
                   child: TextFormField(
                     decoration: InputDecoration(
-                      labelText: '用户等级',
+                      labelText: AppStrings.tr('dev_user_level'),
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.star_outline),
-                      hintText: '0=普通, 1=高级, 2=专业',
+                      hintText: AppStrings.tr('dev_user_level_hint'),
                     ),
                     keyboardType: TextInputType.number,
                     initialValue: state.mockUserLevel.toString(),
@@ -628,7 +632,7 @@ class DeveloperView extends ConsumerWidget {
             // 积分
             TextFormField(
               decoration: InputDecoration(
-                labelText: '积分',
+                labelText: AppStrings.tr('dev_credits'),
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.monetization_on_outlined),
               ),
@@ -648,7 +652,7 @@ class DeveloperView extends ConsumerWidget {
               child: ElevatedButton.icon(
                 onPressed: notifier.mockLogin,
                 icon: Icon(Icons.login),
-                label: Text('模拟登录'),
+                label: Text(AppStrings.tr('dev_mock_login')),
                 style: ElevatedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 12.h),
                 ),
@@ -693,7 +697,7 @@ class DeveloperView extends ConsumerWidget {
                       SizedBox(width: 8.w),
                       Expanded(
                         child: Text(
-                          '请先登录后再使用会员功能测试',
+                          AppStrings.tr('dev_login_first_membership'),
                           style: AppTextStyles.bodyMedium,
                         ),
                       ),
@@ -714,14 +718,14 @@ class DeveloperView extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '会员等级说明',
+                        AppStrings.tr('dev_membership_desc_title'),
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       SizedBox(height: 4.h),
                       Text(
-                        '普通用户: 基础功能\n高级用户: 无广告、高清下载\n专业用户: 所有高级功能 + 批量下载',
+                        AppStrings.tr('dev_membership_desc_body'),
                         style: AppTextStyles.bodySmall,
                       ),
                     ],
@@ -749,10 +753,10 @@ class DeveloperView extends ConsumerWidget {
                               size: 20.sp,
                             ),
                             SizedBox(width: 8.w),
-                            Text('高级用户'),
+                            Text(AppStrings.tr('dev_tier_premium')),
                           ],
                         ),
-                        subtitle: Text('无广告、高清下载'),
+                        subtitle: Text(AppStrings.tr('dev_tier_premium_desc')),
                         value: isPremium,
                         onChanged: (_) => notifier.togglePremiumUser(),
                         activeColor: AppColors.primary,
@@ -769,10 +773,10 @@ class DeveloperView extends ConsumerWidget {
                               size: 20.sp,
                             ),
                             SizedBox(width: 8.w),
-                            Text('专业用户'),
+                            Text(AppStrings.tr('dev_tier_pro')),
                           ],
                         ),
-                        subtitle: Text('所有高级功能 + 批量下载'),
+                        subtitle: Text(AppStrings.tr('dev_tier_pro_desc')),
                         value: isPro,
                         onChanged: (_) => notifier.toggleProUser(),
                         activeColor: AppColors.primary,

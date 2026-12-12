@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
+import '../../core/i18n/app_strings.dart';
+
 /// 视频处理进度类型
 enum VideoProcessingProgressType {
   idle,
@@ -36,6 +38,7 @@ abstract class VideoProcessingService {
   /// [options] 转换选项，如编码器、比特率、分辨率等
   /// [onProgress] 进度回调
   /// [onFailure] 失败回调
+  /// [cancellation] 完成时请求停止当前转换。
   /// 返回转换后的视频路径
   Future<String?> convertVideo(
     String sourcePath,
@@ -43,6 +46,7 @@ abstract class VideoProcessingService {
     Map<String, dynamic>? options,
     VideoProcessingProgressCallback? onProgress,
     VideoProcessingFailureCallback? onFailure,
+    Future<void>? cancellation,
   });
 
   /// 重编码视频
@@ -126,17 +130,17 @@ class VideoProcessingServiceFactory {
     // 根据平台返回不同的实现
     // 具体实现类将在各自的文件中定义
     if (kIsWeb) {
-      throw UnsupportedError('Web平台暂不支持视频处理');
+      throw UnsupportedError(AppStrings.tr('video_proc_web_unsupported'));
     } else if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isLinux) {
       // 使用FFmpeg实现
       // 这里会在FFmpeg实现类中导入
-      throw UnimplementedError('请导入FFmpeg实现类');
+      throw UnimplementedError(AppStrings.tr('video_proc_import_ffmpeg'));
     } else if (Platform.isWindows) {
       // 使用Windows实现
       // 这里会在Windows实现类中导入
-      throw UnimplementedError('请导入Windows实现类');
+      throw UnimplementedError(AppStrings.tr('video_proc_import_windows'));
     } else {
-      throw UnsupportedError('不支持的平台');
+      throw UnsupportedError(AppStrings.tr('video_proc_platform_unsupported'));
     }
   }
 }

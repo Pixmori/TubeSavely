@@ -48,9 +48,13 @@ class TranslationService {
 
   /// 支持的语言列表
   List<Map<String, dynamic>> get supportedLocales => [
-        {'name': '简体中文', 'locale': const Locale('zh', 'CN')},
         {'name': 'English', 'locale': const Locale('en', 'US')},
+        {'name': '简体中文', 'locale': const Locale('zh', 'CN')},
+        {'name': '繁體中文', 'locale': const Locale('zh', 'TW')},
         {'name': '日本語', 'locale': const Locale('ja', 'JP')},
         {'name': '한국어', 'locale': const Locale('ko', 'KR')},
+        {'name': 'Español', 'locale': const Locale('es', 'ES')},
+        {'name': 'Français', 'locale': const Locale('fr', 'FR')},
+        {'name': 'Deutsch', 'locale': const Locale('de', 'DE')},
       ];
 }

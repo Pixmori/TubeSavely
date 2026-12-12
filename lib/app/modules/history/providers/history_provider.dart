@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/video_model.dart';
@@ -13,12 +14,14 @@ class HistoryState {
   final bool isLoading;
   final bool isEditing;
   final List<String> selectedItems;
+  final String searchKeyword;
 
   const HistoryState({
     this.historyList = const [],
     this.isLoading = false,
     this.isEditing = false,
     this.selectedItems = const [],
+    this.searchKeyword = '',
   });
 
   HistoryState copyWith({
@@ -26,12 +29,14 @@ class HistoryState {
     bool? isLoading,
     bool? isEditing,
     List<String>? selectedItems,
+    String? searchKeyword,
   }) {
     return HistoryState(
       historyList: historyList ?? this.historyList,
       isLoading: isLoading ?? this.isLoading,
       isEditing: isEditing ?? this.isEditing,
       selectedItems: selectedItems ?? this.selectedItems,
+      searchKeyword: searchKeyword ?? this.searchKeyword,
     );
   }
 }
@@ -49,8 +54,14 @@ class HistoryNotifier extends Notifier<HistoryState> {
     return HistoryState(historyList: history);
   }
 
-  List<VideoModel> _fetchSortedHistory() {
-    final history = _videoRepository.getDownloadHistory();
+  List<VideoModel> _fetchSortedHistory([String keyword = '']) {
+    final lower = keyword.toLowerCase();
+    final history = _videoRepository.getDownloadHistory().where((video) {
+      return lower.isEmpty ||
+          video.title.toLowerCase().contains(lower) ||
+          (video.platform?.toLowerCase().contains(lower) ?? false) ||
+          (video.author?.toLowerCase().contains(lower) ?? false);
+    }).toList();
     history.sort((a, b) {
       if (a.createdAt == null || b.createdAt == null) return 0;
       return b.createdAt!.compareTo(a.createdAt!);
@@ -62,11 +73,11 @@ class HistoryNotifier extends Notifier<HistoryState> {
   void loadHistory() {
     try {
       state = state.copyWith(isLoading: true);
-      final history = _fetchSortedHistory();
+      final history = _fetchSortedHistory(state.searchKeyword);
       state = state.copyWith(historyList: history, isLoading: false);
     } catch (e) {
       Logger.e('加载历史记录时出错: $e');
-      Utils.showSnackbar('错误', '加载历史记录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('history_load_error', params: {'error': '$e'}), isError: true);
       state = state.copyWith(isLoading: false);
     }
   }
@@ -75,11 +86,12 @@ class HistoryNotifier extends Notifier<HistoryState> {
   Future<void> clearHistory() async {
     try {
       await _videoRepository.clearDownloadHistory();
+      if (!ref.mounted) return;
       state = state.copyWith(historyList: const [], selectedItems: const []);
-      Utils.showSnackbar('成功', '历史记录已清空');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('history_cleared'));
     } catch (e) {
       Logger.e('清空历史记录时出错: $e');
-      Utils.showSnackbar('错误', '清空历史记录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('history_clear_error', params: {'error': '$e'}), isError: true);
     }
   }
 
@@ -103,7 +115,7 @@ class HistoryNotifier extends Notifier<HistoryState> {
 
   // 切换选中状态
   void toggleSelectItem(VideoModel video) {
-    final videoId = video.id ?? video.url;
+    final videoId = video.url;
     final next = List<String>.from(state.selectedItems);
     if (next.contains(videoId)) {
       next.remove(videoId);
@@ -115,7 +127,7 @@ class HistoryNotifier extends Notifier<HistoryState> {
 
   // 是否选中
   bool isSelected(VideoModel video) {
-    final videoId = video.id ?? video.url;
+    final videoId = video.url;
     return state.selectedItems.contains(videoId);
   }
 
@@ -126,7 +138,7 @@ class HistoryNotifier extends Notifier<HistoryState> {
     } else {
       state = state.copyWith(
         selectedItems:
-            state.historyList.map((v) => v.id ?? v.url).toList(growable: false),
+            state.historyList.map((v) => v.url).toList(growable: false),
       );
     }
   }
@@ -136,49 +148,31 @@ class HistoryNotifier extends Notifier<HistoryState> {
     if (state.selectedItems.isEmpty) return;
 
     try {
-      final remainingItems = state.historyList.where((video) {
-        final videoId = video.id ?? video.url;
-        return !state.selectedItems.contains(videoId);
-      }).toList();
-
-      await _storageProvider.saveDownloadHistory(remainingItems);
+      await _storageProvider.removeFromDownloadHistory(state.selectedItems.toSet());
+      if (!ref.mounted) return;
       state = state.copyWith(
-        historyList: remainingItems,
+        historyList: _fetchSortedHistory(state.searchKeyword),
         selectedItems: const [],
       );
 
-      Utils.showSnackbar('成功', '已删除选中的历史记录');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('history_deleted_selected'));
     } catch (e) {
       Logger.e('删除历史记录时出错: $e');
-      Utils.showSnackbar('错误', '删除历史记录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('history_delete_error', params: {'error': '$e'}), isError: true);
     }
   }
 
   // 搜索历史记录
   void searchHistory(String keyword) {
-    if (keyword.isEmpty) {
-      loadHistory();
-      return;
-    }
-
     try {
-      final allHistory = _videoRepository.getDownloadHistory();
-      final lower = keyword.toLowerCase();
-      final filteredHistory = allHistory.where((video) {
-        return video.title.toLowerCase().contains(lower) ||
-            (video.platform?.toLowerCase().contains(lower) ?? false) ||
-            (video.author?.toLowerCase().contains(lower) ?? false);
-      }).toList();
-
-      filteredHistory.sort((a, b) {
-        if (a.createdAt == null || b.createdAt == null) return 0;
-        return b.createdAt!.compareTo(a.createdAt!);
-      });
-
-      state = state.copyWith(historyList: filteredHistory);
+      state = state.copyWith(
+        searchKeyword: keyword,
+        historyList: _fetchSortedHistory(keyword),
+        selectedItems: const [],
+      );
     } catch (e) {
       Logger.e('搜索历史记录时出错: $e');
-      Utils.showSnackbar('错误', '搜索历史记录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('history_search_error', params: {'error': '$e'}), isError: true);
     }
   }
 }

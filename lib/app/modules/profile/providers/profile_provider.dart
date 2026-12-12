@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
@@ -94,16 +95,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
   void logout() {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
-        title: const Text(
-          '确认退出',
-          style: TextStyle(
+        title: Text(
+          AppStrings.tr('profile_logout_confirm_title'),
+          style: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        content: const Text(
-          '您确定要退出登录吗？退出后需要重新登录才能解析和下载视频。',
-          style: TextStyle(fontSize: 14),
+        content: Text(
+          AppStrings.tr('profile_logout_confirm_msg'),
+          style: const TextStyle(fontSize: 14),
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -114,7 +115,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
             ),
-            child: const Text('取消'),
+            child: Text(AppStrings.tr('cancel')),
           ),
           TextButton(
             onPressed: () {
@@ -124,7 +125,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
             style: TextButton.styleFrom(
               foregroundColor: Colors.red,
             ),
-            child: const Text('确定退出'),
+            child: Text(AppStrings.tr('profile_logout_confirm_btn')),
           ),
         ],
       ),
@@ -135,10 +136,10 @@ class ProfileNotifier extends Notifier<ProfileState> {
     try {
       state = state.copyWith(isLoading: true);
       await _userService.logout();
-      Utils.showSnackbar('成功', '已退出登录');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('logout_success'));
     } catch (e) {
       Logger.e('Logout error: $e');
-      Utils.showSnackbar('错误', '退出登录时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('profile_logout_error', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -150,10 +151,10 @@ class ProfileNotifier extends Notifier<ProfileState> {
     try {
       state = state.copyWith(isLoading: true);
       await _userService.getUserInfo();
-      Utils.showSnackbar('成功', '已刷新用户信息');
+      Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('profile_refreshed'));
     } catch (e) {
       Logger.e('Refresh user info error: $e');
-      Utils.showSnackbar('错误', '刷新用户信息时出错: $e', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('profile_refresh_error', params: {'error': '$e'}), isError: true);
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -164,7 +165,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.SETTINGS);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到设置页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_settings'), isError: true);
     }
   }
 
@@ -180,7 +181,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
         AppNavigator.toNamed(Routes.HISTORY);
       } catch (e2) {
         Logger.e('Secondary navigation error: $e2');
-        Utils.showSnackbar('错误', '导航到历史记录页面失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_history'), isError: true);
       }
     }
   }
@@ -197,7 +198,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
         AppNavigator.toNamed(Routes.TASKS);
       } catch (e2) {
         Logger.e('Secondary navigation error: $e2');
-        Utils.showSnackbar('错误', '导航到下载任务页面失败', isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_tasks'), isError: true);
       }
     }
   }
@@ -207,7 +208,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.FAVORITES);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到收藏页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_favorites'), isError: true);
     }
   }
 
@@ -216,7 +217,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.CONVERT);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到格式转换页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_convert'), isError: true);
     }
   }
 
@@ -225,7 +226,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.COMPRESS);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到视频压缩页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_compress'), isError: true);
     }
   }
 
@@ -234,7 +235,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.MORE);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到更多页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_more'), isError: true);
     }
   }
 
@@ -243,7 +244,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       AppNavigator.toNamed(Routes.DEVELOPER);
     } catch (e) {
       Logger.e('Navigation error: $e');
-      Utils.showSnackbar('错误', '导航到开发者测试页面失败', isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('nav_failed_dev'), isError: true);
     }
   }
 
@@ -253,7 +254,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
   String getRegistrationDate() {
     if (state.user == null || state.user!.createdAt == null) {
-      return '未知';
+      return AppStrings.tr('unknown');
     }
     final createdAt = state.user!.createdAt!;
     return '${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}';

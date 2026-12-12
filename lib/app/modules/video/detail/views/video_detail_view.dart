@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../data/models/video_model.dart';
 import '../../../../routes/app_routes.dart';
@@ -68,15 +69,15 @@ class _VideoDetailViewState extends State<VideoDetailView> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('视频详情'),
+        title: Text(AppStrings.tr('detail_title')),
         actions: [
           IconButton(
-            tooltip: '分享',
+            tooltip: AppStrings.tr('share'),
             icon: const Icon(Icons.ios_share_rounded, size: 20),
             onPressed: controller.shareVideo,
           ),
           IconButton(
-            tooltip: favored ? '取消收藏' : '收藏',
+            tooltip: favored ? AppStrings.tr('favorite_remove') : AppStrings.tr('favorite_add'),
             icon: Icon(
               favored
                   ? Icons.bookmark_rounded
@@ -91,7 +92,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
       body: video == null
           ? Center(
               child: Text(
-                '暂无视频信息',
+                AppStrings.tr('detail_no_video_info'),
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: context.appTextSecondary,
                 ),
@@ -394,7 +395,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '正在解析可用画质与播放流...',
+                    AppStrings.tr('detail_parsing_streams'),
                     style: AppTextStyles.labelSmall.copyWith(
                       color: AppColors.primary,
                     ),
@@ -403,7 +404,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
               ),
             ),
           Text(
-            '清晰度',
+            AppStrings.tr('detail_resolution'),
             style: AppTextStyles.titleSmall.copyWith(
               color: context.appTextPrimary,
               fontWeight: FontWeight.w600,
@@ -425,7 +426,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            '封装格式',
+            AppStrings.tr('ws_meta_format'),
             style: AppTextStyles.titleSmall.copyWith(
               color: context.appTextPrimary,
               fontWeight: FontWeight.w600,
@@ -457,8 +458,6 @@ class _VideoDetailViewState extends State<VideoDetailView> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return InkWell(
       onTap: onTap,
@@ -509,7 +508,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
         child: Row(
           children: [
             IconButton.outlined(
-              tooltip: '格式转换',
+              tooltip: AppStrings.tr('detail_format_convert'),
               onPressed: () => AppNavigator.toNamed(Routes.CONVERT),
               icon: const Icon(Icons.swap_horiz_rounded, size: 20),
               style: IconButton.styleFrom(
@@ -528,8 +527,8 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                 return StudioPrimaryButton(
                   height: 46,
                   label: controller.isDownloading
-                      ? '正在加入队列...'
-                      : '下载 · $f · $q',
+                      ? AppStrings.tr('detail_adding_queue')
+                      : AppStrings.tr('detail_download_btn', params: {'format': f, 'quality': q}),
                   icon: Icons.download_rounded,
                   isLoading: controller.isDownloading,
                   onPressed: controller.downloadVideo,

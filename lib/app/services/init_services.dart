@@ -1,23 +1,39 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../core/i18n/locale_provider.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart';
-import '../core/theme/theme_provider.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
 import 'theme_service.dart';
 import 'translation_service.dart';
 
-final Completer<void> _servicesReadyCompleter = Completer<void>();
+Future<void>? _storageInitialization;
+Future<void>? _businessInitialization;
 
-/// 提供给 Splash 或其它页面的异步初始化就绪信号
-Future<void> get servicesReady => _servicesReadyCompleter.future;
+Future<void> get servicesReady => initAsyncServices();
 
-bool _isAsyncInitialized = false;
+Future<void> initializeStorage() {
+  return _storageInitialization ??= _initializeStorage().catchError(
+    (Object error, StackTrace stack) {
+      _storageInitialization = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
+}
+
+Future<void> _initializeStorage() async {
+  final storage = appProviderContainer.read(storageProvider);
+  await storage.init();
+  await storage.migrateLegacyGetStorageIfNeeded();
+  await ThemeService.to.init();
+  final savedLocale = TranslationService(storageProvider: storage).locale;
+  if (savedLocale != null) {
+    appProviderContainer.read(localeProvider.notifier).setLocale(savedLocale);
+  }
+}
 
 /// 阶段一：极速注册核心基础服务（0ms 同步，不阻塞 runApp，避免首帧黑屏）
 Future<void> initCoreServices() async {
@@ -29,34 +45,15 @@ Future<void> initCoreServices() async {
 
 /// 阶段二：后台并行初始化所有重型服务与仓库（不阻塞首帧渲染）
 Future<void> initAsyncServices() async {
-  if (_isAsyncInitialized) return;
-  _isAsyncInitialized = true;
+  await initializeStorage();
+  await (_businessInitialization ??= _initializeBusinessServices());
+}
 
+Future<void> _initializeBusinessServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
-    final storage = appProviderContainer.read(storageProvider);
-
-    // 优先初始化存储与系统代理（已在 Splash 首帧呈现后执行）
-    await Future.wait([
-      SystemProxy.initialize(),
-      () async {
-        await storage.init();
-        await ThemeService.to.init();
-        if (ThemeService.to.themeMode.value != ThemeMode.system) {
-          appProviderContainer
-              .read(themeModeProvider.notifier)
-              .setThemeMode(ThemeService.to.themeMode.value);
-        }
-        final savedLocale = TranslationService(storageProvider: storage).locale;
-        if (savedLocale != null) {
-          appProviderContainer
-              .read(localeProvider.notifier)
-              .setLocale(savedLocale);
-        }
-      }(),
-    ]);
-
+    await SystemProxy.initialize();
     const initTimeout = Duration(seconds: 5);
 
     // 并行组 1：播放器与 MediaKit
@@ -120,26 +117,13 @@ Future<void> initAsyncServices() async {
     Logger.i('所有后台业务服务已就绪');
   } catch (e) {
     Logger.e('后台服务初始化异常: $e');
-  } finally {
-    if (!_servicesReadyCompleter.isCompleted) {
-      _servicesReadyCompleter.complete();
-    }
-
-    // 延迟到首页呈现后再尝试一次性迁移旧 GetStorage.gs 数据，避免启动阶段弹出目录权限提示
-    unawaited(
-      Future<void>.delayed(const Duration(seconds: 1), () async {
-        try {
-          await appProviderContainer
-              .read(storageProvider)
-              .migrateLegacyGetStorageIfNeeded();
-        } catch (_) {}
-      }),
-    );
   }
 }
 
 /// 统一入口：全端非阻塞快速启动，立即呈现启动页后再在后台并行加载服务
 Future<void> initServices() async {
   await initCoreServices();
-  unawaited(initAsyncServices());
+  unawaited(initAsyncServices().catchError((Object error) {
+    Logger.e('本地存储初始化失败: $error');
+  }));
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../core/platform/app_platform.dart';
 import '../../../routes/app_routes.dart';
@@ -13,7 +14,14 @@ import '../../../utils/logger.dart';
 
 /// 启动页视图 (Studio Obsidian，与原生 launch_background 无缝衔接)
 class SplashView extends StatefulWidget {
-  const SplashView({super.key});
+  const SplashView({
+    super.key,
+    this.prepareStorage = initializeStorage,
+    this.prepareServices = initAsyncServices,
+  });
+
+  final Future<void> Function() prepareStorage;
+  final Future<void> Function() prepareServices;
 
   @override
   State<SplashView> createState() => _SplashViewState();
@@ -23,6 +31,7 @@ class _SplashViewState extends State<SplashView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animationController;
   late final Animation<double> _animation;
+  bool _storageError = false;
 
   @override
   void initState() {
@@ -40,21 +49,25 @@ class _SplashViewState extends State<SplashView>
   }
 
   Future<void> _startStartupFlow() async {
+    if (_storageError) setState(() => _storageError = false);
     try {
       await Future.wait([
         Future.delayed(const Duration(milliseconds: 800)),
-        servicesReady.timeout(
-          const Duration(seconds: 10),
-          onTimeout: () {
-            Logger.w('后台服务初始化已达安全超时上限，立即放行跳转主页');
-          },
-        ),
+        widget.prepareStorage().timeout(const Duration(seconds: 10)),
       ]);
     } catch (e) {
-      Logger.e('Splash 等待过程出现异常: $e');
-    } finally {
-      _navigateToHome();
+      Logger.e('Splash 本地存储初始化未完成: $e');
+      if (mounted) setState(() => _storageError = true);
+      return;
     }
+    if (!mounted) return;
+
+    try {
+      await widget.prepareServices().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      Logger.w('Splash 后台服务初始化未完成: $e');
+    }
+    _navigateToHome();
   }
 
   void _navigateToHome() {
@@ -82,8 +95,11 @@ class _SplashViewState extends State<SplashView>
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = context.isDarkMode;
+
     return Scaffold(
-      backgroundColor: AppColorTokens.dark.background,
+      backgroundColor: colors.background,
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -92,8 +108,8 @@ class _SplashViewState extends State<SplashView>
             center: const Alignment(0, -0.15),
             radius: 0.9,
             colors: [
-              AppColors.primary.withValues(alpha: 0.15),
-              AppColorTokens.dark.background,
+              AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.08),
+              colors.background,
             ],
           ),
         ),
@@ -109,10 +125,21 @@ class _SplashViewState extends State<SplashView>
                     width: 104,
                     height: 104,
                     decoration: BoxDecoration(
+                      color: isDark ? null : colors.surface,
                       borderRadius: BorderRadius.circular(24),
-                      boxShadow: AppSpacing.shadowPrimaryGlow,
+                      boxShadow: isDark
+                          ? AppSpacing.shadowPrimaryGlow
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 24,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : colors.border,
                         width: 1,
                       ),
                     ),
@@ -132,7 +159,7 @@ class _SplashViewState extends State<SplashView>
                 child: Text(
                   'TubeSavely',
                   style: AppTextStyles.headlineMedium.copyWith(
-                    color: AppColorTokens.dark.textPrimary,
+                    color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.5,
                   ),
@@ -142,21 +169,38 @@ class _SplashViewState extends State<SplashView>
               FadeTransition(
                 opacity: _animation,
                 child: Text(
-                  '媒体解析与下载工作台',
+                  AppStrings.tr('home_subtitle'),
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColorTokens.dark.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ),
               const SizedBox(height: 48),
-              const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+              if (_storageError) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    AppStrings.tr('startup_storage_error'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () {
+                    if (_storageError) _startStartupFlow();
+                  },
+                  child: Text(AppStrings.tr('retry')),
+                ),
+              ] else
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                  ),
+                ),
             ],
           ),
         ),

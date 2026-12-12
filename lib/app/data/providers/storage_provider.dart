@@ -19,8 +19,22 @@ class StorageProvider {
   static const String _legacyMigratedKey = 'legacy_gs_migrated_v1';
 
   SharedPreferences? _prefs;
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage(
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
   Future<void>? _initFuture;
+  Future<void>? _legacyMigration;
+  final Map<String, Future<void>> _pendingWrites = {};
+
+  Future<void> _serializeWrite(String key, Future<void> Function() action) {
+    final previous = _pendingWrites[key] ?? Future<void>.value();
+    final write = previous.then((_) => action());
+    final tail = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _pendingWrites[key] = tail;
+    return write.whenComplete(() {
+      if (identical(_pendingWrites[key], tail)) _pendingWrites.remove(key);
+    });
+  }
 
   /// 初始化并预加载 SharedPreferences 实例（可安全重复调用）。
   Future<void> init({SharedPreferences? prefs}) async {
@@ -29,10 +43,15 @@ class StorageProvider {
       return;
     }
     if (_prefs != null) return;
-    _initFuture ??= () async {
+    final pending = _initFuture ??= () async {
       _prefs = await SharedPreferences.getInstance();
     }();
-    await _initFuture;
+    try {
+      await pending;
+    } catch (_) {
+      if (identical(_initFuture, pending)) _initFuture = null;
+      rethrow;
+    }
   }
 
   Future<SharedPreferences> _ensurePrefs() async {
@@ -43,23 +62,20 @@ class StorageProvider {
 
   /// 一次性迁移旧版 GetStorage.gs 数据到 SharedPreferences。
   ///
-  /// 仅在未迁移过且关键业务键为空时尝试读取旧文件，避免重复触发桌面端目录权限提示。
-  Future<void> migrateLegacyGetStorageIfNeeded({String? legacyFilePath}) async {
+  /// 保留已写入的新值，补齐旧版数据中仍缺失的键。
+  Future<void> migrateLegacyGetStorageIfNeeded({String? legacyFilePath}) {
+    return _legacyMigration ??= _migrateLegacyGetStorage(legacyFilePath)
+        .whenComplete(() {
+          _legacyMigration = null;
+        });
+  }
+
+  Future<void> _migrateLegacyGetStorage(String? legacyFilePath) async {
+    final prefs = await _ensurePrefs();
+    if (prefs.getBool(_legacyMigratedKey) == true) return;
+
     try {
-      final prefs = await _ensurePrefs();
-      if (prefs.getBool(_legacyMigratedKey) == true) return;
-
-      final hasExistingData = prefs.containsKey(Constants.STORAGE_SETTINGS) ||
-          prefs.containsKey(Constants.STORAGE_DOWNLOAD_HISTORY) ||
-          prefs.containsKey(Constants.STORAGE_USER_INFO) ||
-          prefs.containsKey(Constants.STORAGE_THEME_KEY) ||
-          prefs.containsKey('locale');
-      if (hasExistingData) {
-        await prefs.setBool(_legacyMigratedKey, true);
-        return;
-      }
-
-      File? legacyFile;
+      final File legacyFile;
       if (legacyFilePath != null && legacyFilePath.isNotEmpty) {
         legacyFile = File(legacyFilePath);
       } else {
@@ -67,39 +83,43 @@ class StorageProvider {
         legacyFile = File('${docsDir.path}/GetStorage.gs');
       }
 
-      if (!await legacyFile.exists()) {
-        await prefs.setBool(_legacyMigratedKey, true);
-        return;
+      final rawContent = await legacyFile.exists()
+          ? await legacyFile.readAsString()
+          : '';
+      final decoded = rawContent.trim().isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(rawContent);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Invalid legacy storage data');
       }
-
-      final rawContent = await legacyFile.readAsString();
-      if (rawContent.trim().isEmpty) {
-        await prefs.setBool(_legacyMigratedKey, true);
-        return;
-      }
-
-      final decoded = jsonDecode(rawContent);
-      if (decoded is Map<String, dynamic>) {
-        for (final entry in decoded.entries) {
-          if (entry.key == Constants.STORAGE_USER_TOKEN &&
-              entry.value is String &&
-              (entry.value as String).isNotEmpty) {
-            final existingToken =
-                await _secureStorage.read(key: Constants.STORAGE_USER_TOKEN);
-            if (existingToken == null || existingToken.isEmpty) {
-              await _secureStorage.write(
-                key: Constants.STORAGE_USER_TOKEN,
-                value: entry.value as String,
-              );
-            }
-            continue;
+      for (final entry in decoded.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (key == _legacyMigratedKey || value == null) continue;
+        if (key == Constants.STORAGE_USER_TOKEN) {
+          if (value is String &&
+              value.isNotEmpty &&
+              await getUserToken() == null) {
+            await saveUserToken(value);
           }
-          await saveData(entry.key, entry.value);
+          continue;
+        }
+        if (prefs.containsKey(key)) continue;
+        if (!await _writeData(prefs, key, value)) {
+          throw StateError('Could not migrate preference $key');
         }
       }
-      await prefs.setBool(_legacyMigratedKey, true);
+      if (!await prefs.setBool(_legacyMigratedKey, true)) {
+        throw StateError('Could not record legacy migration completion');
+      }
     } catch (e) {
+      // SharedPreferences updates its cache before the platform write completes.
       Logger.w('Legacy GetStorage migration skipped: $e');
+      try {
+        await prefs.reload();
+      } catch (reloadError) {
+        Logger.w('Could not reload preferences after migration: $reloadError');
+      }
     }
   }
 
@@ -157,7 +177,11 @@ class StorageProvider {
   }
 
   // 下载历史
-  Future<void> saveDownloadHistory(List<VideoModel> videos) async {
+  Future<void> saveDownloadHistory(List<VideoModel> videos) =>
+      _serializeWrite(Constants.STORAGE_DOWNLOAD_HISTORY,
+          () => _saveDownloadHistory(videos));
+
+  Future<void> _saveDownloadHistory(List<VideoModel> videos) async {
     final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         videos.map((video) => video.toJson()).toList();
@@ -167,13 +191,21 @@ class StorageProvider {
     );
   }
 
-  Future<void> addToDownloadHistory(VideoModel video) async {
-    final List<VideoModel> history = getDownloadHistory();
-    if (!history.any((v) => v.url == video.url)) {
-      history.add(video);
-      await saveDownloadHistory(history);
-    }
-  }
+  Future<void> addToDownloadHistory(VideoModel video) =>
+      _serializeWrite(Constants.STORAGE_DOWNLOAD_HISTORY, () async {
+        await _ensurePrefs();
+        final history = getDownloadHistory();
+        if (history.any((item) => item.url == video.url)) return;
+        await _saveDownloadHistory([...history, video]);
+      });
+
+  Future<void> removeFromDownloadHistory(Set<String> urls) =>
+      _serializeWrite(Constants.STORAGE_DOWNLOAD_HISTORY, () async {
+        await _ensurePrefs();
+        final history = getDownloadHistory();
+        history.removeWhere((video) => urls.contains(video.url));
+        await _saveDownloadHistory(history);
+      });
 
   List<VideoModel> getDownloadHistory() {
     final historyJson = _prefs?.getString(Constants.STORAGE_DOWNLOAD_HISTORY);
@@ -186,10 +218,11 @@ class StorageProvider {
     }
   }
 
-  Future<void> clearDownloadHistory() async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(Constants.STORAGE_DOWNLOAD_HISTORY);
-  }
+  Future<void> clearDownloadHistory() =>
+      _serializeWrite(Constants.STORAGE_DOWNLOAD_HISTORY, () async {
+        final prefs = await _ensurePrefs();
+        await prefs.remove(Constants.STORAGE_DOWNLOAD_HISTORY);
+      });
 
   // 下载任务
   Future<void> saveDownloadTasks(List<DownloadTaskModel> tasks) async {
@@ -407,20 +440,24 @@ class StorageProvider {
   // 通用方法
   Future<void> saveData(String key, dynamic value) async {
     final prefs = await _ensurePrefs();
+    await _writeData(prefs, key, value);
+  }
+
+  Future<bool> _writeData(SharedPreferences prefs, String key, dynamic value) {
     if (value == null) {
-      await prefs.remove(key);
+      return prefs.remove(key);
     } else if (value is String) {
-      await prefs.setString(key, value);
+      return prefs.setString(key, value);
     } else if (value is int) {
-      await prefs.setInt(key, value);
+      return prefs.setInt(key, value);
     } else if (value is double) {
-      await prefs.setDouble(key, value);
+      return prefs.setDouble(key, value);
     } else if (value is bool) {
-      await prefs.setBool(key, value);
+      return prefs.setBool(key, value);
     } else if (value is List<String>) {
-      await prefs.setStringList(key, value);
+      return prefs.setStringList(key, value);
     } else {
-      await prefs.setString(key, jsonEncode(value));
+      return prefs.setString(key, jsonEncode(value));
     }
   }
 
@@ -452,7 +489,11 @@ class StorageProvider {
   }
 
   // 视频转换任务
-  Future<void> saveConversionTasks(List<ConversionTask> tasks) async {
+  Future<void> saveConversionTasks(List<ConversionTask> tasks) =>
+      _serializeWrite(Constants.STORAGE_CONVERSION_TASKS,
+          () => _saveConversionTasks(tasks));
+
+  Future<void> _saveConversionTasks(List<ConversionTask> tasks) async {
     final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         tasks.map((task) => task.toJson()).toList();
@@ -462,26 +503,29 @@ class StorageProvider {
     );
   }
 
-  Future<void> addConversionTask(ConversionTask task) async {
-    final List<ConversionTask> tasks = getConversionTasks();
-    tasks.add(task);
-    await saveConversionTasks(tasks);
-  }
+  Future<void> addConversionTask(ConversionTask task) =>
+      _serializeWrite(Constants.STORAGE_CONVERSION_TASKS, () async {
+        await _ensurePrefs();
+        await _saveConversionTasks([...getConversionTasks(), task]);
+      });
 
-  Future<void> updateConversionTask(ConversionTask task) async {
-    final List<ConversionTask> tasks = getConversionTasks();
-    final index = tasks.indexWhere((t) => t.id == task.id);
-    if (index != -1) {
-      tasks[index] = task;
-      await saveConversionTasks(tasks);
-    }
-  }
+  Future<void> updateConversionTask(ConversionTask task) =>
+      _serializeWrite(Constants.STORAGE_CONVERSION_TASKS, () async {
+        await _ensurePrefs();
+        final tasks = getConversionTasks();
+        final index = tasks.indexWhere((t) => t.id == task.id);
+        if (index == -1) return;
+        tasks[index] = task;
+        await _saveConversionTasks(tasks);
+      });
 
-  Future<void> removeConversionTask(String taskId) async {
-    final List<ConversionTask> tasks = getConversionTasks();
-    tasks.removeWhere((task) => task.id == taskId);
-    await saveConversionTasks(tasks);
-  }
+  Future<void> removeConversionTask(String taskId) =>
+      _serializeWrite(Constants.STORAGE_CONVERSION_TASKS, () async {
+        await _ensurePrefs();
+        final tasks = getConversionTasks();
+        tasks.removeWhere((task) => task.id == taskId);
+        await _saveConversionTasks(tasks);
+      });
 
   List<ConversionTask> getConversionTasks() {
     final tasksJson = _prefs?.getString(Constants.STORAGE_CONVERSION_TASKS);
