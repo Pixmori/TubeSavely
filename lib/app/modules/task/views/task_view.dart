@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../controllers/task_controller.dart';
+import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/task_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -247,9 +248,9 @@ class TaskView extends GetView<TaskController> {
 
   /// 显示任务详情
   void _showTaskDetail(TaskModel task) {
-    Get.dialog(
-      AlertDialog(
-        title: Text('任务详情'),
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('任务详情'),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,16 +273,16 @@ class TaskView extends GetView<TaskController> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
           ),
           if (task.canCancel)
             TextButton(
               onPressed: () {
-                Get.back();
+                Navigator.of(dialogContext).pop();
                 _cancelTask(task);
               },
-              child: Text('取消任务'),
+              child: const Text('取消任务'),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.error,
               ),
@@ -293,18 +294,18 @@ class TaskView extends GetView<TaskController> {
 
   /// 取消任务
   void _cancelTask(TaskModel task) {
-    Get.dialog(
-      AlertDialog(
-        title: Text('取消任务'),
-        content: Text('确定要取消该任务吗？此操作不可撤销。'),
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('取消任务'),
+        content: const Text('确定要取消该任务吗？此操作不可撤销。'),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
-            child: Text('取消'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
           ),
           TextButton(
             onPressed: () async {
-              Get.back();
+              Navigator.of(dialogContext).pop();
               final success = await controller.cancelTask(task.id!);
               if (success) {
                 Utils.showSnackbar('成功', '任务已取消');
@@ -312,7 +313,7 @@ class TaskView extends GetView<TaskController> {
                 Utils.showSnackbar('失败', '取消任务失败，请稍后重试', isError: true);
               }
             },
-            child: Text('确定'),
+            child: const Text('确定'),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.error,
             ),
@@ -324,31 +325,31 @@ class TaskView extends GetView<TaskController> {
 
   /// 显示筛选对话框
   void _showFilterDialog() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('筛选任务'),
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('筛选任务'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('全部任务'),
+              title: const Text('全部任务'),
               onTap: () {
                 controller.filterByTaskType(null);
-                Get.back();
+                Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: Text('转换任务'),
+              title: const Text('转换任务'),
               onTap: () {
                 controller.filterByTaskType(TaskType.convert);
-                Get.back();
+                Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: Text('生成任务'),
+              title: const Text('生成任务'),
               onTap: () {
                 controller.filterByTaskType(TaskType.generate);
-                Get.back();
+                Navigator.of(dialogContext).pop();
               },
             ),
           ],

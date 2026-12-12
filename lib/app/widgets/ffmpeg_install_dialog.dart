@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/navigation/app_navigator.dart';
 import '../services/video_processing/ffmpeg_installer_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -12,8 +13,8 @@ class FFmpegInstallDialog extends StatefulWidget {
 
   /// 快速弹出安装引导对话框
   static Future<bool> show() async {
-    final result = await Get.dialog<bool>(
-      const FFmpegInstallDialog(),
+    final result = await AppNavigator.showAppDialog<bool>(
+      builder: (_) => const FFmpegInstallDialog(),
       barrierDismissible: false,
     );
     return result == true;
@@ -80,7 +81,7 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
 
       if (success) {
         Future.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) Get.back(result: true);
+          if (mounted) Navigator.of(context).pop(true);
         });
       }
     }
@@ -135,12 +136,12 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
       actions: [
         if (!_isInstalling)
           TextButton(
-            onPressed: () => Get.back(result: false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: Text('cancel'.tr),
           ),
         if (_status == FFmpegInstallStatus.installed)
           ElevatedButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.of(context).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,

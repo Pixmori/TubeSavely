@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
+import '../../../core/navigation/app_navigator.dart';
 import '../../../routes/app_pages.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
@@ -221,19 +222,19 @@ class MoreController extends GetxController {
       }
 
       // 仍失败时再引导前往 Releases 页面查看
-      Get.dialog(
-        AlertDialog(
+      AppNavigator.showAppDialog<void>(
+        builder: (dialogContext) => AlertDialog(
           title: const Text('检查更新'),
           content: Text(
               '暂时无法自动获取远程版本信息（HTTP ${res.statusCode}），当前版本 v${version.value}，可前往 GitHub Releases 查看最新发布。'),
           actions: [
             TextButton(
-              onPressed: () => Get.back(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('关闭'),
             ),
             ElevatedButton(
               onPressed: () {
-                Get.back();
+                Navigator.of(dialogContext).pop();
                 launchUrl(releasesUrl);
               },
               child: const Text('前往 Releases'),
@@ -312,8 +313,8 @@ class MoreController extends GetxController {
   }) {
     final current = version.value.isNotEmpty ? version.value : '1.1.0';
     if (remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0) {
-      Get.dialog(
-        AlertDialog(
+      AppNavigator.showAppDialog<void>(
+        builder: (dialogContext) => AlertDialog(
           title: Text('发现新版本 $remoteTag'),
           content: SingleChildScrollView(
             child: Column(
@@ -331,12 +332,12 @@ class MoreController extends GetxController {
           ),
           actions: [
             TextButton(
-              onPressed: () => Get.back(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('稍后'),
             ),
             ElevatedButton(
               onPressed: () {
-                Get.back();
+                Navigator.of(dialogContext).pop();
                 launchUrl(downloadUrl);
               },
               child: const Text('前往下载'),
@@ -449,22 +450,22 @@ class MoreController extends GetxController {
 
   // 评分应用
   void rateApp() {
-    Get.dialog(
-      AlertDialog(
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('支持 TubeSavely'),
         content: const Text(
             '如果您觉得 TubeSavely 好用，欢迎前往 GitHub 为我们点亮 Star，或通过意见反馈提出宝贵建议！'),
         actions: [
           TextButton(
             onPressed: () {
-              Get.back();
+              Navigator.of(dialogContext).pop();
               Get.toNamed(Routes.FEEDBACK);
             },
             child: const Text('意见反馈'),
           ),
           ElevatedButton(
             onPressed: () {
-              Get.back();
+              Navigator.of(dialogContext).pop();
               launchUrl(githubUrl);
             },
             child: const Text('前往 GitHub'),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:get/get.dart';
+import '../../core/platform/app_platform.dart';
 import '../../utils/constants.dart';
 import '../../utils/logger.dart';
 import '../models/api_response_model.dart';
@@ -39,7 +40,7 @@ class ApiProvider extends GetConnect {
       if (_unauthorizedHandler != null) {
         await _unauthorizedHandler!();
       }
-      if (GetPlatform.isMobile) {
+      if (AppPlatform.isMobile) {
         final currentRoute = Get.currentRoute;
         if (currentRoute != '/splash' && currentRoute.isNotEmpty) {
           Get.offAllNamed('/login');

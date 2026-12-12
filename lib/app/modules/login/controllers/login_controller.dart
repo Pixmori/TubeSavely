@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import '../../../core/navigation/app_navigator.dart';
+import '../../../core/utils/app_validators.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
@@ -84,7 +86,7 @@ class LoginController extends GetxController {
   /// 验证邮箱
   void _validateEmail() {
     final email = emailController.text.trim();
-    isEmailValid.value = GetUtils.isEmail(email);
+    isEmailValid.value = AppValidators.isEmail(email);
   }
 
   /// 验证密码
@@ -176,14 +178,14 @@ class LoginController extends GetxController {
   /// 忘记密码
   void forgotPassword() {
     // 显示忘记密码对话框
-    Get.dialog(
-      AlertDialog(
-        title: Text('忘记密码', style: TextStyle(fontWeight: FontWeight.bold)),
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('忘记密码', style: TextStyle(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('请输入您的注册邮箱，我们将向您发送重置密码的链接'),
-            SizedBox(height: 16),
+            const Text('请输入您的注册邮箱，我们将向您发送重置密码的链接'),
+            const SizedBox(height: 16),
             TextField(
               controller: emailController,
               decoration: InputDecoration(
@@ -193,7 +195,7 @@ class LoginController extends GetxController {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 filled: true,
-                fillColor: Get.theme.colorScheme.surface,
+                fillColor: Theme.of(dialogContext).colorScheme.surface,
               ),
               keyboardType: TextInputType.emailAddress,
             ),
@@ -204,22 +206,22 @@ class LoginController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             style: TextButton.styleFrom(
-              foregroundColor: Get.theme.colorScheme.onSurface,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onSurface,
             ),
-            child: Text('取消'),
+            child: const Text('取消'),
           ),
           ElevatedButton(
             onPressed: () => _sendResetPasswordEmail(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Get.theme.colorScheme.primary,
-              foregroundColor: Get.theme.colorScheme.onPrimary,
+              backgroundColor: Theme.of(dialogContext).colorScheme.primary,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onPrimary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text('发送'),
+            child: const Text('发送'),
           ),
         ],
       ),
@@ -235,13 +237,13 @@ class LoginController extends GetxController {
         return;
       }
 
-      if (!GetUtils.isEmail(emailController.text)) {
+      if (!AppValidators.isEmail(emailController.text)) {
         Utils.showSnackbar('错误', '请输入有效的邮箱', isError: true);
         return;
       }
 
       // 关闭对话框
-      Get.back();
+      AppNavigator.pop();
 
       // 显示加载中
       isLoading.value = true;

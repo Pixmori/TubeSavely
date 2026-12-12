@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
 import 'package:tubesavely/app/routes/app_pages.dart';
@@ -344,8 +345,8 @@ class VideoPlayerController extends GetxController {
       if (currentVideo.value != null) {
         final video = currentVideo.value!;
 
-        Get.dialog(
-          AlertDialog(
+        AppNavigator.showAppDialog<void>(
+          builder: (dialogContext) => AlertDialog(
             title: const Text('视频信息'),
             content: SingleChildScrollView(
               child: Column(
@@ -370,7 +371,7 @@ class VideoPlayerController extends GetxController {
             ),
             actions: [
               TextButton(
-                onPressed: () => Get.back(),
+                onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text('关闭'),
               ),
             ],

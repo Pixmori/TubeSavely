@@ -57,10 +57,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     await _initialize();
     if (_isFFmpegInstalled) return true;
 
-    final result = await Get.dialog<bool>(
-      const FFmpegInstallDialog(),
-      barrierDismissible: false,
-    );
+    final result = await FFmpegInstallDialog.show();
 
     if (result == true) {
       await _initialize();

@@ -207,10 +207,11 @@ class SettingsView extends GetView<SettingsController> {
       ('日本語', 'ja', 'JP'),
       ('한국어', 'ko', 'KR'),
     ];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
+          color: Theme.of(sheetContext).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
@@ -228,7 +229,7 @@ class SettingsView extends GetView<SettingsController> {
                         : null,
                     onTap: () {
                       controller.setLanguage(opt.$2, opt.$3);
-                      Get.back();
+                      Navigator.of(sheetContext).pop();
                     },
                   );
                 })
@@ -241,10 +242,11 @@ class SettingsView extends GetView<SettingsController> {
 
   void _showQualitySheet(BuildContext context) {
     const qualities = [2160, 1440, 1080, 720, 480];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
+          color: Theme.of(sheetContext).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
@@ -259,7 +261,7 @@ class SettingsView extends GetView<SettingsController> {
                           : null,
                       onTap: () {
                         controller.setDefaultVideoQuality(q);
-                        Get.back();
+                        Navigator.of(sheetContext).pop();
                       },
                     ))
                 .toList(),
@@ -271,10 +273,11 @@ class SettingsView extends GetView<SettingsController> {
 
   void _showFormatSheet(BuildContext context) {
     const formats = ['mp4', 'mkv', 'webm', 'mp3'];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
+          color: Theme.of(sheetContext).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
@@ -289,7 +292,7 @@ class SettingsView extends GetView<SettingsController> {
                           : null,
                       onTap: () {
                         controller.setDefaultVideoFormat(f);
-                        Get.back();
+                        Navigator.of(sheetContext).pop();
                       },
                     ))
                 .toList(),

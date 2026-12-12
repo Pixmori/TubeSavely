@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/app_validators.dart';
 import '../../../data/models/user_model.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/utils.dart';
@@ -47,7 +48,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || !GetUtils.isEmail(email)) {
+    if (email.isEmpty || !AppValidators.isEmail(email)) {
       Utils.showSnackbar('error'.tr, 'email_invalid'.tr);
       return;
     }
@@ -77,7 +78,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
     final password = _passwordController.text;
     final name = _nameController.text.trim();
 
-    if (email.isEmpty || !GetUtils.isEmail(email)) {
+    if (email.isEmpty || !AppValidators.isEmail(email)) {
       Utils.showSnackbar('error'.tr, 'email_invalid'.tr);
       return;
     }

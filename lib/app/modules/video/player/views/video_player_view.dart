@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/theme/app_colors.dart';
 import 'package:tubesavely/app/theme/app_text_styles.dart';
@@ -187,11 +188,11 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
             icon: const Icon(Icons.more_vert, color: Colors.white),
             onPressed: () {
               // 显示更多选项菜单
-              Get.bottomSheet(
-                Container(
+              AppNavigator.showAppBottomSheet<void>(
+                builder: (sheetContext) => Container(
                   padding: const EdgeInsets.symmetric(vertical: 16.0),
                   decoration: BoxDecoration(
-                    color: Get.theme.colorScheme.surface,
+                    color: Theme.of(sheetContext).colorScheme.surface,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(16),
                       topRight: Radius.circular(16),
@@ -215,7 +216,7 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
                             ),
                             IconButton(
                               icon: const Icon(Icons.close),
-                              onPressed: () => Get.back(),
+                              onPressed: () => Navigator.of(sheetContext).pop(),
                             ),
                           ],
                         ),
@@ -228,12 +229,12 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
                         leading: const Icon(Icons.info_outline),
                         title: const Text('视频信息'),
                         onTap: () {
-                          Get.back();
+                          Navigator.of(sheetContext).pop();
                           if (controller.currentVideo.value != null) {
                             final video = controller.currentVideo.value!;
 
-                            Get.dialog(
-                              AlertDialog(
+                            AppNavigator.showAppDialog<void>(
+                              builder: (dialogContext) => AlertDialog(
                                 title: const Text('视频信息'),
                                 content: SingleChildScrollView(
                                   child: Column(
@@ -260,7 +261,8 @@ class VideoPlayerView extends GetView<VideoPlayerController> {
                                 ),
                                 actions: [
                                   TextButton(
-                                    onPressed: () => Get.back(),
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(),
                                     child: const Text('关闭'),
                                   ),
                                 ],

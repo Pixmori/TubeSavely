@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../core/navigation/app_navigator.dart';
 import '../utils/constants.dart';
 import '../utils/utils.dart';
 
@@ -37,7 +37,9 @@ class AppAboutDialog {
 
   static void showLicenses({String? version}) {
     ensureCustomLicensesRegistered();
-    Get.to(() => FutureBuilder<PackageInfo>(
+    AppNavigator.navigator?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
             final resolvedVer = version ?? snapshot.data?.version ?? '1.1.0';
@@ -66,12 +68,14 @@ class AppAboutDialog {
               ),
             );
           },
-        ));
+        ),
+      ),
+    );
   }
 
   static void show() {
-    Get.dialog(
-      AlertDialog(
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('关于 TubeSavely'),
         content: SingleChildScrollView(
           child: Column(
@@ -152,7 +156,7 @@ class AppAboutDialog {
                   ),
                   TextButton.icon(
                     onPressed: () {
-                      Get.back();
+                      Navigator.of(dialogContext).pop();
                       showLicenses();
                     },
                     icon: const Icon(Icons.verified_user_outlined, size: 16),
@@ -170,7 +174,7 @@ class AppAboutDialog {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('关闭'),
           ),
         ],

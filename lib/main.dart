@@ -9,6 +9,7 @@ import 'package:toastification/toastification.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'app/core/navigation/app_navigator.dart';
+import 'app/core/platform/app_platform.dart';
 import 'app/core/providers/app_provider_container.dart';
 import 'app/routes/app_pages.dart';
 import 'app/services/init_services.dart';
@@ -33,7 +34,7 @@ void main() async {
   );
 
   // 设置设备方向（移动端异步设置，不阻塞首帧呈现）
-  if (GetPlatform.isMobile) {
+  if (AppPlatform.isMobile) {
     unawaited(SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -48,14 +49,14 @@ void main() async {
   );
 
   // 初始化窗口管理器（桌面平台）：放到 runApp 之后异步执行，避免阻塞或隐藏主窗口
-  if (!GetPlatform.isMobile) {
+  if (!AppPlatform.isMobile) {
     unawaited(() async {
       try {
         await windowManager.ensureInitialized();
         await windowManager.setSize(const Size(950, 650));
         await windowManager.setMinimumSize(const Size(800, 600));
         await windowManager.setTitleBarStyle(
-          GetPlatform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
+          AppPlatform.isMacOS ? TitleBarStyle.hidden : TitleBarStyle.normal,
         );
         await windowManager.show();
         await windowManager.focus();
@@ -70,7 +71,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 桌面平台：直接使用原生桌面缩放，启动原生专属 DesktopHomeView，绝不套用移动端 360px 缩放
-    if (!GetPlatform.isMobile) {
+    if (!AppPlatform.isMobile) {
       return ToastificationWrapper(
         child: GetMaterialApp(
           navigatorKey: rootNavigatorKey,

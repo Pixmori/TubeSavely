@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:tubesavely/app/routes/app_pages.dart';
 
+import '../../../core/navigation/app_navigator.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/app_about_dialog.dart';
@@ -308,8 +309,8 @@ class MoreView extends GetView<MoreController> {
   // 更新日志对话框
   void _showChangelogDialog() {
     controller.fetchChangelogs();
-    Get.dialog(
-      AlertDialog(
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -345,13 +346,13 @@ class MoreView extends GetView<MoreController> {
         actions: [
           TextButton(
             onPressed: () {
-              Get.back();
+              Navigator.of(dialogContext).pop();
               controller.launchUrl(controller.releasesUrl);
             },
             child: const Text('查看全部'),
           ),
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('关闭'),
           ),
         ],

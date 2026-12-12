@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/navigation/app_navigator.dart';
+import '../core/platform/app_platform.dart';
+
 class Utils {
   Utils._();
 
@@ -15,7 +18,10 @@ class Utils {
     bool isError = false,
     ToastificationType? type,
   }) {
-    final isDark = Get.isDarkMode;
+    final navContext = AppNavigator.currentContext;
+    final isDark = navContext != null
+        ? Theme.of(navContext).brightness == Brightness.dark
+        : false;
     final resolvedType = type ??
         (isError
             ? ToastificationType.error
@@ -42,7 +48,7 @@ class Utils {
             )
           : null,
       alignment:
-          GetPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
+          AppPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
       autoCloseDuration: const Duration(milliseconds: 1800),
       animationDuration: const Duration(milliseconds: 200),
       borderRadius: BorderRadius.circular(12),
@@ -67,39 +73,12 @@ class Utils {
 
   /// 显示加载对话框
   static void showLoading({String? message}) {
-    Get.dialog(
-      Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                if (message != null) ...[
-                  const SizedBox(height: 16),
-                  Text(message),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-      barrierDismissible: false,
-    );
+    AppNavigator.showLoading(message: message);
   }
 
   /// 隐藏加载对话框
   static void hideLoading() {
-    if (Get.isDialogOpen ?? false) {
-      Get.back();
-    }
+    AppNavigator.hideLoading();
   }
 
   /// 打开URL

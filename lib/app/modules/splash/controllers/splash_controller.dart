@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/platform/app_platform.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/init_services.dart';
 import '../../../utils/logger.dart';
@@ -60,7 +61,7 @@ class SplashController extends GetxController
   void _navigateToHome() {
     if (isClosed) return;
     final targetRoute =
-        GetPlatform.isMobile ? Routes.MAIN : Routes.DESKTOP_HOME;
+        AppPlatform.isMobile ? Routes.MAIN : Routes.DESKTOP_HOME;
     try {
       Logger.d('All repositories & services ready, navigating to $targetRoute');
       Get.offAllNamed(targetRoute);

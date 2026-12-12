@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/user_model.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_service.dart';
@@ -71,16 +72,16 @@ class ProfileController extends GetxController {
   /// 退出登录
   void logout() {
     // 显示确认对话框
-    Get.dialog(
-      AlertDialog(
-        title: Text(
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(
           '确认退出',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        content: Text(
+        content: const Text(
           '您确定要退出登录吗？退出后需要重新登录才能解析和下载视频。',
           style: TextStyle(fontSize: 14),
         ),
@@ -89,7 +90,7 @@ class ProfileController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(), // 关闭对话框
+            onPressed: () => Navigator.of(dialogContext).pop(), // 关闭对话框
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
             ),
@@ -97,7 +98,7 @@ class ProfileController extends GetxController {
           ),
           TextButton(
             onPressed: () {
-              Get.back(); // 关闭对话框
+              Navigator.of(dialogContext).pop(); // 关闭对话框
               _performLogout(); // 执行退出登录
             },
             style: TextButton.styleFrom(
