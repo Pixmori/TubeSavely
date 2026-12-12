@@ -2,11 +2,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:toastification/toastification.dart';
 import 'package:window_manager/legacy.dart';
 
+import 'app/core/navigation/app_navigator.dart';
+import 'app/core/providers/app_provider_container.dart';
 import 'app/routes/app_pages.dart';
 import 'app/services/init_services.dart';
 import 'app/services/theme_service.dart';
@@ -37,7 +40,12 @@ void main() async {
     ]));
   }
 
-  runApp(const MyApp());
+  runApp(
+    UncontrolledProviderScope(
+      container: appProviderContainer,
+      child: const MyApp(),
+    ),
+  );
 
   // 初始化窗口管理器（桌面平台）：放到 runApp 之后异步执行，避免阻塞或隐藏主窗口
   if (!GetPlatform.isMobile) {
@@ -65,6 +73,7 @@ class MyApp extends StatelessWidget {
     if (!GetPlatform.isMobile) {
       return ToastificationWrapper(
         child: GetMaterialApp(
+          navigatorKey: rootNavigatorKey,
           title: 'TubeSavely',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
@@ -102,6 +111,7 @@ class MyApp extends StatelessWidget {
         splitScreenMode: true,
         builder: (context, child) {
           return GetMaterialApp(
+            navigatorKey: rootNavigatorKey,
             title: 'TubeSavely',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
