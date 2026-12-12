@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/theme/app_colors.dart';
 import 'package:tubesavely/app/theme/app_spacing.dart';
@@ -15,6 +16,7 @@ class FeedbackView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(feedbackProvider);
     final notifier = ref.read(feedbackProvider.notifier);
 

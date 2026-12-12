@@ -10,12 +10,14 @@ import '../../../widgets/empty_state.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../providers/favorites_provider.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 class FavoritesView extends ConsumerWidget {
   const FavoritesView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final favorites = ref.watch(favoritesProvider);
     final notifier = ref.read(favoritesProvider.notifier);
 

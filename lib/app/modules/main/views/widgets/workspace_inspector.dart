@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -19,6 +19,7 @@ class WorkspaceInspector extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(workspaceProvider);
     final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);

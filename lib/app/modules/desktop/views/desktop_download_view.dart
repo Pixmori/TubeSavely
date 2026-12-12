@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
@@ -491,6 +492,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 

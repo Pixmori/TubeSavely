@@ -2,9 +2,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../services/video_converter_service.dart';
-import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
@@ -97,6 +97,7 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
@@ -286,7 +287,7 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                                 ? ((task.statusMessage?.isNotEmpty ?? false)
                                     ? task.statusMessage!
                                     : AppStrings.tr('converting'))
-                                : (task.sourceFilePath ?? ''))),
+                                : task.sourceFilePath)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

@@ -16,6 +16,7 @@ import 'widgets/workspace_inspector.dart';
 import 'widgets/workspace_sidebar.dart';
 import 'widgets/workspace_top_bar.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 应用主入口视图 - Option A: 桌面一体化工作台 (Downie + Motrix) 与移动端极简传输中心双引擎架构
 class MainView extends ConsumerWidget {
@@ -30,6 +31,7 @@ class MainView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final workspaceState = ref.watch(workspaceProvider);
     final workspaceNotifier = ref.read(workspaceProvider.notifier);
     final isDesktopPlatform = Platform.isWindows || Platform.isMacOS || Platform.isLinux;

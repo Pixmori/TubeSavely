@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
@@ -53,6 +54,7 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
     final isMac = Platform.isMacOS;

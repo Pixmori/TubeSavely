@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/i18n/app_strings.dart';
 import '../../core/providers/app_provider_container.dart';
 import '../../core/theme/theme_provider.dart';
-import '../../data/providers/storage_provider.dart';
 import '../../core/providers/app_services_providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';

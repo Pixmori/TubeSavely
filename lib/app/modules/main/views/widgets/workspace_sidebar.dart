@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../profile/providers/profile_provider.dart';
@@ -13,6 +14,7 @@ class WorkspaceSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final state = ref.watch(workspaceProvider);
     final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);

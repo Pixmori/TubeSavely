@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -52,6 +53,7 @@ class _TransfersViewState extends ConsumerState<TransfersView>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     ref.listen<int>(
       mainProvider.select((s) => s.transfersTabIndex),
       (_, index) {

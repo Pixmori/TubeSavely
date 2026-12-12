@@ -8,6 +8,7 @@ import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
 import '../../video/compress/providers/compress_provider.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 桌面端专属视频压缩主页面（完全契合桌面端布局规范与风格）
 class DesktopCompressView extends ConsumerStatefulWidget {
@@ -79,6 +80,7 @@ class _DesktopCompressViewState extends ConsumerState<DesktopCompressView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 

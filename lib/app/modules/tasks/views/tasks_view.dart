@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/download_task_model.dart';
 import '../../../theme/app_colors.dart';
@@ -19,6 +20,7 @@ class TasksView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
     final uiState = ref.watch(tasksProvider);
     final notifier = ref.read(tasksProvider.notifier);
     final downloadService = ref.read(downloadServiceProvider);

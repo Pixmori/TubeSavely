@@ -17,6 +17,7 @@ import '../../../widgets/skeleton/skeleton_loading.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../providers/home_provider.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 首页视图 (Studio Obsidian & Alabaster 极简媒体工作室风)
 class HomeView extends ConsumerStatefulWidget {
@@ -69,7 +70,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final homeState = ref.watch(homeProvider);
+    ref.watch(localeProvider);
+    ref.watch(homeProvider);
     final homeNotifier = ref.read(homeProvider.notifier);
 
     return AdaptiveScaffold(
