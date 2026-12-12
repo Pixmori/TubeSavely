@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
@@ -27,23 +27,53 @@ class ReleaseEntry {
   });
 }
 
-class MoreController extends GetxController {
-  // 应用信息
-  final RxString appName = ''.obs;
-  final RxString packageName = ''.obs;
-  final RxString version = ''.obs;
-  final RxString buildNumber = ''.obs;
-  final RxBool isCheckingUpdate = false.obs;
-  final RxBool isLoadingChangelog = false.obs;
+class MoreState {
+  final String appName;
+  final String packageName;
+  final String version;
+  final String buildNumber;
+  final bool isCheckingUpdate;
+  final bool isLoadingChangelog;
+  final List<ReleaseEntry> changelogs;
 
-  // 开发者信息
+  const MoreState({
+    this.appName = '',
+    this.packageName = '',
+    this.version = '',
+    this.buildNumber = '',
+    this.isCheckingUpdate = false,
+    this.isLoadingChangelog = false,
+    this.changelogs = MoreNotifier.fallbackChangelogs,
+  });
+
+  MoreState copyWith({
+    String? appName,
+    String? packageName,
+    String? version,
+    String? buildNumber,
+    bool? isCheckingUpdate,
+    bool? isLoadingChangelog,
+    List<ReleaseEntry>? changelogs,
+  }) {
+    return MoreState(
+      appName: appName ?? this.appName,
+      packageName: packageName ?? this.packageName,
+      version: version ?? this.version,
+      buildNumber: buildNumber ?? this.buildNumber,
+      isCheckingUpdate: isCheckingUpdate ?? this.isCheckingUpdate,
+      isLoadingChangelog: isLoadingChangelog ?? this.isLoadingChangelog,
+      changelogs: changelogs ?? this.changelogs,
+    );
+  }
+}
+
+class MoreNotifier extends Notifier<MoreState> {
   final String developerName = 'TubeSavely Team';
   final String developerEmail = 'support@tubesavely.com';
   final String websiteUrl = Constants.WEB_URL;
   final String privacyPolicyUrl = Constants.PRIVACY_URL;
   final String termsOfServiceUrl = Constants.TERMS_URL;
 
-  // 开源仓库与发布页链接
   final String githubUrl = 'https://github.com/Pixmori/TubeSavely';
   final String releasesUrl = 'https://github.com/Pixmori/TubeSavely/releases';
   static const String _releasesApiUrl =
@@ -51,7 +81,6 @@ class MoreController extends GetxController {
   static const String _releasesAtomUrl =
       'https://github.com/Pixmori/TubeSavely/releases.atom';
 
-  // 本地兜底更新日志（离线或 GitHub API 限流时展示）
   static const List<ReleaseEntry> fallbackChangelogs = [
     ReleaseEntry(
       version: '1.1.0',
@@ -84,32 +113,31 @@ class MoreController extends GetxController {
     ),
   ];
 
-  final RxList<ReleaseEntry> changelogs =
-      <ReleaseEntry>[...fallbackChangelogs].obs;
-
   @override
-  void onInit() {
-    super.onInit();
-    _loadAppInfo();
+  MoreState build() {
+    Future.microtask(_loadAppInfo);
+    return const MoreState();
   }
 
-  // 加载应用信息
   Future<void> _loadAppInfo() async {
     try {
-      final PackageInfo info = await PackageInfo.fromPlatform();
-      appName.value = info.appName;
-      packageName.value = info.packageName;
-      version.value = info.version;
-      buildNumber.value = info.buildNumber;
+      final info = await PackageInfo.fromPlatform();
+      state = state.copyWith(
+        appName: info.appName,
+        packageName: info.packageName,
+        version: info.version,
+        buildNumber: info.buildNumber,
+      );
     } catch (e) {
       Logger.e('Error loading app info: $e');
-      appName.value = 'TubeSavely';
-      version.value = '1.1.0';
-      buildNumber.value = '9';
+      state = state.copyWith(
+        appName: 'TubeSavely',
+        version: '1.1.0',
+        buildNumber: '9',
+      );
     }
   }
 
-  /// 比较两个语义化版本号，remote > local 返回正数
   static int compareVersions(String remote, String local) {
     List<int> parseCore(String raw) {
       final cleaned = raw
@@ -181,16 +209,15 @@ class MoreController extends GetxController {
     return htmlUrl.startsWith('http') ? htmlUrl : releasesUrl;
   }
 
-  // 检查更新（请求 GitHub Releases 最新版本并对比本地版本号）
   Future<void> checkForUpdates() async {
-    if (isCheckingUpdate.value) return;
-    isCheckingUpdate.value = true;
+    if (state.isCheckingUpdate) return;
+    state = state.copyWith(isCheckingUpdate: true);
     try {
       final res = await http.get(
         Uri.parse('$_releasesApiUrl/latest'),
         headers: {
           'Accept': 'application/vnd.github+json',
-          'User-Agent': 'TubeSavely/${version.value}',
+          'User-Agent': 'TubeSavely/${state.version}',
         },
       ).timeout(const Duration(seconds: 8));
 
@@ -209,7 +236,6 @@ class MoreController extends GetxController {
         }
       }
 
-      // GitHub REST API 限流（403/429）时自动回退到免限流的 releases.atom
       final atomEntries = await _fetchReleasesFromAtom();
       if (atomEntries.isNotEmpty) {
         final latest = atomEntries.first;
@@ -221,12 +247,11 @@ class MoreController extends GetxController {
         return;
       }
 
-      // 仍失败时再引导前往 Releases 页面查看
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
           title: const Text('检查更新'),
           content: Text(
-              '暂时无法自动获取远程版本信息（HTTP ${res.statusCode}），当前版本 v${version.value}，可前往 GitHub Releases 查看最新发布。'),
+              '暂时无法自动获取远程版本信息（HTTP ${res.statusCode}），当前版本 v${state.version}，可前往 GitHub Releases 查看最新发布。'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -246,20 +271,19 @@ class MoreController extends GetxController {
       Logger.w('Check update error: $e');
       Utils.showSnackbar('检查更新失败', '网络异常，请稍后重试或前往 GitHub 查看', isError: true);
     } finally {
-      isCheckingUpdate.value = false;
+      state = state.copyWith(isCheckingUpdate: false);
     }
   }
 
-  // 加载更新日志（优先拉取 GitHub Releases，失败时保留本地日志）
   Future<void> fetchChangelogs() async {
-    if (isLoadingChangelog.value) return;
-    isLoadingChangelog.value = true;
+    if (state.isLoadingChangelog) return;
+    state = state.copyWith(isLoadingChangelog: true);
     try {
       final res = await http.get(
         Uri.parse('$_releasesApiUrl?per_page=6'),
         headers: {
           'Accept': 'application/vnd.github+json',
-          'User-Agent': 'TubeSavely/${version.value}',
+          'User-Agent': 'TubeSavely/${state.version}',
         },
       ).timeout(const Duration(seconds: 6));
 
@@ -288,21 +312,20 @@ class MoreController extends GetxController {
             }
           }
           if (parsed.isNotEmpty) {
-            changelogs.assignAll(parsed);
+            state = state.copyWith(changelogs: parsed);
             return;
           }
         }
       }
 
-      // API 限流时自动回退到免限流的 releases.atom
       final atomEntries = await _fetchReleasesFromAtom();
       if (atomEntries.isNotEmpty) {
-        changelogs.assignAll(atomEntries.take(6));
+        state = state.copyWith(changelogs: atomEntries.take(6).toList());
       }
     } catch (e) {
       Logger.w('Fetch changelogs error (using local fallback): $e');
     } finally {
-      isLoadingChangelog.value = false;
+      state = state.copyWith(isLoadingChangelog: false);
     }
   }
 
@@ -311,7 +334,7 @@ class MoreController extends GetxController {
     required List<String> notes,
     required String downloadUrl,
   }) {
-    final current = version.value.isNotEmpty ? version.value : '1.1.0';
+    final current = state.version.isNotEmpty ? state.version : '1.1.0';
     if (remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0) {
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
@@ -351,7 +374,6 @@ class MoreController extends GetxController {
     Utils.showSnackbar('检查更新', '当前已是最新版本 (v$current)');
   }
 
-  /// 通过 GitHub Releases Atom Feed 获取版本列表（无 API 速率限制）
   Future<List<ReleaseEntry>> _fetchReleasesFromAtom() async {
     try {
       final res = await http.get(
@@ -365,16 +387,21 @@ class MoreController extends GetxController {
       for (final m in entryReg.allMatches(res.body)) {
         final block = m.group(1) ?? '';
         final link = RegExp(r'href="([^"]+)"').firstMatch(block)?.group(1);
-        final idText = RegExp(r'<id>([^<]+)</id>').firstMatch(block)?.group(1) ?? '';
+        final idText =
+            RegExp(r'<id>([^<]+)</id>').firstMatch(block)?.group(1) ?? '';
         final updated =
-            RegExp(r'<updated>([^<]+)</updated>').firstMatch(block)?.group(1) ?? '';
+            RegExp(r'<updated>([^<]+)</updated>').firstMatch(block)?.group(1) ??
+                '';
         final title =
             RegExp(r'<title>([^<]+)</title>').firstMatch(block)?.group(1) ?? '';
         final contentRaw =
-            RegExp(r'<content[^>]*>([\s\S]*?)</content>').firstMatch(block)?.group(1) ??
+            RegExp(r'<content[^>]*>([\s\S]*?)</content>')
+                    .firstMatch(block)
+                    ?.group(1) ??
                 '';
 
-        var tag = idText.split('/').last.trim().replaceFirst(RegExp(r'^[vV]'), '');
+        var tag =
+            idText.split('/').last.trim().replaceFirst(RegExp(r'^[vV]'), '');
         if (tag.isEmpty) {
           tag = title.trim();
         }
@@ -388,7 +415,10 @@ class MoreController extends GetxController {
             .replaceAll('&quot;', '"')
             .replaceAll('&#39;', "'")
             .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-            .replaceAll(RegExp(r'</(li|p|h\d|blockquote|div)>', caseSensitive: false), '\n')
+            .replaceAll(
+              RegExp(r'</(li|p|h\d|blockquote|div)>', caseSensitive: false),
+              '\n',
+            )
             .replaceAll(RegExp(r'<[^>]+>'), '');
 
         entries.add(ReleaseEntry(
@@ -405,12 +435,13 @@ class MoreController extends GetxController {
     }
   }
 
-  // 打开URL
   Future<void> launchUrl(String url) async {
     try {
-      final Uri uri = Uri.parse(url);
-      if (!await url_launcher.launchUrl(uri,
-          mode: url_launcher.LaunchMode.externalApplication)) {
+      final uri = Uri.parse(url);
+      if (!await url_launcher.launchUrl(
+        uri,
+        mode: url_launcher.LaunchMode.externalApplication,
+      )) {
         Utils.showSnackbar('错误', '无法打开链接: $url', isError: true);
       }
     } catch (e) {
@@ -419,15 +450,14 @@ class MoreController extends GetxController {
     }
   }
 
-  // 发送邮件
   Future<void> sendEmail() async {
-    final Uri emailUri = Uri(
+    final emailUri = Uri(
       scheme: 'mailto',
       path: developerEmail,
       queryParameters: {
         'subject': '关于 TubeSavely 的反馈',
         'body':
-            '应用版本: ${version.value} (${buildNumber.value})\n设备: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n\n'
+            '应用版本: ${state.version} (${state.buildNumber})\n设备: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n\n',
       },
     );
 
@@ -441,25 +471,24 @@ class MoreController extends GetxController {
     }
   }
 
-  // 分享应用
   Future<void> shareApp() async {
     await Utils.shareText(
       '推荐 TubeSavely — 开源跨平台视频下载与格式转换工具：${Constants.WEB_URL}',
     );
   }
 
-  // 评分应用
   void rateApp() {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
         title: const Text('支持 TubeSavely'),
         content: const Text(
-            '如果您觉得 TubeSavely 好用，欢迎前往 GitHub 为我们点亮 Star，或通过意见反馈提出宝贵建议！'),
+          '如果您觉得 TubeSavely 好用，欢迎前往 GitHub 为我们点亮 Star，或通过意见反馈提出宝贵建议！',
+        ),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              Get.toNamed(Routes.FEEDBACK);
+              AppNavigator.toNamed(Routes.FEEDBACK);
             },
             child: const Text('意见反馈'),
           ),
@@ -475,3 +504,7 @@ class MoreController extends GetxController {
     );
   }
 }
+
+final moreProvider = NotifierProvider.autoDispose<MoreNotifier, MoreState>(
+  MoreNotifier.new,
+);

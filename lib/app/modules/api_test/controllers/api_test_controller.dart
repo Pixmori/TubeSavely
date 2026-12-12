@@ -1,30 +1,30 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../core/providers/app_provider_container.dart';
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/providers/api_provider.dart';
 import '../../../data/providers/app_http_response.dart';
 import '../../../utils/logger.dart';
 
 /// API测试控制器
-class ApiTestController extends GetxController {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  
-  // 加载状态
-  final RxBool isLoading = false.obs;
-  
-  // API响应
-  final RxString apiResponse = ''.obs;
-  
-  // 选中的API
-  final RxString selectedApi = '获取用户信息'.obs;
-  
-  // API参数
-  final RxMap<String, dynamic> apiParams = <String, dynamic>{}.obs;
-  
-  // 参数控制器映射
+class ApiTestController extends ChangeNotifier {
+  final ApiProvider _apiProvider;
+
+  ApiTestController({ApiProvider? apiProvider})
+      : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider) {
+    updateParamsForSelectedApi();
+  }
+
+  bool isLoading = false;
+  String apiResponse = '';
+  String selectedApi = '获取用户信息';
+  final Map<String, dynamic> apiParams = <String, dynamic>{};
   final Map<String, TextEditingController> paramControllers = {};
-  
-  // API列表
+
   final List<String> apiList = [
     '获取用户信息',
     '更新用户信息',
@@ -47,23 +47,15 @@ class ApiTestController extends GetxController {
     '创建视频',
     '删除视频',
   ];
-  
+
   @override
-  void onInit() {
-    super.onInit();
-    updateParamsForSelectedApi();
-  }
-  
-  @override
-  void onClose() {
-    // 释放所有控制器
-    paramControllers.forEach((key, controller) {
+  void dispose() {
+    for (final controller in paramControllers.values) {
       controller.dispose();
-    });
-    super.onClose();
+    }
+    super.dispose();
   }
-  
-  /// 获取参数的控制器
+
   TextEditingController getControllerForParam(String key) {
     if (!paramControllers.containsKey(key)) {
       paramControllers[key] = TextEditingController(
@@ -72,16 +64,17 @@ class ApiTestController extends GetxController {
     }
     return paramControllers[key]!;
   }
-  
-  /// 根据选中的API更新参数
+
+  void setSelectedApi(String value) {
+    selectedApi = value;
+    updateParamsForSelectedApi();
+  }
+
   void updateParamsForSelectedApi() {
-    // 清空参数
     apiParams.clear();
-    
-    // 根据选中的API设置参数
-    switch (selectedApi.value) {
+
+    switch (selectedApi) {
       case '获取用户信息':
-        // 无参数
         break;
       case '更新用户信息':
         apiParams['username'] = '';
@@ -94,7 +87,6 @@ class ApiTestController extends GetxController {
         apiParams['url'] = '';
         break;
       case '获取用户积分':
-        // 无参数
         break;
       case '获取积分历史':
         apiParams['offset'] = 1;
@@ -111,7 +103,6 @@ class ApiTestController extends GetxController {
         apiParams['description'] = '测试扣除积分';
         break;
       case '获取积分套餐':
-        // 无参数
         break;
       case '创建订单':
         apiParams['packageId'] = '';
@@ -163,8 +154,7 @@ class ApiTestController extends GetxController {
         apiParams['id'] = 0;
         break;
     }
-    
-    // 更新控制器
+
     paramControllers.forEach((key, controller) {
       if (!apiParams.containsKey(key)) {
         controller.text = '';
@@ -172,17 +162,15 @@ class ApiTestController extends GetxController {
         controller.text = apiParams[key]?.toString() ?? '';
       }
     });
+    notifyListeners();
   }
-  
-  /// 从控制器获取参数值
+
   Map<String, dynamic> getParamsFromControllers() {
     final Map<String, dynamic> params = {};
-    
+
     apiParams.forEach((key, value) {
       if (paramControllers.containsKey(key)) {
         final text = paramControllers[key]!.text;
-        
-        // 尝试转换为数字
         if (value is int) {
           params[key] = int.tryParse(text) ?? value;
         } else if (value is double) {
@@ -194,19 +182,19 @@ class ApiTestController extends GetxController {
         params[key] = value;
       }
     });
-    
+
     return params;
   }
-  
-  /// 发送API请求
+
   Future<void> sendApiRequest() async {
     try {
-      isLoading.value = true;
-      
+      isLoading = true;
+      notifyListeners();
+
       final params = getParamsFromControllers();
       AppHttpResponse<dynamic> response;
-      
-      switch (selectedApi.value) {
+
+      switch (selectedApi) {
         case '获取用户信息':
           response = await _apiProvider.getUserInfo();
           break;
@@ -217,9 +205,9 @@ class ApiTestController extends GetxController {
           });
           break;
         case '上传用户头像':
-          // 需要文件选择器实现
-          apiResponse.value = '上传头像需要文件选择器，请在应用中测试';
-          isLoading.value = false;
+          apiResponse = '上传头像需要文件选择器，请在应用中测试';
+          isLoading = false;
+          notifyListeners();
           return;
         case '解析视频':
           response = await _apiProvider.parseVideo(params['url']);
@@ -314,29 +302,29 @@ class ApiTestController extends GetxController {
           response = await _apiProvider.deleteVideo(params['id']);
           break;
         default:
-          apiResponse.value = '未知API: ${selectedApi.value}';
-          isLoading.value = false;
+          apiResponse = '未知API: $selectedApi';
+          isLoading = false;
+          notifyListeners();
           return;
       }
-      
-      // 格式化响应
+
       _formatResponse(response);
     } catch (e) {
       Logger.e('API测试错误: $e');
-      apiResponse.value = '错误: $e';
+      apiResponse = '错误: $e';
     } finally {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
     }
   }
-  
-  /// 格式化响应
+
   void _formatResponse(AppHttpResponse<dynamic> response) {
     final buffer = StringBuffer();
-    
+
     buffer.writeln('状态码: ${response.statusCode}');
     buffer.writeln('状态文本: ${response.statusText}');
     buffer.writeln('');
-    
+
     if (response.bodyString != null) {
       try {
         final json = jsonDecode(response.bodyString!);
@@ -350,7 +338,13 @@ class ApiTestController extends GetxController {
     } else {
       buffer.writeln('响应体为空');
     }
-    
-    apiResponse.value = buffer.toString();
+
+    apiResponse = buffer.toString();
   }
 }
+
+final apiTestProvider = ChangeNotifierProvider.autoDispose<ApiTestController>(
+  (ref) => ApiTestController(
+    apiProvider: ref.read(providers.apiProvider),
+  ),
+);

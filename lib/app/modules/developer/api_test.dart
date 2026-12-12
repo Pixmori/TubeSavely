@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/providers/api_provider.dart';
 import 'package:tubesavely/app/data/providers/app_http_response.dart';
 import 'package:tubesavely/app/utils/logger.dart';
@@ -8,7 +10,8 @@ import 'package:tubesavely/app/utils/logger.dart';
 ///
 /// 用于测试各种API接口
 class ApiTest {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
+  final ApiProvider _apiProvider =
+      appProviderContainer.read(providers.apiProvider);
 
   /// 测试用户信息接口
   Future<void> testUserProfile() async {

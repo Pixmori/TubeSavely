@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/settings_controller.dart';
-import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import '../providers/settings_provider.dart';
 
 /// 应用设置视图 (Studio Obsidian & Alabaster)
-class SettingsView extends GetView<SettingsController> {
+class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(AppStrings.tr('settings_title'))),
@@ -32,24 +35,22 @@ class SettingsView extends GetView<SettingsController> {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    Obx(() => SwitchListTile.adaptive(
-                          title: Text(AppStrings.tr('settings_dark_mode')),
-                          subtitle: Text(AppStrings.tr('settings_dark_mode_sub')),
-                          secondary: const Icon(Icons.dark_mode_outlined),
-                          value: controller.isDarkMode.value,
-                          activeTrackColor: AppColors.primary,
-                          onChanged: (_) => controller.toggleTheme(),
-                        )),
+                    SwitchListTile.adaptive(
+                      title: Text(AppStrings.tr('settings_dark_mode')),
+                      subtitle: Text(AppStrings.tr('settings_dark_mode_sub')),
+                      secondary: const Icon(Icons.dark_mode_outlined),
+                      value: state.isDarkMode,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (_) => notifier.toggleTheme(),
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => ListTile(
-                          leading: const Icon(Icons.language_rounded),
-                          title: Text(AppStrings.tr('settings_app_lang')),
-                          subtitle: Text(_languageLabel(
-                            controller.currentLanguage.value,
-                          )),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _showLanguageSheet(context),
-                        )),
+                    ListTile(
+                      leading: const Icon(Icons.language_rounded),
+                      title: Text(AppStrings.tr('settings_app_lang')),
+                      subtitle: Text(_languageLabel(state.currentLanguage)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _showLanguageSheet(context, state, notifier),
+                    ),
                   ],
                 ),
               ),
@@ -59,63 +60,62 @@ class SettingsView extends GetView<SettingsController> {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    Obx(() => ListTile(
-                          leading: const Icon(Icons.folder_outlined),
-                          title: Text(AppStrings.tr('settings_download_dir')),
-                          subtitle: Text(
-                            controller.downloadPath.value.isEmpty
-                                ? AppStrings.tr('settings_default_dir')
-                                : controller.downloadPath.value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: controller.selectDownloadPath,
-                        )),
+                    ListTile(
+                      leading: const Icon(Icons.folder_outlined),
+                      title: Text(AppStrings.tr('settings_download_dir')),
+                      subtitle: Text(
+                        state.downloadPath.isEmpty
+                            ? AppStrings.tr('settings_default_dir')
+                            : state.downloadPath,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: notifier.selectDownloadPath,
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => ListTile(
-                          leading: const Icon(Icons.high_quality_outlined),
-                          title: Text(AppStrings.tr('settings_default_quality')),
-                          subtitle: Text('${controller.defaultVideoQuality.value}P'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _showQualitySheet(context),
-                        )),
+                    ListTile(
+                      leading: const Icon(Icons.high_quality_outlined),
+                      title: Text(AppStrings.tr('settings_default_quality')),
+                      subtitle: Text('${state.defaultVideoQuality}P'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _showQualitySheet(context, state, notifier),
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => ListTile(
-                          leading: const Icon(Icons.video_file_outlined),
-                          title: Text(AppStrings.tr('settings_default_format')),
-                          subtitle: Text(
-                            controller.defaultVideoFormat.value.toUpperCase(),
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _showFormatSheet(context),
-                        )),
+                    ListTile(
+                      leading: const Icon(Icons.video_file_outlined),
+                      title: Text(AppStrings.tr('settings_default_format')),
+                      subtitle: Text(state.defaultVideoFormat.toUpperCase()),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _showFormatSheet(context, state, notifier),
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => SwitchListTile.adaptive(
-                          title: Text(AppStrings.tr('settings_wifi_only')),
-                          subtitle: Text(AppStrings.tr('settings_wifi_only_sub')),
-                          secondary: const Icon(Icons.wifi_rounded),
-                          value: controller.wifiOnly.value,
-                          activeTrackColor: AppColors.primary,
-                          onChanged: controller.setWifiOnly,
-                        )),
+                    SwitchListTile.adaptive(
+                      title: Text(AppStrings.tr('settings_wifi_only')),
+                      subtitle: Text(AppStrings.tr('settings_wifi_only_sub')),
+                      secondary: const Icon(Icons.wifi_rounded),
+                      value: state.wifiOnly,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: notifier.setWifiOnly,
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => SwitchListTile.adaptive(
-                          title: Text(AppStrings.tr('settings_auto_download')),
-                          subtitle: Text(AppStrings.tr('settings_auto_download_sub')),
-                          secondary: const Icon(Icons.bolt_rounded),
-                          value: controller.autoDownload.value,
-                          activeTrackColor: AppColors.primary,
-                          onChanged: controller.setAutoDownload,
-                        )),
+                    SwitchListTile.adaptive(
+                      title: Text(AppStrings.tr('settings_auto_download')),
+                      subtitle:
+                          Text(AppStrings.tr('settings_auto_download_sub')),
+                      secondary: const Icon(Icons.bolt_rounded),
+                      value: state.autoDownload,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: notifier.setAutoDownload,
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
-                    Obx(() => SwitchListTile.adaptive(
-                          title: Text(AppStrings.tr('settings_notifications')),
-                          secondary: const Icon(Icons.notifications_none_rounded),
-                          value: controller.showNotification.value,
-                          activeTrackColor: AppColors.primary,
-                          onChanged: controller.setShowNotification,
-                        )),
+                    SwitchListTile.adaptive(
+                      title: Text(AppStrings.tr('settings_notifications')),
+                      secondary: const Icon(Icons.notifications_none_rounded),
+                      value: state.showNotification,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: notifier.setShowNotification,
+                    ),
                   ],
                 ),
               ),
@@ -125,42 +125,43 @@ class SettingsView extends GetView<SettingsController> {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    Obx(() => ListTile(
-                          leading: const Icon(Icons.cleaning_services_outlined),
-                          title: Text(AppStrings.tr('settings_clear_cache')),
-                          subtitle: Text(
-                            AppStrings.tr('settings_cache_used', params: {
-                              'size': controller.cacheSize.value,
-                            }),
-                            style: AppTextStyles.dataSmall.copyWith(
-                              color: context.appTextSecondary,
-                            ),
-                          ),
-                          trailing: TextButton(
-                            onPressed: controller.clearCache,
-                            child: Text(AppStrings.tr('settings_clear')),
-                          ),
-                        )),
+                    ListTile(
+                      leading: const Icon(Icons.cleaning_services_outlined),
+                      title: Text(AppStrings.tr('settings_clear_cache')),
+                      subtitle: Text(
+                        AppStrings.tr(
+                          'settings_cache_used',
+                          params: {'size': state.cacheSize},
+                        ),
+                        style: AppTextStyles.dataSmall.copyWith(
+                          color: context.appTextSecondary,
+                        ),
+                      ),
+                      trailing: TextButton(
+                        onPressed: notifier.clearCache,
+                        child: Text(AppStrings.tr('settings_clear')),
+                      ),
+                    ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.privacy_tip_outlined),
                       title: Text(AppStrings.tr('privacy_policy')),
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: controller.showPrivacyPolicy,
+                      onTap: notifier.showPrivacyPolicy,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.description_outlined),
                       title: Text(AppStrings.tr('terms_of_service')),
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: controller.showTermsOfService,
+                      onTap: notifier.showTermsOfService,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.info_outline_rounded),
                       title: Text(AppStrings.tr('settings_about_app')),
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: controller.showAboutApp,
+                      onTap: notifier.showAboutApp,
                     ),
                   ],
                 ),
@@ -201,7 +202,11 @@ class SettingsView extends GetView<SettingsController> {
     }
   }
 
-  void _showLanguageSheet(BuildContext context) {
+  void _showLanguageSheet(
+    BuildContext context,
+    SettingsState state,
+    SettingsNotifier notifier,
+  ) {
     const options = [
       ('简体中文', 'zh', 'CN'),
       ('English', 'en', 'US'),
@@ -218,30 +223,31 @@ class SettingsView extends GetView<SettingsController> {
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: options
-                .map((opt) {
-                  final code = '${opt.$2}_${opt.$3}';
-                  final selected = controller.currentLanguage.value == code;
-                  return ListTile(
-                    title: Text(opt.$1),
-                    trailing: selected
-                        ? const Icon(Icons.check_rounded,
-                            color: AppColors.primary)
-                        : null,
-                    onTap: () {
-                      controller.setLanguage(opt.$2, opt.$3);
-                      Navigator.of(sheetContext).pop();
-                    },
-                  );
-                })
-                .toList(),
+            children: options.map((opt) {
+              final code = '${opt.$2}_${opt.$3}';
+              final selected = state.currentLanguage == code;
+              return ListTile(
+                title: Text(opt.$1),
+                trailing: selected
+                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                    : null,
+                onTap: () {
+                  notifier.setLanguage(opt.$2, opt.$3);
+                  Navigator.of(sheetContext).pop();
+                },
+              );
+            }).toList(),
           ),
         ),
       ),
     );
   }
 
-  void _showQualitySheet(BuildContext context) {
+  void _showQualitySheet(
+    BuildContext context,
+    SettingsState state,
+    SettingsNotifier notifier,
+  ) {
     const qualities = [2160, 1440, 1080, 720, 480];
     showModalBottomSheet<void>(
       context: context,
@@ -256,12 +262,12 @@ class SettingsView extends GetView<SettingsController> {
             children: qualities
                 .map((q) => ListTile(
                       title: Text('${q}P'),
-                      trailing: controller.defaultVideoQuality.value == q
+                      trailing: state.defaultVideoQuality == q
                           ? const Icon(Icons.check_rounded,
                               color: AppColors.primary)
                           : null,
                       onTap: () {
-                        controller.setDefaultVideoQuality(q);
+                        notifier.setDefaultVideoQuality(q);
                         Navigator.of(sheetContext).pop();
                       },
                     ))
@@ -272,7 +278,11 @@ class SettingsView extends GetView<SettingsController> {
     );
   }
 
-  void _showFormatSheet(BuildContext context) {
+  void _showFormatSheet(
+    BuildContext context,
+    SettingsState state,
+    SettingsNotifier notifier,
+  ) {
     const formats = ['mp4', 'mkv', 'webm', 'mp3'];
     showModalBottomSheet<void>(
       context: context,
@@ -287,12 +297,12 @@ class SettingsView extends GetView<SettingsController> {
             children: formats
                 .map((f) => ListTile(
                       title: Text(f.toUpperCase()),
-                      trailing: controller.defaultVideoFormat.value == f
+                      trailing: state.defaultVideoFormat == f
                           ? const Icon(Icons.check_rounded,
                               color: AppColors.primary)
                           : null,
                       onTap: () {
-                        controller.setDefaultVideoFormat(f);
+                        notifier.setDefaultVideoFormat(f);
                         Navigator.of(sheetContext).pop();
                       },
                     ))

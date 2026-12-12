@@ -1,124 +1,136 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+
 import '../../../core/navigation/app_navigator.dart';
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../core/utils/app_validators.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-// import '../../../routes/app_routes.dart';
 
-/// 登录页面控制器
-class LoginController extends GetxController {
-  final UserService _userService = Get.find<UserService>();
+class LoginState {
+  final bool obscurePassword;
+  final bool isLoading;
+  final bool isRegisterMode;
+  final bool isEmailValid;
+  final bool isPasswordValid;
+  final bool isNameValid;
 
-  // 表单控制器
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  final TextEditingController nameController = TextEditingController();
+  const LoginState({
+    this.obscurePassword = true,
+    this.isLoading = false,
+    this.isRegisterMode = false,
+    this.isEmailValid = false,
+    this.isPasswordValid = false,
+    this.isNameValid = false,
+  });
 
-  // 表单焦点
-  final FocusNode emailFocus = FocusNode();
-  final FocusNode passwordFocus = FocusNode();
-  final FocusNode nameFocus = FocusNode();
+  bool get isFormValid {
+    if (isRegisterMode) {
+      return isEmailValid && isPasswordValid && isNameValid;
+    }
+    return isEmailValid && isPasswordValid;
+  }
 
-  // 是否显示密码
-  final RxBool obscurePassword = true.obs;
+  LoginState copyWith({
+    bool? obscurePassword,
+    bool? isLoading,
+    bool? isRegisterMode,
+    bool? isEmailValid,
+    bool? isPasswordValid,
+    bool? isNameValid,
+  }) {
+    return LoginState(
+      obscurePassword: obscurePassword ?? this.obscurePassword,
+      isLoading: isLoading ?? this.isLoading,
+      isRegisterMode: isRegisterMode ?? this.isRegisterMode,
+      isEmailValid: isEmailValid ?? this.isEmailValid,
+      isPasswordValid: isPasswordValid ?? this.isPasswordValid,
+      isNameValid: isNameValid ?? this.isNameValid,
+    );
+  }
+}
 
-  // 是否正在加载
-  final RxBool isLoading = false.obs;
+class LoginNotifier extends Notifier<LoginState> {
+  UserService get _userService => ref.read(providers.userServiceProvider);
 
-  // 是否是注册模式
-  final RxBool isRegisterMode = false.obs;
+  late final TextEditingController emailController;
+  late final TextEditingController passwordController;
+  late final TextEditingController nameController;
 
-  // 表单验证状态
-  final RxBool isEmailValid = false.obs;
-  final RxBool isPasswordValid = false.obs;
-  final RxBool isNameValid = false.obs;
+  late final FocusNode emailFocus;
+  late final FocusNode passwordFocus;
+  late final FocusNode nameFocus;
+
+  static bool _googleSignInInitialized = false;
 
   @override
-  void onInit() {
-    super.onInit();
-    Logger.d('LoginController initialized');
+  LoginState build() {
+    Logger.d('LoginNotifier initialized');
+    emailController = TextEditingController();
+    passwordController = TextEditingController();
+    nameController = TextEditingController();
+    emailFocus = FocusNode();
+    passwordFocus = FocusNode();
+    nameFocus = FocusNode();
 
-    // 添加监听器
     emailController.addListener(_validateEmail);
     passwordController.addListener(_validatePassword);
     nameController.addListener(_validateName);
+
+    ref.onDispose(() {
+      emailController.dispose();
+      passwordController.dispose();
+      nameController.dispose();
+      emailFocus.dispose();
+      passwordFocus.dispose();
+      nameFocus.dispose();
+    });
+
+    return const LoginState();
   }
 
-  @override
-  void onClose() {
-    // 释放资源
-    emailController.dispose();
-    passwordController.dispose();
-    nameController.dispose();
-
-    emailFocus.dispose();
-    passwordFocus.dispose();
-    nameFocus.dispose();
-
-    super.onClose();
-  }
-
-  /// 切换密码可见性
   void togglePasswordVisibility() {
-    obscurePassword.value = !obscurePassword.value;
+    state = state.copyWith(obscurePassword: !state.obscurePassword);
   }
 
-  /// 切换登录/注册模式
   void toggleMode() {
-    isRegisterMode.value = !isRegisterMode.value;
+    final nextRegister = !state.isRegisterMode;
+    state = state.copyWith(isRegisterMode: nextRegister);
 
-    // 清空表单
-    if (isRegisterMode.value) {
-      // 保留邮箱，清空密码
+    if (nextRegister) {
       passwordController.clear();
     } else {
-      // 清空名称
       nameController.clear();
     }
   }
 
-  /// 验证邮箱
   void _validateEmail() {
     final email = emailController.text.trim();
-    isEmailValid.value = AppValidators.isEmail(email);
+    state = state.copyWith(isEmailValid: AppValidators.isEmail(email));
   }
 
-  /// 验证密码
   void _validatePassword() {
-    final password = passwordController.text;
-    isPasswordValid.value = password.length >= 6;
+    state = state.copyWith(isPasswordValid: passwordController.text.length >= 6);
   }
 
-  /// 验证名称
   void _validateName() {
-    final name = nameController.text.trim();
-    isNameValid.value = name.length >= 2;
+    state = state.copyWith(isNameValid: nameController.text.trim().length >= 2);
   }
 
-  /// 表单是否有效
-  bool get isFormValid {
-    if (isRegisterMode.value) {
-      return isEmailValid.value && isPasswordValid.value && isNameValid.value;
-    } else {
-      return isEmailValid.value && isPasswordValid.value;
-    }
-  }
-
-  /// 登录
   Future<void> login() async {
-    if (!isFormValid) {
+    if (!state.isFormValid) {
       Utils.showSnackbar('错误', '请填写正确的邮箱和密码', isError: true);
       return;
     }
 
     try {
-      isLoading.value = true;
+      state = state.copyWith(isLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -127,30 +139,30 @@ class LoginController extends GetxController {
 
       if (result['success'] == true) {
         Utils.showSnackbar('成功', '登录成功');
-
-        // 跳转到主页面（带底部导航栏）
-        Get.offAllNamed(Routes.MAIN);
+        AppNavigator.offAllNamed(Routes.MAIN);
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? '登录失败，请检查邮箱和密码',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? '登录失败，请检查邮箱和密码',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('Login error: $e');
       Utils.showSnackbar('错误', '登录时出错: $e', isError: true);
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 注册
   Future<void> register() async {
-    if (!isFormValid) {
+    if (!state.isFormValid) {
       Utils.showSnackbar('错误', '请填写正确的信息', isError: true);
       return;
     }
 
     try {
-      isLoading.value = true;
+      state = state.copyWith(isLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -160,24 +172,23 @@ class LoginController extends GetxController {
 
       if (result['success'] == true) {
         Utils.showSnackbar('成功', '注册成功');
-
-        // 跳转到主页面（带底部导航栏）
-        Get.offAllNamed(Routes.MAIN);
+        AppNavigator.offAllNamed(Routes.MAIN);
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? '注册失败，请稍后重试',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? '注册失败，请稍后重试',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('Register error: $e');
       Utils.showSnackbar('错误', '注册时出错: $e', isError: true);
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 忘记密码
   void forgotPassword() {
-    // 显示忘记密码对话框
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
         title: const Text('忘记密码', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -228,10 +239,8 @@ class LoginController extends GetxController {
     );
   }
 
-  /// 发送重置密码邮件
   Future<void> _sendResetPasswordEmail() async {
     try {
-      // 验证邮箱
       if (emailController.text.isEmpty) {
         Utils.showSnackbar('错误', '请输入邮箱', isError: true);
         return;
@@ -242,38 +251,33 @@ class LoginController extends GetxController {
         return;
       }
 
-      // 关闭对话框
       AppNavigator.pop();
+      state = state.copyWith(isLoading: true);
 
-      // 显示加载中
-      isLoading.value = true;
-
-      // 调用API发送重置密码邮件
       final result =
           await _userService.sendResetPasswordEmail(emailController.text);
 
       if (result['success'] == true) {
         Utils.showSnackbar('成功', '重置密码邮件已发送，请查收');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? '发送重置密码邮件失败，请稍后重试',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? '发送重置密码邮件失败，请稍后重试',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('Send reset password email error: $e');
       Utils.showSnackbar('错误', '发送重置密码邮件时出错: $e', isError: true);
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  static bool _googleSignInInitialized = false;
-
-  /// 第三方登录 - Google
   Future<void> loginWithGoogle() async {
     try {
-      isLoading.value = true;
+      state = state.copyWith(isLoading: true);
 
-      // 初始化 Google 登录 (google_sign_in 7.x 单例 API)
       final googleSignIn = GoogleSignIn.instance;
       if (!_googleSignInInitialized) {
         await googleSignIn.initialize();
@@ -285,7 +289,6 @@ class LoginController extends GetxController {
         return;
       }
 
-      // 尝试登录
       final GoogleSignInAccount googleUser;
       try {
         googleUser = await googleSignIn.authenticate(
@@ -300,19 +303,14 @@ class LoginController extends GetxController {
         rethrow;
       }
 
-      // 获取认证信息
       final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-
-      // 获取 ID 令牌
       final String? idToken = googleAuth.idToken;
 
-      // 如果没有获取到 ID 令牌，则登录失败
       if (idToken == null) {
         Utils.showSnackbar('错误', 'Google 登录失败，请稍后重试', isError: true);
         return;
       }
 
-      // 调用服务进行登录
       final result = await _userService.loginWithGoogle(
         idToken: idToken,
         email: googleUser.email,
@@ -321,40 +319,37 @@ class LoginController extends GetxController {
 
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'Google 登录成功');
-
-        // 跳转到主页面（带底部导航栏）
-        Get.offAllNamed(Routes.MAIN);
+        AppNavigator.offAllNamed(Routes.MAIN);
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'Google 登录失败，请稍后重试',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'Google 登录失败，请稍后重试',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('Google login error: $e');
       Utils.showSnackbar('错误', 'Google 登录时出错: $e', isError: true);
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 第三方登录 - Apple
   Future<void> loginWithApple() async {
     try {
-      isLoading.value = true;
+      state = state.copyWith(isLoading: true);
 
-      // 检查是否支持 Apple 登录
       final isAvailable = await SignInWithApple.isAvailable();
       if (!isAvailable && Platform.isIOS) {
         Utils.showSnackbar('错误', '您的设备不支持 Apple 登录', isError: true);
         return;
       }
 
-      // 获取 Apple 登录凭证
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
-        // 为 Android 设备提供 webAuthenticationOptions
         webAuthenticationOptions: Platform.isAndroid
             ? WebAuthenticationOptions(
                 clientId: 'com.xhx.tubesavely.service',
@@ -365,25 +360,21 @@ class LoginController extends GetxController {
             : null,
       );
 
-      // 获取用户信息
       final String? email = credential.email;
       final String? givenName = credential.givenName;
       final String? familyName = credential.familyName;
       final String? identityToken = credential.identityToken;
 
-      // 如果没有获取到 identityToken，则登录失败
       if (identityToken == null) {
         Utils.showSnackbar('错误', 'Apple 登录失败，请稍后重试', isError: true);
         return;
       }
 
-      // 构建用户名
       String? name;
       if (givenName != null || familyName != null) {
         name = [givenName, familyName].where((n) => n != null).join(' ');
       }
 
-      // 调用服务进行登录
       final result = await _userService.loginWithApple(
         identityToken: identityToken,
         email: email,
@@ -392,23 +383,28 @@ class LoginController extends GetxController {
 
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'Apple 登录成功');
-
-        // 跳转到主页面（带底部导航栏）
-        Get.offAllNamed(Routes.MAIN);
+        AppNavigator.offAllNamed(Routes.MAIN);
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'Apple 登录失败，请稍后重试',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'Apple 登录失败，请稍后重试',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('Apple login error: $e');
       Utils.showSnackbar('错误', 'Apple 登录时出错: $e', isError: true);
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 返回
   void goBack() {
-    Get.back();
+    AppNavigator.pop();
   }
 }
+
+final loginProvider =
+    NotifierProvider.autoDispose<LoginNotifier, LoginState>(
+  LoginNotifier.new,
+);

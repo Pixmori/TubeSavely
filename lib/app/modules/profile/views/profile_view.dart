@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
+import '../../../core/navigation/app_navigator.dart';
 import '../../../routes/app_pages.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../utils/dev_utils.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/profile_controller.dart';
-import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import '../providers/profile_provider.dart';
 
 /// 个人中心视图 (Studio Obsidian & Alabaster)
-class ProfileView extends GetView<ProfileController> {
+class ProfileView extends ConsumerWidget {
   const ProfileView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(profileProvider);
+    final notifier = ref.read(profileProvider.notifier);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -24,14 +28,14 @@ class ProfileView extends GetView<ProfileController> {
           IconButton(
             tooltip: AppStrings.tr('settings_title'),
             icon: const Icon(Icons.settings_outlined, size: 21),
-            onPressed: controller.goToSettings,
+            onPressed: notifier.goToSettings,
           ),
         ],
       ),
       body: SafeArea(
         top: false,
         child: RefreshIndicator(
-          onRefresh: controller.refreshUserInfo,
+          onRefresh: notifier.refreshUserInfo,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(
@@ -41,7 +45,7 @@ class ProfileView extends GetView<ProfileController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildAccountCard(context),
+                _buildAccountCard(context, state, notifier),
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenuGroup(
                   context,
@@ -52,35 +56,35 @@ class ProfileView extends GetView<ProfileController> {
                       title: AppStrings.tr('profile_download_queue'),
                       subtitle: AppStrings.tr('profile_download_queue_sub'),
                       color: AppColors.primary,
-                      onTap: controller.goToTasks,
+                      onTap: notifier.goToTasks,
                     ),
                     _MenuItem(
                       icon: Icons.history_rounded,
                       title: AppStrings.tr('profile_history'),
                       subtitle: AppStrings.tr('profile_history_sub'),
                       color: AppColors.info,
-                      onTap: controller.goToHistory,
+                      onTap: notifier.goToHistory,
                     ),
                     _MenuItem(
                       icon: Icons.bookmark_outline_rounded,
                       title: AppStrings.tr('profile_favorites'),
                       subtitle: AppStrings.tr('profile_favorites_sub'),
                       color: AppColors.warning,
-                      onTap: controller.goToFavorites,
+                      onTap: notifier.goToFavorites,
                     ),
                     _MenuItem(
                       icon: Icons.swap_horiz_rounded,
                       title: AppStrings.tr('home_format_convert'),
                       subtitle: AppStrings.tr('profile_convert_sub'),
                       color: AppColors.success,
-                      onTap: controller.goToConvert,
+                      onTap: notifier.goToConvert,
                     ),
                     _MenuItem(
                       icon: Icons.compress_rounded,
                       title: AppStrings.tr('home_video_compress'),
                       subtitle: AppStrings.tr('profile_compress_sub'),
                       color: AppColors.info,
-                      onTap: controller.goToCompress,
+                      onTap: notifier.goToCompress,
                     ),
                   ],
                 ),
@@ -94,21 +98,21 @@ class ProfileView extends GetView<ProfileController> {
                       title: AppStrings.tr('settings_title'),
                       subtitle: AppStrings.tr('profile_settings_sub'),
                       color: context.appTextPrimary,
-                      onTap: controller.goToSettings,
+                      onTap: notifier.goToSettings,
                     ),
                     _MenuItem(
                       icon: Icons.feedback_outlined,
                       title: AppStrings.tr('profile_feedback'),
                       subtitle: AppStrings.tr('profile_feedback_sub'),
                       color: AppColors.warning,
-                      onTap: () => Get.toNamed(Routes.FEEDBACK),
+                      onTap: () => AppNavigator.toNamed(Routes.FEEDBACK),
                     ),
                     _MenuItem(
                       icon: Icons.info_outline_rounded,
                       title: AppStrings.tr('profile_more'),
                       subtitle: AppStrings.tr('profile_more_sub'),
                       color: AppColors.primary,
-                      onTap: controller.goToMore,
+                      onTap: notifier.goToMore,
                     ),
                     if (DevUtils.isDevMode)
                       _MenuItem(
@@ -116,20 +120,17 @@ class ProfileView extends GetView<ProfileController> {
                         title: AppStrings.tr('profile_developer'),
                         subtitle: AppStrings.tr('profile_developer_sub'),
                         color: AppColors.info,
-                        onTap: controller.goToDeveloper,
+                        onTap: notifier.goToDeveloper,
                       ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Obx(() {
-                  if (!controller.isLoggedIn.value) {
-                    return const SizedBox.shrink();
-                  }
-                  return SizedBox(
+                if (state.isLoggedIn)
+                  SizedBox(
                     width: double.infinity,
                     height: 46,
                     child: OutlinedButton.icon(
-                      onPressed: controller.logout,
+                      onPressed: notifier.logout,
                       icon: const Icon(
                         Icons.logout_rounded,
                         size: 18,
@@ -151,8 +152,7 @@ class ProfileView extends GetView<ProfileController> {
                         ),
                       ),
                     ),
-                  );
-                }),
+                  ),
                 const SizedBox(height: AppSpacing.xl),
               ],
             ),
@@ -162,90 +162,30 @@ class ProfileView extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context) {
-    return Obx(() {
-      final isLoggedIn = controller.isLoggedIn.value;
-      final user = controller.user.value;
+  Widget _buildAccountCard(
+    BuildContext context,
+    ProfileState state,
+    ProfileNotifier notifier,
+  ) {
+    final isLoggedIn = state.isLoggedIn;
+    final user = state.user;
 
-      if (!isLoggedIn || user == null) {
-        return StudioCard(
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: context.appBorder),
-                ),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  size: 26,
-                  color: context.appTextSecondary,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppStrings.tr('profile_login_title'),
-                      style: AppTextStyles.titleSmall.copyWith(
-                        color: context.appTextPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      AppStrings.tr('profile_login_sub'),
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: context.appTextSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              ElevatedButton(
-                onPressed: controller.login,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                ),
-                child: Text(AppStrings.tr('login')),
-              ),
-            ],
-          ),
-        );
-      }
-
-      final username = user.username ?? '';
-      final email = user.email ?? '';
-
+    if (!isLoggedIn || user == null) {
       return StudioCard(
         child: Row(
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 shape: BoxShape.circle,
+                border: Border.all(color: context.appBorder),
               ),
-              child: Center(
-                child: Text(
-                  username.isNotEmpty
-                      ? username.characters.first.toUpperCase()
-                      : 'U',
-                  style: AppTextStyles.titleLarge.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              child: Icon(
+                Icons.person_outline_rounded,
+                size: 26,
+                color: context.appTextSecondary,
               ),
             ),
             const SizedBox(width: 14),
@@ -253,33 +193,16 @@ class ProfileView extends GetView<ProfileController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          username.isNotEmpty ? username : 'TubeSavely 用户',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            color: context.appTextPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      StudioStatusBadge(
-                        label: AppStrings.tr('profile_open_source_free'),
-                        color: AppColors.success,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
                   Text(
-                    email.isNotEmpty
-                        ? email
-                        : '注册时间 ${controller.getRegistrationDate()}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    AppStrings.tr('profile_login_title'),
+                    style: AppTextStyles.titleSmall.copyWith(
+                      color: context.appTextPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    AppStrings.tr('profile_login_sub'),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: context.appTextSecondary,
                     ),
@@ -287,10 +210,89 @@ class ProfileView extends GetView<ProfileController> {
                 ],
               ),
             ),
+            const SizedBox(width: 10),
+            ElevatedButton(
+              onPressed: notifier.login,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              child: Text(AppStrings.tr('login')),
+            ),
           ],
         ),
       );
-    });
+    }
+
+    final username = user.username ?? '';
+    final email = user.email ?? '';
+
+    return StudioCard(
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: const BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                username.isNotEmpty
+                    ? username.characters.first.toUpperCase()
+                    : 'U',
+                style: AppTextStyles.titleLarge.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        username.isNotEmpty ? username : 'TubeSavely 用户',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: context.appTextPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StudioStatusBadge(
+                      label: AppStrings.tr('profile_open_source_free'),
+                      color: AppColors.success,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  email.isNotEmpty
+                      ? email
+                      : '注册时间 ${notifier.getRegistrationDate()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.appTextSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildMenuGroup(

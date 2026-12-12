@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
@@ -13,26 +13,24 @@ import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台右侧任务检视器面板 (Downie + Motrix 风格)
 /// 提供 16:9 媒体预览、元数据深度解析、实时速度曲线、以及【发送至转换/压缩】无缝工作流协同
-class WorkspaceInspector extends StatelessWidget {
+class WorkspaceInspector extends ConsumerWidget {
   const WorkspaceInspector({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(workspaceProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final task = controller.activeTask;
 
-    return Obx(() {
-      final task = controller.activeTask.value;
-
-      return Container(
-        width: 330,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0B0F19) : Colors.white,
-          border: Border(
-            left: BorderSide(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              width: 1,
+    return Container(
+      width: 330,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0B0F19) : Colors.white,
+        border: Border(
+          left: BorderSide(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            width: 1,
             ),
           ),
         ),
@@ -50,7 +48,6 @@ class WorkspaceInspector extends StatelessWidget {
           ],
         ),
       );
-    });
   }
 
   // ==================== 顶部标题与状态 ====================

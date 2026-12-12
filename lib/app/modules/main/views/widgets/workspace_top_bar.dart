@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../services/theme_service.dart';
 import '../../../../theme/app_colors.dart';
@@ -9,12 +9,12 @@ import '../../../desktop/views/desktop_setting_dialog.dart';
 import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台顶部常驻工具栏 (Downie + Motrix 风格)
-class WorkspaceTopBar extends StatelessWidget {
+class WorkspaceTopBar extends ConsumerWidget {
   const WorkspaceTopBar({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(workspaceProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -181,8 +181,8 @@ class WorkspaceTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           // 解析触发主按钮
-          Obx(() {
-            final isLoading = controller.isGlobalParsing.value;
+          Builder(builder: (_) {
+            final isLoading = controller.isGlobalParsing;
             return Container(
               height: 30,
               margin: const EdgeInsets.only(right: 4),
@@ -231,7 +231,7 @@ class WorkspaceTopBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // 实时下载速率徽章 (Tabular 数字防止抖动)
-        Obx(() {
+        Builder(builder: (_) {
           final speed = controller.globalSpeedMBs;
           final isDownloading = controller.downloadingCount > 0;
 
@@ -290,8 +290,8 @@ class WorkspaceTopBar extends StatelessWidget {
         ),
 
         // 检视器开关控制按钮
-        Obx(() {
-          final isOpen = controller.isInspectorOpen.value;
+        Builder(builder: (_) {
+          final isOpen = controller.isInspectorOpen;
           return IconButton(
             tooltip: isOpen ? '收起右侧检视器' : '展开右侧检视器',
             icon: Icon(

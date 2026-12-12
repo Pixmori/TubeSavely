@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 
 import '../../../core/providers/app_services_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../../history/controllers/history_controller.dart';
+import '../../history/providers/history_provider.dart';
 import '../../history/views/history_view.dart';
 import '../../main/providers/main_provider.dart';
 import '../providers/tasks_provider.dart';
@@ -24,7 +23,6 @@ class TransfersView extends ConsumerStatefulWidget {
 class _TransfersViewState extends ConsumerState<TransfersView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final HistoryController _historyController = Get.find<HistoryController>();
   int _currentTab = 0;
 
   @override
@@ -67,6 +65,8 @@ class _TransfersViewState extends ConsumerState<TransfersView>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tasksEditing = ref.watch(tasksProvider).isEditing;
+    final historyEditing = ref.watch(historyProvider).isEditing;
+    final isEditing = _currentTab == 0 ? tasksEditing : historyEditing;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -74,26 +74,21 @@ class _TransfersViewState extends ConsumerState<TransfersView>
         title: _buildSegmentedHeader(context, isDark),
         centerTitle: true,
         actions: [
-          Obx(() {
-            final isEditing = _currentTab == 0
-                ? tasksEditing
-                : _historyController.isEditing.value;
-            return IconButton(
-              tooltip: isEditing ? '完成管理' : '批量管理',
-              icon: Icon(
-                isEditing ? Icons.check_rounded : Icons.checklist_rounded,
-                size: 21,
-                color: isEditing ? AppColors.primary : context.appTextPrimary,
-              ),
-              onPressed: () {
-                if (_currentTab == 0) {
-                  ref.read(tasksProvider.notifier).toggleEditMode();
-                } else {
-                  _historyController.toggleEditMode();
-                }
-              },
-            );
-          }),
+          IconButton(
+            tooltip: isEditing ? '完成管理' : '批量管理',
+            icon: Icon(
+              isEditing ? Icons.check_rounded : Icons.checklist_rounded,
+              size: 21,
+              color: isEditing ? AppColors.primary : context.appTextPrimary,
+            ),
+            onPressed: () {
+              if (_currentTab == 0) {
+                ref.read(tasksProvider.notifier).toggleEditMode();
+              } else {
+                ref.read(historyProvider.notifier).toggleEditMode();
+              }
+            },
+          ),
         ],
       ),
       body: TabBarView(

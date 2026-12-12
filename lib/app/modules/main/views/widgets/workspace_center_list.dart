@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
@@ -15,32 +14,29 @@ import '../../../video/convert/views/convert_view.dart';
 import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台中央主队列与工作流视图 (Downie + Motrix 风格)
-class WorkspaceCenterList extends StatelessWidget {
+class WorkspaceCenterList extends ConsumerWidget {
   const WorkspaceCenterList({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(workspaceProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final section = controller.currentSection;
 
-    return Obx(() {
-      final section = controller.currentSection.value;
-
-      // 嵌合子工作流视图
-      switch (section) {
-        case WorkspaceSection.convert:
-          return const ConvertView();
-        case WorkspaceSection.compress:
-          return const CompressView();
-        case WorkspaceSection.profile:
-          return const ProfileView();
-        case WorkspaceSection.trending:
-          return _buildTrendingWorkspace(context, isDark);
-        default:
-          return _buildTaskQueueWorkbench(context, controller, isDark);
-      }
-    });
+    // 嵌合子工作流视图
+    switch (section) {
+      case WorkspaceSection.convert:
+        return const ConvertView();
+      case WorkspaceSection.compress:
+        return const CompressView();
+      case WorkspaceSection.profile:
+        return const ProfileView();
+      case WorkspaceSection.trending:
+        return _buildTrendingWorkspace(context, isDark);
+      default:
+        return _buildTaskQueueWorkbench(context, controller, isDark);
+    }
   }
 
   // ==================== 1. 任务队列主工作台 ====================
@@ -56,13 +52,13 @@ class WorkspaceCenterList extends StatelessWidget {
 
           // 核心任务列表 (卡片视图 vs 紧凑表格视图)
           Expanded(
-            child: Obx(() {
+            child: Builder(builder: (_) {
               final tasks = controller.filteredTasks;
               if (tasks.isEmpty) {
                 return _buildEmptyState(context, controller, isDark);
               }
 
-              final isTable = controller.isCompactTableView.value;
+              final isTable = controller.isCompactTableView;
               if (isTable) {
                 return _buildTableView(context, controller, tasks, isDark);
               } else {
@@ -92,11 +88,11 @@ class WorkspaceCenterList extends StatelessWidget {
       child: Row(
         children: [
           // 区域标题
-          Obx(() {
+          Builder(builder: (_) {
             String title = '全部传输任务';
-            if (controller.currentSection.value == WorkspaceSection.downloading) {
+            if (controller.currentSection == WorkspaceSection.downloading) {
               title = '正在下载';
-            } else if (controller.currentSection.value == WorkspaceSection.completed) {
+            } else if (controller.currentSection == WorkspaceSection.completed) {
               title = '已完成记录';
             }
             final count = controller.filteredTasks.length;
@@ -155,7 +151,7 @@ class WorkspaceCenterList extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: TextField(
-                      onChanged: (val) => controller.searchKeyword.value = val,
+                      onChanged: controller.setSearchKeyword,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -179,21 +175,16 @@ class WorkspaceCenterList extends StatelessWidget {
           const Spacer(),
 
           // 批量控制按钮群 (Motrix 风格)
-          Obx(() {
-            final activeCount = controller.downloadingCount;
-            if (activeCount > 0) {
-              return TextButton.icon(
-                onPressed: controller.pauseAll,
-                icon: const Icon(Icons.pause_circle_outline_rounded, size: 15),
-                label: const Text('全部暂停', style: TextStyle(fontSize: 11.5)),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFF59E0B),
-                  visualDensity: VisualDensity.compact,
-                ),
-              );
-            }
-            return const SizedBox.shrink();
-          }),
+          if (controller.downloadingCount > 0)
+            TextButton.icon(
+              onPressed: controller.pauseAll,
+              icon: const Icon(Icons.pause_circle_outline_rounded, size: 15),
+              label: const Text('全部暂停', style: TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFF59E0B),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           TextButton.icon(
             onPressed: controller.resumeAll,
             icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
@@ -203,25 +194,21 @@ class WorkspaceCenterList extends StatelessWidget {
               visualDensity: VisualDensity.compact,
             ),
           ),
-          Obx(() {
-            if (controller.completedCount > 0) {
-              return TextButton.icon(
-                onPressed: controller.clearCompleted,
-                icon: const Icon(Icons.cleaning_services_outlined, size: 15),
-                label: const Text('清空完成', style: TextStyle(fontSize: 11.5)),
-                style: TextButton.styleFrom(
-                  foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  visualDensity: VisualDensity.compact,
-                ),
-              );
-            }
-            return const SizedBox.shrink();
-          }),
+          if (controller.completedCount > 0)
+            TextButton.icon(
+              onPressed: controller.clearCompleted,
+              icon: const Icon(Icons.cleaning_services_outlined, size: 15),
+              label: const Text('清空完成', style: TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           const SizedBox(width: AppSpacing.xs),
 
           // 视图切换按钮 (卡片 vs 紧凑表格)
-          Obx(() {
-            final isTable = controller.isCompactTableView.value;
+          Builder(builder: (_) {
+            final isTable = controller.isCompactTableView;
             return IconButton(
               tooltip: isTable ? '切换为大图卡片视图' : '切换为紧凑表格视图',
               icon: Icon(
@@ -255,7 +242,7 @@ class WorkspaceCenterList extends StatelessWidget {
 
   Widget _buildTaskCard(
       BuildContext context, WorkspaceController controller, DownloadTaskModel task, bool isDark) {
-    final isSelected = controller.activeTask.value?.id == task.id;
+    final isSelected = controller.activeTask?.id == task.id;
     final isCompleted = task.status == DownloadStatus.completed;
     final isDownloading = task.status == DownloadStatus.downloading;
     final isPaused = task.status == DownloadStatus.paused;
@@ -500,7 +487,7 @@ class WorkspaceCenterList extends StatelessWidget {
             itemCount: tasks.length,
             itemBuilder: (context, index) {
               final task = tasks[index];
-              final isSelected = controller.activeTask.value?.id == task.id;
+              final isSelected = controller.activeTask?.id == task.id;
               final isCompleted = task.status == DownloadStatus.completed;
 
               return InkWell(

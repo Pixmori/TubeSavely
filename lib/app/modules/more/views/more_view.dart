@@ -1,22 +1,24 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:get/get.dart';
-import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:tubesavely/app/routes/app_pages.dart';
 
 import '../../../core/navigation/app_navigator.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../../../widgets/app_about_dialog.dart';
-import '../controllers/more_controller.dart';
+import '../providers/more_provider.dart';
 
-import 'package:flutter/cupertino.dart';
-
-class MoreView extends GetView<MoreController> {
+class MoreView extends ConsumerWidget {
   const MoreView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(moreProvider);
+    final notifier = ref.read(moreProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text('更多', style: AppTextStyles.titleLarge),
@@ -31,19 +33,19 @@ class MoreView extends GetView<MoreController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildAppInfo(),
+              _buildAppInfo(state),
               SizedBox(height: 24.h),
               _buildSectionTitle('应用'),
-              _buildAppSection(),
+              _buildAppSection(notifier),
               SizedBox(height: 24.h),
               _buildSectionTitle('关于'),
-              _buildAboutSection(),
+              _buildAboutSection(state, notifier),
               SizedBox(height: 24.h),
               _buildSectionTitle('联系我们'),
-              _buildContactSection(),
+              _buildContactSection(notifier),
               SizedBox(height: 24.h),
               _buildSectionTitle('法律'),
-              _buildLegalSection(),
+              _buildLegalSection(state, notifier),
               SizedBox(height: 32.h),
               _buildVersionInfo(),
             ],
@@ -54,7 +56,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 应用信息
-  Widget _buildAppInfo() {
+  Widget _buildAppInfo(MoreState state) {
     return Center(
       child: Column(
         children: [
@@ -72,17 +74,17 @@ class MoreView extends GetView<MoreController> {
             ),
           ),
           SizedBox(height: 16.h),
-          Obx(() => Text(
-                controller.appName.value,
-                style: AppTextStyles.titleLarge,
-              )),
+          Text(
+            state.appName,
+            style: AppTextStyles.titleLarge,
+          ),
           SizedBox(height: 8.h),
-          Obx(() => Text(
-                '版本 ${controller.version.value} (${controller.buildNumber.value})',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              )),
+          Text(
+            '版本 ${state.version} (${state.buildNumber})',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
         ],
       ),
     );
@@ -118,7 +120,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 应用分区
-  Widget _buildAppSection() {
+  Widget _buildAppSection(MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -130,19 +132,19 @@ class MoreView extends GetView<MoreController> {
           _buildListTile(
             icon: Icons.star_outline,
             title: '评分应用',
-            onTap: controller.rateApp,
+            onTap: notifier.rateApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.share_outlined,
             title: '分享应用',
-            onTap: controller.shareApp,
+            onTap: notifier.shareApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.language_outlined,
             title: '访问网站',
-            onTap: () => controller.launchUrl(controller.websiteUrl),
+            onTap: () => notifier.launchUrl(notifier.websiteUrl),
           ),
         ],
       ),
@@ -150,7 +152,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 关于分区
-  Widget _buildAboutSection() {
+  Widget _buildAboutSection(MoreState state, MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -165,17 +167,17 @@ class MoreView extends GetView<MoreController> {
             onTap: () => _showAboutDialog(),
           ),
           _buildDivider(),
-          Obx(() => _buildListTile(
-                icon: Icons.update,
-                title: '检查更新',
-                subtitle: controller.isCheckingUpdate.value ? '正在检查...' : null,
-                onTap: controller.checkForUpdates,
-              )),
+          _buildListTile(
+            icon: Icons.update,
+            title: '检查更新',
+            subtitle: state.isCheckingUpdate ? '正在检查...' : null,
+            onTap: notifier.checkForUpdates,
+          ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.history,
             title: '更新日志',
-            onTap: () => _showChangelogDialog(),
+            onTap: () => _showChangelogDialog(notifier),
           ),
         ],
       ),
@@ -183,7 +185,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 联系我们分区
-  Widget _buildContactSection() {
+  Widget _buildContactSection(MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -195,20 +197,20 @@ class MoreView extends GetView<MoreController> {
           _buildListTile(
             icon: Icons.feedback_outlined,
             title: '意见反馈',
-            onTap: () => Get.toNamed(Routes.FEEDBACK),
+            onTap: () => AppNavigator.toNamed(Routes.FEEDBACK),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.email_outlined,
             title: '发送邮件',
-            subtitle: controller.developerEmail,
-            onTap: controller.sendEmail,
+            subtitle: notifier.developerEmail,
+            onTap: notifier.sendEmail,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.code,
             title: 'GitHub',
-            onTap: () => controller.launchUrl(controller.githubUrl),
+            onTap: () => notifier.launchUrl(notifier.githubUrl),
           ),
         ],
       ),
@@ -216,7 +218,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 法律分区
-  Widget _buildLegalSection() {
+  Widget _buildLegalSection(MoreState state, MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -228,19 +230,19 @@ class MoreView extends GetView<MoreController> {
           _buildListTile(
             icon: Icons.privacy_tip_outlined,
             title: '隐私政策',
-            onTap: () => controller.launchUrl(controller.privacyPolicyUrl),
+            onTap: () => notifier.launchUrl(notifier.privacyPolicyUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.gavel_outlined,
             title: '服务条款',
-            onTap: () => controller.launchUrl(controller.termsOfServiceUrl),
+            onTap: () => notifier.launchUrl(notifier.termsOfServiceUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.verified_user_outlined,
             title: '开源许可',
-            onTap: () => _showLicensesDialog(),
+            onTap: () => _showLicensesDialog(state),
           ),
         ],
       ),
@@ -307,55 +309,59 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 更新日志对话框
-  void _showChangelogDialog() {
-    controller.fetchChangelogs();
+  void _showChangelogDialog(MoreNotifier notifier) {
+    notifier.fetchChangelogs();
     AppNavigator.showAppDialog<void>(
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('更新日志', style: AppTextStyles.titleMedium),
-            Obx(() => controller.isLoadingChangelog.value
-                ? SizedBox(
+      builder: (dialogContext) => Consumer(
+        builder: (context, ref, _) {
+          final state = ref.watch(moreProvider);
+          return AlertDialog(
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('更新日志', style: AppTextStyles.titleMedium),
+                if (state.isLoadingChangelog)
+                  SizedBox(
                     width: 14.w,
                     height: 14.w,
                     child: const CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const SizedBox.shrink()),
-          ],
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Obx(() => Column(
+                  ),
+              ],
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (int i = 0; i < controller.changelogs.length; i++) ...[
+                    for (int i = 0; i < state.changelogs.length; i++) ...[
                       if (i > 0) SizedBox(height: 16.h),
                       _buildVersionChangeLog(
-                        version: controller.changelogs[i].version,
-                        date: controller.changelogs[i].date,
-                        changes: controller.changelogs[i].changes,
+                        version: state.changelogs[i].version,
+                        date: state.changelogs[i].date,
+                        changes: state.changelogs[i].changes,
                       ),
                     ],
                   ],
-                )),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              controller.launchUrl(controller.releasesUrl);
-            },
-            child: const Text('查看全部'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  notifier.launchUrl(notifier.releasesUrl);
+                },
+                child: const Text('查看全部'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('关闭'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -382,11 +388,9 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 许可证对话框
-  void _showLicensesDialog() {
+  void _showLicensesDialog(MoreState state) {
     AppAboutDialog.showLicenses(
-      version: controller.version.value.isNotEmpty
-          ? controller.version.value
-          : null,
+      version: state.version.isNotEmpty ? state.version : null,
     );
   }
 }

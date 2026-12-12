@@ -1,93 +1,92 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../core/navigation/app_navigator.dart';
+import '../../../core/providers/app_provider_container.dart';
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
+import '../../../data/providers/api_provider.dart';
+import '../../../data/providers/app_http_response.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import '../../../data/providers/api_provider.dart';
-import '../../../data/providers/app_http_response.dart';
 
 /// 开发者测试页面控制器
-class DeveloperController extends GetxController {
-  final UserService _userService = Get.find<UserService>();
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
+class DeveloperController extends ChangeNotifier {
+  final UserService _userService;
+  final ApiProvider _apiProvider;
 
-  // API测试相关
-  final TextEditingController apiUrlController = TextEditingController();
-  final TextEditingController apiParamsController = TextEditingController();
-  final RxString apiResponse = ''.obs;
-  final RxBool isApiLoading = false.obs;
-  final RxString selectedMethod = 'GET'.obs;
-  final List<String> httpMethods = ['GET', 'POST', 'PUT', 'DELETE'];
-
-  // 登录测试相关
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  final RxBool isLoginLoading = false.obs;
-
-  // 模拟登录相关
-  final TextEditingController mockNameController = TextEditingController();
-  final TextEditingController mockEmailController = TextEditingController();
-  final TextEditingController mockIdController = TextEditingController();
-  final RxInt mockUserLevel = 0.obs;
-  final RxInt mockUserCredits = 0.obs;
-  final Rx<DateTime?> mockMembershipExpiry = Rx<DateTime?>(null);
-
-  // 高级用户测试相关
-  final RxBool isPremiumUser = false.obs;
-  final RxBool isProUser = false.obs;
-
-  // 当前用户信息
-  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
-  final RxBool isLoggedIn = false.obs;
-
-  @override
-  void onInit() {
-    super.onInit();
+  DeveloperController({
+    UserService? userService,
+    ApiProvider? apiProvider,
+  })  : _userService = userService ??
+            appProviderContainer.read(providers.userServiceProvider),
+        _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider) {
     Logger.d('DeveloperController initialized');
-
-    // 初始化API测试表单
     apiUrlController.text = '/parse';
     apiParamsController.text =
         '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}';
 
-    // 初始化模拟用户信息
     mockNameController.text = 'Test User';
     mockEmailController.text = 'test@example.com';
     mockIdController.text = 'test123';
-    mockUserLevel.value = 0;
-    mockUserCredits.value = 100;
-    mockMembershipExpiry.value = DateTime.now().add(const Duration(days: 30));
+    mockUserLevel = 0;
+    mockUserCredits = 100;
+    mockMembershipExpiry = DateTime.now().add(const Duration(days: 30));
 
-    // 监听登录状态
-    ever(_userService.isLoggedIn, (isLoggedIn) {
-      this.isLoggedIn.value = isLoggedIn;
-      if (isLoggedIn) {
-        _loadUserInfo();
-      } else {
-        currentUser.value = null;
-      }
-    });
+    _userService.addListener(_onUserServiceChanged);
+    _syncFromUserService(fetchIfNeeded: false);
+  }
 
-    // 监听用户信息
-    ever(_userService.currentUser, (user) {
-      currentUser.value = user;
-      if (user != null) {
-        isPremiumUser.value = user.isPremium;
-        isProUser.value = user.isPro;
-      }
-    });
+  final TextEditingController apiUrlController = TextEditingController();
+  final TextEditingController apiParamsController = TextEditingController();
+  String apiResponse = '';
+  bool isApiLoading = false;
+  String selectedMethod = 'GET';
+  final List<String> httpMethods = ['GET', 'POST', 'PUT', 'DELETE'];
 
-    // 初始化
-    isLoggedIn.value = _userService.isLoggedIn.value;
-    currentUser.value = _userService.currentUser.value;
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+  bool isLoginLoading = false;
+
+  final TextEditingController mockNameController = TextEditingController();
+  final TextEditingController mockEmailController = TextEditingController();
+  final TextEditingController mockIdController = TextEditingController();
+  int mockUserLevel = 0;
+  int mockUserCredits = 0;
+  DateTime? mockMembershipExpiry;
+
+  bool isPremiumUser = false;
+  bool isProUser = false;
+
+  UserModel? currentUser;
+  bool isLoggedIn = false;
+
+  void _onUserServiceChanged() {
+    _syncFromUserService(fetchIfNeeded: true);
+  }
+
+  void _syncFromUserService({required bool fetchIfNeeded}) {
+    final wasLoggedIn = isLoggedIn;
+    isLoggedIn = _userService.isLoggedIn.value;
+    currentUser = _userService.currentUser.value;
+    if (currentUser != null) {
+      isPremiumUser = currentUser!.isPremium;
+      isProUser = currentUser!.isPro;
+    }
+    if (fetchIfNeeded && isLoggedIn && !wasLoggedIn) {
+      _loadUserInfo();
+    }
+    notifyListeners();
   }
 
   @override
-  void onClose() {
-    // 释放资源
+  void dispose() {
+    _userService.removeListener(_onUserServiceChanged);
     apiUrlController.dispose();
     apiParamsController.dispose();
     emailController.dispose();
@@ -95,10 +94,24 @@ class DeveloperController extends GetxController {
     mockNameController.dispose();
     mockEmailController.dispose();
     mockIdController.dispose();
-    super.onClose();
+    super.dispose();
   }
 
-  /// 加载用户信息
+  void setSelectedMethod(String method) {
+    selectedMethod = method;
+    notifyListeners();
+  }
+
+  void setMockUserLevel(int level) {
+    mockUserLevel = level;
+    notifyListeners();
+  }
+
+  void setMockUserCredits(int credits) {
+    mockUserCredits = credits;
+    notifyListeners();
+  }
+
   Future<void> _loadUserInfo() async {
     try {
       await _userService.getUserInfo();
@@ -107,11 +120,11 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// 发送API请求
   Future<void> sendApiRequest() async {
     try {
-      isApiLoading.value = true;
-      apiResponse.value = '';
+      isApiLoading = true;
+      apiResponse = '';
+      notifyListeners();
 
       final url = apiUrlController.text.trim();
       if (url.isEmpty) {
@@ -119,7 +132,6 @@ class DeveloperController extends GetxController {
         return;
       }
 
-      // 解析参数
       Map<String, dynamic>? params;
       if (apiParamsController.text.isNotEmpty) {
         try {
@@ -130,9 +142,8 @@ class DeveloperController extends GetxController {
         }
       }
 
-      // 发送请求
       AppHttpResponse<dynamic> response;
-      switch (selectedMethod.value) {
+      switch (selectedMethod) {
         case 'GET':
           response = await _apiProvider.get(url, query: params);
           break;
@@ -149,18 +160,16 @@ class DeveloperController extends GetxController {
           response = await _apiProvider.get(url, query: params);
       }
 
-      // 格式化响应
-      final prettyResponse = _formatResponse(response);
-      apiResponse.value = prettyResponse;
+      apiResponse = _formatResponse(response);
     } catch (e) {
       Logger.e('API request error: $e');
-      apiResponse.value = 'Error: $e';
+      apiResponse = 'Error: $e';
     } finally {
-      isApiLoading.value = false;
+      isApiLoading = false;
+      notifyListeners();
     }
   }
 
-  /// 格式化API响应
   String _formatResponse(AppHttpResponse<dynamic> response) {
     try {
       final buffer = StringBuffer();
@@ -170,7 +179,7 @@ class DeveloperController extends GetxController {
 
       if (response.body != null) {
         if (response.body is Map || response.body is List) {
-          final encoder = JsonEncoder.withIndent('  ');
+          final encoder = const JsonEncoder.withIndent('  ');
           buffer.writeln(encoder.convert(response.body));
         } else {
           buffer.writeln(response.body.toString());
@@ -185,10 +194,10 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// API登录
   Future<void> apiLogin() async {
     try {
-      isLoginLoading.value = true;
+      isLoginLoading = true;
+      notifyListeners();
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -203,21 +212,25 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API登录成功');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API登录失败，请检查邮箱和密码',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API登录失败，请检查邮箱和密码',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API login error: $e');
       Utils.showSnackbar('错误', 'API登录时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      isLoginLoading = false;
+      notifyListeners();
     }
   }
 
-  /// API注册
   Future<void> apiRegister() async {
     try {
-      isLoginLoading.value = true;
+      isLoginLoading = true;
+      notifyListeners();
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -233,21 +246,25 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API注册成功');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API注册失败，请检查输入信息',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API注册失败，请检查输入信息',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API register error: $e');
       Utils.showSnackbar('错误', 'API注册时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      isLoginLoading = false;
+      notifyListeners();
     }
   }
 
-  /// API重置密码
   Future<void> apiResetPassword() async {
     try {
-      isLoginLoading.value = true;
+      isLoginLoading = true;
+      notifyListeners();
 
       final email = emailController.text.trim();
 
@@ -261,27 +278,31 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API重置密码邮件已发送');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API重置密码邮件发送失败',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API重置密码邮件发送失败',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API reset password error: $e');
       Utils.showSnackbar('错误', 'API重置密码时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      isLoginLoading = false;
+      notifyListeners();
     }
   }
 
-  /// API获取用户信息
   Future<void> apiGetUserInfo() async {
     try {
-      isLoginLoading.value = true;
+      isLoginLoading = true;
+      notifyListeners();
 
       final user = await _userService.getUserInfo();
 
       if (user != null) {
         Utils.showSnackbar('成功', 'API获取用户信息成功');
-        apiResponse.value = json.encode(user.toJson());
+        apiResponse = json.encode(user.toJson());
       } else {
         Utils.showSnackbar('错误', 'API获取用户信息失败', isError: true);
       }
@@ -289,40 +310,34 @@ class DeveloperController extends GetxController {
       Logger.e('API get user info error: $e');
       Utils.showSnackbar('错误', 'API获取用户信息时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      isLoginLoading = false;
+      notifyListeners();
     }
   }
 
-  /// 模拟登录
   void mockLogin() {
     try {
-      // 创建模拟用户
       final user = UserModel(
         id: int.tryParse(mockIdController.text.trim()),
         userId: 'user_${DateTime.now().millisecondsSinceEpoch}',
         username: mockNameController.text.trim(),
         email: mockEmailController.text.trim(),
-        level: mockUserLevel.value,
-        credits: mockUserCredits.value,
-        membershipExpiry: mockMembershipExpiry.value,
+        level: mockUserLevel,
+        credits: mockUserCredits,
+        membershipExpiry: mockMembershipExpiry,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
 
-      // 更新用户服务中的用户信息
       _userService.mockLogin(user);
-
       Utils.showSnackbar('成功', '模拟登录成功');
-
-      // 跳转到主页面（带底部导航栏）
-      Get.offAllNamed(Routes.MAIN);
+      AppNavigator.offAllNamed(Routes.MAIN);
     } catch (e) {
       Logger.e('Mock login error: $e');
       Utils.showSnackbar('错误', '模拟登录时出错: $e', isError: true);
     }
   }
 
-  /// 退出登录
   Future<void> logout() async {
     try {
       await _userService.logout();
@@ -333,53 +348,53 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// 切换高级用户状态
   void togglePremiumUser() {
-    if (!isLoggedIn.value || currentUser.value == null) {
+    if (!isLoggedIn || currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser.value!;
-      final newLevel = isPremiumUser.value ? 0 : 1;
-
-      // 更新用户等级
+      final user = currentUser!;
+      final newLevel = isPremiumUser ? 0 : 1;
       final updatedUser = user.copyWith(level: newLevel);
-
-      // 更新用户服务中的用户信息
       _userService.mockUpdateUser(updatedUser);
 
-      isPremiumUser.value = !isPremiumUser.value;
-      Utils.showSnackbar('成功', isPremiumUser.value ? '已切换为高级用户' : '已切换为普通用户');
+      isPremiumUser = !isPremiumUser;
+      notifyListeners();
+      Utils.showSnackbar('成功', isPremiumUser ? '已切换为高级用户' : '已切换为普通用户');
     } catch (e) {
       Logger.e('Toggle premium user error: $e');
       Utils.showSnackbar('错误', '切换高级用户状态时出错: $e', isError: true);
     }
   }
 
-  /// 切换专业用户状态
   void toggleProUser() {
-    if (!isLoggedIn.value || currentUser.value == null) {
+    if (!isLoggedIn || currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser.value!;
-      final newLevel = isProUser.value ? 1 : 2; // 如果是专业用户，降级为高级用户，否则升级为专业用户
-
-      // 更新用户等级
+      final user = currentUser!;
+      final newLevel = isProUser ? 1 : 2;
       final updatedUser = user.copyWith(level: newLevel);
-
-      // 更新用户服务中的用户信息
       _userService.mockUpdateUser(updatedUser);
 
-      isProUser.value = !isProUser.value;
-      Utils.showSnackbar('成功', isProUser.value ? '已切换为专业用户' : '已切换为高级用户');
+      isProUser = !isProUser;
+      notifyListeners();
+      Utils.showSnackbar('成功', isProUser ? '已切换为专业用户' : '已切换为高级用户');
     } catch (e) {
       Logger.e('Toggle pro user error: $e');
       Utils.showSnackbar('错误', '切换专业用户状态时出错: $e', isError: true);
     }
   }
 }
+
+final developerProvider =
+    ChangeNotifierProvider.autoDispose<DeveloperController>(
+  (ref) => DeveloperController(
+    userService: ref.read(providers.userServiceProvider),
+    apiProvider: ref.read(providers.apiProvider),
+  ),
+);

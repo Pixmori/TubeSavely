@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
-import '../../../profile/controllers/profile_controller.dart';
+import '../../../profile/providers/profile_provider.dart';
 import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台左侧分类导航栏 (Downie + Motrix 风格)
-class WorkspaceSidebar extends StatelessWidget {
+class WorkspaceSidebar extends ConsumerWidget {
   const WorkspaceSidebar({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(workspaceProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -40,36 +40,39 @@ class WorkspaceSidebar extends StatelessWidget {
                 // 1. 传输与队列
                 _buildSectionHeader('传输任务', isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '全部任务',
-                      icon: Icons.layers_rounded,
-                      section: WorkspaceSection.all,
-                      count: controller.totalCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.all,
-                      onTap: () => controller.setSection(WorkspaceSection.all),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '全部任务',
+                  icon: Icons.layers_rounded,
+                  section: WorkspaceSection.all,
+                  count: controller.totalCount,
+                  isSelected: controller.currentSection == WorkspaceSection.all,
+                  onTap: () => controller.setSection(WorkspaceSection.all),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '正在下载',
-                      icon: Icons.arrow_downward_rounded,
-                      section: WorkspaceSection.downloading,
-                      count: controller.downloadingCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.downloading,
-                      highlightCount: controller.downloadingCount > 0,
-                      onTap: () => controller.setSection(WorkspaceSection.downloading),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '正在下载',
+                  icon: Icons.arrow_downward_rounded,
+                  section: WorkspaceSection.downloading,
+                  count: controller.downloadingCount,
+                  isSelected:
+                      controller.currentSection == WorkspaceSection.downloading,
+                  highlightCount: controller.downloadingCount > 0,
+                  onTap: () =>
+                      controller.setSection(WorkspaceSection.downloading),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '已完成',
-                      icon: Icons.check_circle_outline_rounded,
-                      section: WorkspaceSection.completed,
-                      count: controller.completedCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.completed,
-                      onTap: () => controller.setSection(WorkspaceSection.completed),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '已完成',
+                  icon: Icons.check_circle_outline_rounded,
+                  section: WorkspaceSection.completed,
+                  count: controller.completedCount,
+                  isSelected:
+                      controller.currentSection == WorkspaceSection.completed,
+                  onTap: () => controller.setSection(WorkspaceSection.completed),
+                  isDark: isDark,
+                ),
 
                 const SizedBox(height: AppSpacing.md),
                 _buildDivider(isDark),
@@ -77,23 +80,25 @@ class WorkspaceSidebar extends StatelessWidget {
                 // 2. 媒体处理工具箱
                 _buildSectionHeader('媒体工具箱', isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '格式转换',
-                      icon: Icons.transform_rounded,
-                      section: WorkspaceSection.convert,
-                      isSelected: controller.currentSection.value == WorkspaceSection.convert,
-                      onTap: () => controller.setSection(WorkspaceSection.convert),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '格式转换',
+                  icon: Icons.transform_rounded,
+                  section: WorkspaceSection.convert,
+                  isSelected:
+                      controller.currentSection == WorkspaceSection.convert,
+                  onTap: () => controller.setSection(WorkspaceSection.convert),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '智能压缩',
-                      icon: Icons.compress_rounded,
-                      section: WorkspaceSection.compress,
-                      isSelected: controller.currentSection.value == WorkspaceSection.compress,
-                      onTap: () => controller.setSection(WorkspaceSection.compress),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '智能压缩',
+                  icon: Icons.compress_rounded,
+                  section: WorkspaceSection.compress,
+                  isSelected:
+                      controller.currentSection == WorkspaceSection.compress,
+                  onTap: () => controller.setSection(WorkspaceSection.compress),
+                  isDark: isDark,
+                ),
 
                 const SizedBox(height: AppSpacing.md),
                 _buildDivider(isDark),
@@ -101,14 +106,15 @@ class WorkspaceSidebar extends StatelessWidget {
                 // 3. 发现
                 _buildSectionHeader('探索', isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '热门发现',
-                      icon: Icons.local_fire_department_rounded,
-                      section: WorkspaceSection.trending,
-                      isSelected: controller.currentSection.value == WorkspaceSection.trending,
-                      onTap: () => controller.setSection(WorkspaceSection.trending),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: '热门发现',
+                  icon: Icons.local_fire_department_rounded,
+                  section: WorkspaceSection.trending,
+                  isSelected:
+                      controller.currentSection == WorkspaceSection.trending,
+                  onTap: () => controller.setSection(WorkspaceSection.trending),
+                  isDark: isDark,
+                ),
               ],
             ),
           ),
@@ -221,43 +227,43 @@ class WorkspaceSidebar extends StatelessWidget {
   }
 
   Widget _buildUserFooter(BuildContext context, WorkspaceController controller, bool isDark) {
-    final profileController = Get.find<ProfileController>();
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-        border: Border(
-          top: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
-          ),
-        ),
-      ),
-      child: Obx(() {
-        final isLogged = profileController.isLoggedIn.value;
-        final user = profileController.user.value;
+    return Consumer(
+      builder: (context, ref, _) {
+        final profileState = ref.watch(profileProvider);
+        final isLogged = profileState.isLoggedIn;
+        final user = profileState.user;
         final name = user?.username ?? (isLogged ? '已登录会员' : '未登录访客');
 
-        return InkWell(
-          onTap: () => controller.setSection(WorkspaceSection.profile),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                  child: const Icon(Icons.person_rounded, size: 16, color: AppColors.primary),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+        return Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            border: Border(
+              top: BorderSide(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                width: 1,
+              ),
+            ),
+          ),
+          child: InkWell(
+            onTap: () => controller.setSection(WorkspaceSection.profile),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                    child: const Icon(Icons.person_rounded, size: 16, color: AppColors.primary),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -285,8 +291,9 @@ class WorkspaceSidebar extends StatelessWidget {
               ],
             ),
           ),
+        ),
         );
-      }),
+      },
     );
   }
 }

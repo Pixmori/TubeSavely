@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 
 import '../../../widgets/adaptive/adaptive_shell.dart';
 import '../../desktop/views/desktop_setting_dialog.dart';
@@ -31,7 +30,7 @@ class MainView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final workspaceController = Get.find<WorkspaceController>();
+    final workspaceController = ref.watch(workspaceProvider);
     final isDesktopPlatform = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
     return LayoutBuilder(
@@ -59,12 +58,8 @@ class MainView extends ConsumerWidget {
                       ),
 
                       // 右侧任务检视器 (~330px，支持折叠展开)
-                      Obx(() {
-                        if (workspaceController.isInspectorOpen.value) {
-                          return const WorkspaceInspector();
-                        }
-                        return const SizedBox.shrink();
-                      }),
+                      if (workspaceController.isInspectorOpen)
+                        const WorkspaceInspector(),
                     ],
                   ),
                 ),
