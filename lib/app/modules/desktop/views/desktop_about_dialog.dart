@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../../utils/constants.dart';
+import '../../../utils/utils.dart';
+import '../../../widgets/app_about_dialog.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端关于对话框
 class DesktopAboutDialog extends StatelessWidget {
@@ -24,7 +28,7 @@ class DesktopAboutDialog extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'app_name'.tr,
+          AppStrings.tr('app_name'),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
@@ -35,9 +39,12 @@ class DesktopAboutDialog extends StatelessWidget {
         FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
-            final version = snapshot.data?.version ?? '1.1.0';
+            final version = snapshot.data?.version.trim();
+            if (version == null || version.isEmpty) {
+              return const SizedBox.shrink();
+            }
             return Text(
-              'Version $version',
+              AppStrings.tr('common_version', params: {'version': version}),
               style: TextStyle(
                 fontSize: 13,
                 color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -47,7 +54,7 @@ class DesktopAboutDialog extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'app_summary'.tr,
+          AppStrings.tr('app_summary'),
           textAlign: TextAlign.justify,
           style: TextStyle(
             fontSize: 12,
@@ -56,11 +63,42 @@ class DesktopAboutDialog extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: () => Utils.launchURL(Constants.WEB_URL),
+              icon: const Icon(Icons.language_rounded, size: 15),
+              label: Text(
+                AppStrings.tr('about_official_site'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => Utils.launchURL(AppAboutDialog.githubUrl),
+              icon: const Icon(Icons.code_rounded, size: 15),
+              label: const Text('GitHub', style: TextStyle(fontSize: 12)),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(context).pop();
+                AppAboutDialog.showLicenses();
+              },
+              icon: const Icon(Icons.verified_user_outlined, size: 15),
+              label: Text(
+                AppStrings.tr('about_licenses'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Text(
-          'app_copyright'.tr,
+          AppStrings.tr('app_copyright'),
           style: TextStyle(
             fontSize: 11,
-            color: theme.colorScheme.onSurface.withOpacity(0.4),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
           ),
         ),
         const SizedBox(height: 10),

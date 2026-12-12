@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:archive/archive.dart';
-import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../utils/logger.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// FFmpeg 安装状态
 enum FFmpegInstallStatus {
@@ -41,10 +41,6 @@ class FFmpegInstallerService {
   // macOS 官方静态独立可执行文件 ZIP
   static const String _macFfmpegUrl = 'https://evermeet.cx/ffmpeg/getrelease/zip';
   static const String _macFfprobeUrl = 'https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip';
-
-  // Linux x64 静态包
-  static const String _linuxDownloadUrl =
-      'https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz';
 
   String? _customBinDir;
   String? _cachedFfmpegPath;
@@ -219,7 +215,7 @@ class FFmpegInstallerService {
   Future<bool> installFFmpeg({FFmpegInstallProgressCallback? onProgress}) async {
     _status = FFmpegInstallStatus.downloading;
     _progress = 0.0;
-    _message = 'ffmpeg_downloading'.tr;
+    _message = AppStrings.tr('ffmpeg_downloading');
     onProgress?.call(_status, _progress, _message);
 
     try {
@@ -233,12 +229,12 @@ class FFmpegInstallerService {
       } else if (Platform.isLinux) {
         await _installForLinux(binDir, tempDir, onProgress);
       } else {
-        throw UnsupportedError('当前平台暂不支持自动安装 FFmpeg');
+        throw UnsupportedError(AppStrings.tr('ffmpeg_install_unsupported'));
       }
 
       // 验证生成的文件
       _status = FFmpegInstallStatus.installing;
-      _message = 'ffmpeg_setting_up'.tr;
+      _message = AppStrings.tr('ffmpeg_setting_up');
       onProgress?.call(_status, 0.95, _message);
 
       // 非 Windows 赋予可执行权限并清理 macOS 隔离属性
@@ -266,17 +262,17 @@ class FFmpegInstallerService {
       if (finalPath != null && await File(finalPath).exists()) {
         _status = FFmpegInstallStatus.installed;
         _progress = 1.0;
-        _message = 'ffmpeg_installed_success'.tr;
+        _message = AppStrings.tr('ffmpeg_installed_success');
         onProgress?.call(_status, _progress, _message);
         return true;
       } else {
-        throw Exception('安装后未检测到有效可执行文件');
+        throw Exception(AppStrings.tr('ffmpeg_install_missing_bin'));
       }
     } catch (e) {
       Logger.e('Error during FFmpeg auto installation: $e');
       _status = FFmpegInstallStatus.failed;
       _progress = 0.0;
-      _message = 'ffmpeg_install_failed'.tr;
+      _message = AppStrings.tr('ffmpeg_install_failed');
       onProgress?.call(_status, _progress, _message);
       return false;
     }
@@ -300,7 +296,7 @@ class FFmpegInstallerService {
 
     // 2. 解压 ffmpeg
     _status = FFmpegInstallStatus.extracting;
-    _message = 'ffmpeg_extracting'.tr;
+    _message = AppStrings.tr('ffmpeg_extracting');
     onProgress?.call(_status, 0.55, _message);
     await _unzipSingleFile(ffmpegZipPath, binDir, 'ffmpeg');
 
@@ -334,7 +330,7 @@ class FFmpegInstallerService {
     );
 
     _status = FFmpegInstallStatus.extracting;
-    _message = 'ffmpeg_extracting'.tr;
+    _message = AppStrings.tr('ffmpeg_extracting');
     onProgress?.call(_status, 0.75, _message);
 
     final bytes = await File(zipPath).readAsBytes();
@@ -360,7 +356,7 @@ class FFmpegInstallerService {
       final aptRes = await Process.run('apt-get', ['-v']);
       if (aptRes.exitCode == 0) {
         _status = FFmpegInstallStatus.installing;
-        _message = '正在通过系统包管理器安装...';
+        _message = AppStrings.tr('ffmpeg_installing_pkg_mgr');
         onProgress?.call(_status, 0.5, _message);
         await Process.run('pkexec', ['apt-get', 'install', '-y', 'ffmpeg']);
       }
@@ -392,7 +388,7 @@ class FFmpegInstallerService {
         final currentPart = (receivedBytes / contentLength).clamp(0.0, 1.0);
         _progress = progressBase + currentPart * progressWeight;
         final pct = (_progress * 100).toStringAsFixed(1);
-        _message = 'ffmpeg_download_progress'.trParams({'progress': pct});
+        _message = AppStrings.tr('ffmpeg_download_progress', params: {'progress': pct});
         onProgress?.call(_status, _progress, _message);
       }
     }).asFuture();

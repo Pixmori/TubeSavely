@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../data/models/video_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -9,16 +11,20 @@ import '../../../theme/app_text_styles.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/history_controller.dart';
+import '../providers/history_provider.dart';
 
 /// 下载历史视图 (Studio Obsidian & Alabaster)
-class HistoryView extends GetView<HistoryController> {
+class HistoryView extends ConsumerWidget {
   final bool embedded;
 
   const HistoryView({super.key, this.embedded = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final state = ref.watch(historyProvider);
+    final notifier = ref.read(historyProvider.notifier);
+
     final content = SafeArea(
       top: !embedded,
       child: Padding(
@@ -28,9 +34,9 @@ class HistoryView extends GetView<HistoryController> {
         ),
         child: Column(
           children: [
-            _buildSearchAndBatchBar(context),
+            _buildSearchAndBatchBar(context, state, notifier),
             const SizedBox(height: AppSpacing.md),
-            Expanded(child: _buildHistoryList(context)),
+            Expanded(child: _buildHistoryList(context, state, notifier)),
           ],
         ),
       ),
@@ -41,132 +47,144 @@ class HistoryView extends GetView<HistoryController> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('历史记录'),
+        title: Text(AppStrings.tr('history_title')),
         actions: [
-          Obx(() => IconButton(
-                icon: Icon(
-                  controller.isEditing.value
-                      ? Icons.check_rounded
-                      : Icons.checklist_rounded,
-                ),
-                onPressed: controller.toggleEditMode,
-              )),
+          IconButton(
+            icon: Icon(
+              state.isEditing ? Icons.check_rounded : Icons.checklist_rounded,
+            ),
+            onPressed: notifier.toggleEditMode,
+          ),
         ],
       ),
       body: content,
     );
   }
 
-  Widget _buildSearchAndBatchBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+  Widget _buildSearchAndBatchBar(
+    BuildContext context,
+    HistoryState state,
+    HistoryNotifier notifier,
+  ) {
 
-    return Obx(() {
-      if (controller.isEditing.value) {
-        final selectedCount = controller.selectedItems.length;
-        return StudioCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          borderRadius: 12,
-          child: Row(
-            children: [
-              TextButton.icon(
-                onPressed: controller.selectAll,
-                icon: const Icon(Icons.select_all_rounded, size: 17),
-                label: const Text('全选', style: TextStyle(fontSize: 13)),
+    if (state.isEditing) {
+      final selectedCount = state.selectedItems.length;
+      return StudioCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        borderRadius: 12,
+        child: Row(
+          children: [
+            TextButton.icon(
+              onPressed: notifier.selectAll,
+              icon: const Icon(Icons.select_all_rounded, size: 17),
+              label: Text(
+                AppStrings.tr('common_select_all'),
+                style: const TextStyle(fontSize: 13),
               ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: selectedCount > 0 ? controller.deleteSelected : null,
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 17,
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: selectedCount > 0 ? notifier.deleteSelected : null,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 17,
+                color: selectedCount > 0
+                    ? AppColors.error
+                    : context.appTextSecondary,
+              ),
+              label: Text(
+                AppStrings.tr(
+                  'common_delete_count',
+                  params: {'count': '$selectedCount'},
+                ),
+                style: TextStyle(
+                  fontSize: 13,
                   color: selectedCount > 0
                       ? AppColors.error
                       : context.appTextSecondary,
                 ),
-                label: Text(
-                  '删除 ($selectedCount)',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: selectedCount > 0
-                        ? AppColors.error
-                        : context.appTextSecondary,
-                  ),
-                ),
               ),
-            ],
-          ),
-        );
-      }
-
-      return Container(
-        height: 44,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: context.appBorder, width: 1),
-        ),
-        child: TextField(
-          onChanged: controller.searchHistory,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: context.appTextPrimary,
-          ),
-          decoration: InputDecoration(
-            hintText: '搜索历史标题或来源平台...',
-            hintStyle: AppTextStyles.bodySmall.copyWith(
-              color: context.appTextSecondary,
             ),
-            prefixIcon: Icon(
-              Icons.search_rounded,
-              size: 18,
-              color: context.appTextSecondary,
-            ),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: 11),
-          ),
+          ],
         ),
       );
-    });
+    }
+
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: context.appInputFill,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.appBorder, width: 1),
+      ),
+      child: TextFormField(
+        initialValue: state.searchKeyword,
+        onChanged: notifier.searchHistory,
+        style: AppTextStyles.bodyMedium.copyWith(
+          color: context.appTextPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: AppStrings.tr('history_search_hint'),
+          hintStyle: AppTextStyles.bodySmall.copyWith(
+            color: context.appTextSecondary,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 18,
+            color: context.appTextSecondary,
+          ),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
+          contentPadding: const EdgeInsets.symmetric(vertical: 11),
+        ),
+      ),
+    );
   }
 
-  Widget _buildHistoryList(BuildContext context) {
-    return Obx(() {
-      final list = controller.historyList;
-      if (list.isEmpty) {
-        return const EmptyState(
-          icon: Icons.history_rounded,
-          title: '暂无解析/下载历史',
-          subtitle: '已解析或下载过的视频会保存在这里，方便随时回看',
-        );
-      }
-
-      return ListView.separated(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        itemCount: list.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, index) =>
-            _buildHistoryCard(context, list[index]),
+  Widget _buildHistoryList(
+    BuildContext context,
+    HistoryState state,
+    HistoryNotifier notifier,
+  ) {
+    final list = state.historyList;
+    if (list.isEmpty) {
+      return EmptyState(
+        icon: Icons.history_rounded,
+        title: AppStrings.tr('history_empty_title'),
+        subtitle: AppStrings.tr('history_empty_sub'),
       );
-    });
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      itemCount: list.length,
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) =>
+          _buildHistoryCard(context, list[index], state, notifier),
+    );
   }
 
-  Widget _buildHistoryCard(BuildContext context, VideoModel video) {
-    final isEditing = controller.isEditing.value;
-    final isSelected = controller.selectedItems.contains(video.id);
+  Widget _buildHistoryCard(
+    BuildContext context,
+    VideoModel video,
+    HistoryState state,
+    HistoryNotifier notifier,
+  ) {
+    final isEditing = state.isEditing;
+    final isSelected = notifier.isSelected(video);
 
     return StudioCard(
       padding: const EdgeInsets.all(12),
       borderColor: isSelected ? AppColors.primary : null,
       onTap: isEditing
-          ? () => controller.toggleSelectItem(video)
-          : () => controller.viewVideoDetail(video),
+          ? () => notifier.toggleSelectItem(video)
+          : () => notifier.viewVideoDetail(video),
       onLongPress: () {
         if (!isEditing) {
-          controller.toggleEditMode();
-          controller.toggleSelectItem(video);
+          notifier.toggleEditMode();
+          notifier.toggleSelectItem(video);
         }
       },
       child: Row(
@@ -175,7 +193,7 @@ class HistoryView extends GetView<HistoryController> {
             Checkbox(
               value: isSelected,
               activeColor: AppColors.primary,
-              onChanged: (_) => controller.toggleSelectItem(video),
+              onChanged: (_) => notifier.toggleSelectItem(video),
             ),
             const SizedBox(width: 4),
           ],
@@ -254,7 +272,7 @@ class HistoryView extends GetView<HistoryController> {
                     ],
                     Expanded(
                       child: Text(
-                        video.author ?? '未知创作者',
+                        video.author ?? AppStrings.tr('history_unknown_author'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.labelSmall.copyWith(

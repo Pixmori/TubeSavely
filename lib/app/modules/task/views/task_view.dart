@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../controllers/task_controller.dart';
+import '../providers/task_provider.dart';
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/task_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -11,102 +14,103 @@ import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:flutter/cupertino.dart';
 
 /// 任务视图
-class TaskView extends GetView<TaskController> {
-  const TaskView({Key? key}) : super(key: key);
+class TaskView extends ConsumerWidget {
+  const TaskView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final taskState = ref.watch(taskProvider);
+    final notifier = ref.read(taskProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          '我的任务',
+          AppStrings.tr('task_my_tasks'),
           style: AppTextStyles.titleLarge,
         ),
         centerTitle: true,
         elevation: 0,
         actions: [
           IconButton(
-            icon: Icon(Icons.filter_list),
-            onPressed: _showFilterDialog,
+            icon: const Icon(Icons.filter_list),
+            onPressed: () => _showFilterDialog(notifier),
           ),
         ],
       ),
       cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('我的任务'),
+        middle: Text(AppStrings.tr('task_my_tasks')),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
-          onPressed: _showFilterDialog,
+          onPressed: () => _showFilterDialog(notifier),
           child: const Icon(CupertinoIcons.slider_horizontal_3, size: 22),
         ),
       ),
-      body: _buildBody(),
+      body: _buildBody(taskState, notifier),
     );
   }
 
   /// 构建主体
-  Widget _buildBody() {
-    return Obx(() {
-      if (controller.isLoading.value && controller.tasks.isEmpty) {
-        return Center(
-          child: CircularProgressIndicator(),
-        );
-      }
+  Widget _buildBody(TaskState taskState, TaskNotifier notifier) {
+    if (taskState.isLoading && taskState.tasks.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
 
-      if (controller.tasks.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.assignment_outlined,
-                size: 64.w,
+    if (taskState.tasks.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.assignment_outlined,
+              size: 64.w,
+              color: AppColors.textSecondary,
+            ),
+            SizedBox(height: 16.h),
+            Text(
+              AppStrings.tr('task_empty_title'),
+              style: AppTextStyles.titleMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
-              SizedBox(height: 16.h),
-              Text(
-                '暂无任务',
-                style: AppTextStyles.titleMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              AppStrings.tr('task_empty_sub'),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textSecondary,
               ),
-              SizedBox(height: 8.h),
-              Text(
-                '您还没有创建任何任务',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: controller.refreshTasks,
-        child: ListView.builder(
-          padding: EdgeInsets.all(16.w),
-          itemCount:
-              controller.tasks.length + (controller.hasMore.value ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index == controller.tasks.length) {
-              return _buildLoadMoreItem();
-            }
-            return _buildTaskItem(controller.tasks[index]);
-          },
+            ),
+          ],
         ),
       );
-    });
+    }
+
+    return RefreshIndicator(
+      onRefresh: notifier.refreshTasks,
+      child: ListView.builder(
+        padding: EdgeInsets.all(16.w),
+        itemCount: taskState.tasks.length + (taskState.hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == taskState.tasks.length) {
+            return _buildLoadMoreItem(taskState, notifier);
+          }
+          return _buildTaskItem(taskState.tasks[index], notifier);
+        },
+      ),
+    );
   }
 
   /// 构建任务项
-  Widget _buildTaskItem(TaskModel task) {
+  Widget _buildTaskItem(TaskModel task, TaskNotifier notifier) {
     return Card(
       margin: EdgeInsets.only(bottom: 16.h),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12.r),
       ),
       child: InkWell(
-        onTap: () => _showTaskDetail(task),
+        onTap: () => _showTaskDetail(task, notifier),
         borderRadius: BorderRadius.circular(12.r),
         child: Padding(
           padding: EdgeInsets.all(16.w),
@@ -150,7 +154,7 @@ class TaskView extends GetView<TaskController> {
                   ),
                   Spacer(),
                   Text(
-                    '${task.creditsCost} 积分',
+                    AppStrings.tr('credits_title', params: {'count': '${task.creditsCost}'}),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.warning,
                       fontWeight: FontWeight.bold,
@@ -195,15 +199,15 @@ class TaskView extends GetView<TaskController> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '创建时间: ${_formatDateTime(task.createdAt)}',
+                    AppStrings.tr('task_created_at', params: {'time': _formatDateTime(task.createdAt)}),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),
                   ),
                   if (task.canCancel)
                     TextButton(
-                      onPressed: () => _cancelTask(task),
-                      child: Text('取消任务'),
+                      onPressed: () => _cancelTask(task, notifier),
+                      child: Text(AppStrings.tr('task_cancel')),
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.error,
                         padding: EdgeInsets.symmetric(
@@ -224,64 +228,62 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 构建加载更多项
-  Widget _buildLoadMoreItem() {
-    return Obx(() {
-      if (controller.isLoading.value) {
-        return Container(
-          padding: EdgeInsets.symmetric(vertical: 16.h),
-          alignment: Alignment.center,
-          child: CircularProgressIndicator(),
-        );
-      }
-
+  Widget _buildLoadMoreItem(TaskState taskState, TaskNotifier notifier) {
+    if (taskState.isLoading) {
       return Container(
         padding: EdgeInsets.symmetric(vertical: 16.h),
         alignment: Alignment.center,
-        child: TextButton(
-          onPressed: controller.loadMoreTasks,
-          child: Text('加载更多'),
-        ),
+        child: const CircularProgressIndicator(),
       );
-    });
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 16.h),
+      alignment: Alignment.center,
+      child: TextButton(
+        onPressed: notifier.loadMoreTasks,
+        child: Text(AppStrings.tr('load_more')),
+      ),
+    );
   }
 
   /// 显示任务详情
-  void _showTaskDetail(TaskModel task) {
-    Get.dialog(
-      AlertDialog(
-        title: Text('任务详情'),
+  void _showTaskDetail(TaskModel task, TaskNotifier notifier) {
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.tr('task_detail_title')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('标题: ${task.title}'),
-              if (task.description != null) Text('描述: ${task.description}'),
-              Text('类型: ${task.typeText}'),
-              Text('状态: ${task.statusText}'),
-              Text('积分消耗: ${task.creditsCost}'),
-              Text('创建时间: ${_formatDateTime(task.createdAt)}'),
+              Text(AppStrings.tr('player_meta_title', params: {'title': task.title})),
+              if (task.description != null) Text(AppStrings.tr('task_detail_desc', params: {'desc': task.description!})),
+              Text(AppStrings.tr('task_detail_type', params: {'type': task.typeText})),
+              Text(AppStrings.tr('task_detail_status', params: {'status': task.statusText})),
+              Text(AppStrings.tr('task_detail_credits', params: {'credits': '${task.creditsCost}'})),
+              Text(AppStrings.tr('task_created_at', params: {'time': _formatDateTime(task.createdAt)})),
               if (task.updatedAt != null)
-                Text('更新时间: ${_formatDateTime(task.updatedAt!)}'),
+                Text(AppStrings.tr('task_detail_updated', params: {'time': _formatDateTime(task.updatedAt!)})),
               if (task.completedAt != null)
-                Text('完成时间: ${_formatDateTime(task.completedAt!)}'),
+                Text(AppStrings.tr('task_detail_completed', params: {'time': _formatDateTime(task.completedAt!)})),
               if (task.status == TaskStatus.failed && task.errorMessage != null)
-                Text('错误信息: ${task.errorMessage}'),
+                Text(AppStrings.tr('task_detail_error', params: {'error': task.errorMessage!})),
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(AppStrings.tr('common_close')),
           ),
           if (task.canCancel)
             TextButton(
               onPressed: () {
-                Get.back();
-                _cancelTask(task);
+                Navigator.of(dialogContext).pop();
+                _cancelTask(task, notifier);
               },
-              child: Text('取消任务'),
+              child: Text(AppStrings.tr('task_cancel')),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.error,
               ),
@@ -292,27 +294,27 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 取消任务
-  void _cancelTask(TaskModel task) {
-    Get.dialog(
-      AlertDialog(
-        title: Text('取消任务'),
-        content: Text('确定要取消该任务吗？此操作不可撤销。'),
+  void _cancelTask(TaskModel task, TaskNotifier notifier) {
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.tr('task_cancel')),
+        content: Text(AppStrings.tr('task_cancel_confirm')),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
-            child: Text('取消'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(AppStrings.tr('cancel')),
           ),
           TextButton(
             onPressed: () async {
-              Get.back();
-              final success = await controller.cancelTask(task.id!);
+              Navigator.of(dialogContext).pop();
+              final success = await notifier.cancelTask(task.id!);
               if (success) {
-                Utils.showSnackbar('成功', '任务已取消');
+                Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_canceled_ok'));
               } else {
-                Utils.showSnackbar('失败', '取消任务失败，请稍后重试', isError: true);
+                Utils.showSnackbar(AppStrings.tr('status_failed'), AppStrings.tr('task_cancel_fail_retry'), isError: true);
               }
             },
-            child: Text('确定'),
+            child: Text(AppStrings.tr('confirm')),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.error,
             ),
@@ -323,32 +325,32 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 显示筛选对话框
-  void _showFilterDialog() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('筛选任务'),
+  void _showFilterDialog(TaskNotifier notifier) {
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.tr('task_filter_title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('全部任务'),
+              title: Text(AppStrings.tr('task_filter_all')),
               onTap: () {
-                controller.filterByTaskType(null);
-                Get.back();
+                notifier.filterByTaskType(null);
+                Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: Text('转换任务'),
+              title: Text(AppStrings.tr('task_type_convert')),
               onTap: () {
-                controller.filterByTaskType(TaskType.convert);
-                Get.back();
+                notifier.filterByTaskType(TaskType.convert);
+                Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
-              title: Text('生成任务'),
+              title: Text(AppStrings.tr('task_type_generate')),
               onTap: () {
-                controller.filterByTaskType(TaskType.generate);
-                Get.back();
+                notifier.filterByTaskType(TaskType.generate);
+                Navigator.of(dialogContext).pop();
               },
             ),
           ],

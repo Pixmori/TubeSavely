@@ -1,5 +1,6 @@
-import 'package:get/get.dart';
-import 'package:tubesavely/app/data/models/feedback_model.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/providers/api_provider.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 
@@ -7,7 +8,11 @@ import 'package:tubesavely/app/utils/logger.dart';
 ///
 /// 负责处理用户反馈相关的数据操作
 class FeedbackRepository {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
+  final ApiProvider _apiProvider;
+
+  FeedbackRepository({ApiProvider? apiProvider})
+      : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider);
 
   /// 提交反馈
   ///

@@ -1,23 +1,31 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/download_task_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/tasks_controller.dart';
+import '../providers/tasks_provider.dart';
 
 /// 下载任务视图 (Studio Obsidian & Alabaster)
-class TasksView extends GetView<TasksController> {
+class TasksView extends ConsumerWidget {
   final bool embedded;
 
   const TasksView({super.key, this.embedded = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final uiState = ref.watch(tasksProvider);
+    final notifier = ref.read(tasksProvider.notifier);
+    final downloadService = ref.read(downloadServiceProvider);
+
     final content = SafeArea(
       top: !embedded,
       child: Padding(
@@ -25,12 +33,19 @@ class TasksView extends GetView<TasksController> {
           horizontal: AppSpacing.pagePaddingHorizontal,
           vertical: AppSpacing.sm,
         ),
-        child: Column(
-          children: [
-            _buildTopActionBar(context),
-            const SizedBox(height: AppSpacing.sm),
-            Expanded(child: _buildTaskList(context)),
-          ],
+        child: ListenableBuilder(
+          listenable: downloadService,
+          builder: (context, _) {
+            return Column(
+              children: [
+                _buildTopActionBar(context, ref, uiState, notifier),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(
+                  child: _buildTaskList(context, ref, uiState, notifier),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -40,141 +55,160 @@ class TasksView extends GetView<TasksController> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('下载任务'),
+        title: Text(AppStrings.tr('tasks_title')),
         actions: [
-          Obx(() => IconButton(
-                icon: Icon(
-                  controller.isEditing.value
-                      ? Icons.check_rounded
-                      : Icons.checklist_rounded,
-                ),
-                onPressed: controller.toggleEditMode,
-              )),
+          IconButton(
+            icon: Icon(
+              uiState.isEditing
+                  ? Icons.check_rounded
+                  : Icons.checklist_rounded,
+            ),
+            onPressed: notifier.toggleEditMode,
+          ),
         ],
       ),
       body: content,
     );
   }
 
-  Widget _buildTopActionBar(BuildContext context) {
-    return Obx(() {
-      final tasks = controller.downloadTasks;
-      if (tasks.isEmpty) return const SizedBox.shrink();
+  Widget _buildTopActionBar(
+    BuildContext context,
+    WidgetRef ref,
+    TasksUiState uiState,
+    TasksNotifier notifier,
+  ) {
+    final tasks = embedded ? notifier.activeTasks : notifier.downloadTasks;
+    if (tasks.isEmpty) return const SizedBox.shrink();
 
-      if (controller.isEditing.value) {
-        final selectedCount = controller.selectedItems.length;
-        return StudioCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          borderRadius: 12,
-          child: Row(
-            children: [
-              TextButton.icon(
-                onPressed: controller.selectAll,
-                icon: const Icon(Icons.select_all_rounded, size: 17),
-                label: const Text('全选', style: TextStyle(fontSize: 13)),
+    if (uiState.isEditing) {
+      final selectedCount = uiState.selectedItems.length;
+      return StudioCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        borderRadius: 12,
+        child: Row(
+          children: [
+            TextButton.icon(
+              onPressed: () => notifier.selectAll(activeOnly: embedded),
+              icon: const Icon(Icons.select_all_rounded, size: 17),
+              label: Text(AppStrings.tr('common_select_all'), style: const TextStyle(fontSize: 13)),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: selectedCount > 0 ? notifier.deleteSelected : null,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 17,
+                color: selectedCount > 0
+                    ? AppColors.error
+                    : context.appTextSecondary,
               ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: selectedCount > 0 ? controller.deleteSelected : null,
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 17,
+              label: Text(
+                AppStrings.tr('common_delete_count', params: {'count': '$selectedCount'}),
+                style: TextStyle(
+                  fontSize: 13,
                   color: selectedCount > 0
                       ? AppColors.error
                       : context.appTextSecondary,
                 ),
-                label: Text(
-                  '删除 ($selectedCount)',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: selectedCount > 0
-                        ? AppColors.error
-                        : context.appTextSecondary,
-                  ),
-                ),
               ),
-            ],
-          ),
-        );
-      }
-
-      final active = controller.downloadingTasksCount;
-      final completed = controller.completedTasksCount;
-
-      return Row(
-        children: [
-          StudioStatusBadge(
-            label: '活跃 $active',
-            color: active > 0 ? AppColors.primary : context.appTextSecondary,
-          ),
-          const SizedBox(width: 6),
-          StudioStatusBadge(
-            label: '完成 $completed',
-            color: AppColors.success,
-          ),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: controller.pauseAll,
-            icon: const Icon(Icons.pause_rounded, size: 15),
-            label: const Text('全部暂停', style: TextStyle(fontSize: 12)),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-          ),
-          const SizedBox(width: 4),
-          TextButton.icon(
-            onPressed: controller.resumeAll,
-            icon: const Icon(Icons.play_arrow_rounded, size: 15),
-            label: const Text('全部继续', style: TextStyle(fontSize: 12)),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-          ),
-        ],
+          ],
+        ),
       );
-    });
+    }
+
+    final active = notifier.downloadingTasksCount;
+    final completed = notifier.completedTasksCount;
+
+    return Row(
+      children: [
+        StudioStatusBadge(
+          label: AppStrings.tr('tasks_active_count', params: {'count': '$active'}),
+          color: active > 0 ? AppColors.primary : context.appTextSecondary,
+        ),
+        const SizedBox(width: 6),
+        StudioStatusBadge(
+          label: AppStrings.tr('tasks_completed_count', params: {'count': '$completed'}),
+          color: AppColors.success,
+        ),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: notifier.pauseAll,
+          icon: const Icon(Icons.pause_rounded, size: 15),
+          label: Text(AppStrings.tr('tasks_pause_all'), style: const TextStyle(fontSize: 12)),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        const SizedBox(width: 4),
+        TextButton.icon(
+          onPressed: notifier.resumeAll,
+          icon: const Icon(Icons.play_arrow_rounded, size: 15),
+          label: Text(AppStrings.tr('tasks_resume_all'), style: const TextStyle(fontSize: 12)),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _buildTaskList(BuildContext context) {
-    return Obx(() {
-      final tasks = controller.downloadTasks;
-      if (tasks.isEmpty) {
-        return const EmptyState(
-          icon: Icons.download_for_offline_outlined,
-          title: '暂无下载任务',
-          subtitle: '在首页解析视频链接后即可添加到下载队列',
-        );
-      }
-
-      return ListView.separated(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        itemCount: tasks.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, index) => _buildTaskCard(context, tasks[index]),
+  Widget _buildTaskList(
+    BuildContext context,
+    WidgetRef ref,
+    TasksUiState uiState,
+    TasksNotifier notifier,
+  ) {
+    final tasks = embedded ? notifier.activeTasks : notifier.downloadTasks;
+    if (tasks.isEmpty) {
+      return EmptyState(
+        icon: Icons.download_for_offline_outlined,
+        title: embedded ? AppStrings.tr('tasks_empty_ongoing') : AppStrings.tr('tasks_empty_all'),
+        subtitle: embedded
+            ? AppStrings.tr('tasks_empty_ongoing_sub')
+            : AppStrings.tr('tasks_empty_all_sub'),
       );
-    });
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      itemCount: tasks.length,
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) {
+        final task = tasks[index];
+        return KeyedSubtree(
+          key: ValueKey(task.id),
+          child: _buildTaskCard(context, uiState, notifier, task),
+        );
+      },
+    );
   }
 
-  Widget _buildTaskCard(BuildContext context, DownloadTaskModel task) {
-    final isEditing = controller.isEditing.value;
-    final isSelected = controller.selectedItems.contains(task.id);
+  Widget _buildTaskCard(
+    BuildContext context,
+    TasksUiState uiState,
+    TasksNotifier notifier,
+    DownloadTaskModel task,
+  ) {
     final statusInfo = _statusMeta(context, task.status);
     final progress = task.totalBytes > 0
         ? (task.downloadedBytes / task.totalBytes).clamp(0.0, 1.0)
         : (task.status == DownloadStatus.completed ? 1.0 : 0.0);
 
+    final isEditing = uiState.isEditing;
+    final isSelected = uiState.selectedItems.contains(task.id);
     return StudioCard(
       padding: const EdgeInsets.all(14),
       borderColor: isSelected ? AppColors.primary : null,
-      onTap: isEditing ? () => controller.toggleSelectItem(task) : null,
+      onTap: isEditing ? () => notifier.toggleSelectItem(task) : null,
       onLongPress: () {
         if (!isEditing) {
-          controller.toggleEditMode();
-          controller.toggleSelectItem(task);
+          notifier.toggleEditMode();
+          notifier.toggleSelectItem(task);
         }
       },
       child: Column(
@@ -187,9 +221,11 @@ class TasksView extends GetView<TasksController> {
                 Checkbox(
                   value: isSelected,
                   activeColor: AppColors.primary,
-                  onChanged: (_) => controller.toggleSelectItem(task),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: (_) => notifier.toggleSelectItem(task),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
               ],
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
@@ -278,61 +314,61 @@ class TasksView extends GetView<TasksController> {
                 _actionIcon(
                   context,
                   icon: Icons.pause_rounded,
-                  tooltip: '暂停',
-                  onTap: () => controller.pauseTask(task.id),
+                  tooltip: AppStrings.tr('pause'),
+                  onTap: () => notifier.pauseTask(task.id),
                 ),
               if (task.status == DownloadStatus.paused)
                 _actionIcon(
                   context,
                   icon: Icons.play_arrow_rounded,
-                  tooltip: '继续',
+                  tooltip: AppStrings.tr('resume'),
                   color: AppColors.primary,
-                  onTap: () => controller.resumeTask(task.id),
+                  onTap: () => notifier.resumeTask(task.id),
                 ),
               if (task.status == DownloadStatus.failed ||
                   task.status == DownloadStatus.canceled)
                 _actionIcon(
                   context,
                   icon: Icons.refresh_rounded,
-                  tooltip: '重试',
+                  tooltip: AppStrings.tr('retry'),
                   color: AppColors.primary,
-                  onTap: () => controller.retryTask(task.id),
+                  onTap: () => notifier.retryTask(task.id),
                 ),
               if (task.status == DownloadStatus.completed) ...[
                 _actionIcon(
                   context,
                   icon: Icons.folder_open_rounded,
-                  tooltip: '打开文件',
+                  tooltip: AppStrings.tr('open_file'),
                   color: AppColors.success,
-                  onTap: () => controller.openTaskFile(task),
+                  onTap: () => notifier.openTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.save_alt_rounded,
-                  tooltip: '保存到相册/下载',
+                  tooltip: AppStrings.tr('save_to_gallery_downloads'),
                   color: AppColors.info,
-                  onTap: () => controller.exportTaskFile(task),
+                  onTap: () => notifier.exportTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.transform_rounded,
-                  tooltip: '去转换',
+                  tooltip: AppStrings.tr('go_convert'),
                   color: AppColors.primary,
-                  onTap: () => controller.convertTaskFile(task),
+                  onTap: () => notifier.convertTaskFile(task),
                 ),
                 _actionIcon(
                   context,
                   icon: Icons.link_rounded,
-                  tooltip: '复制链接',
-                  onTap: () => controller.copyTaskLink(task),
+                  tooltip: AppStrings.tr('copy_link'),
+                  onTap: () => notifier.copyTaskLink(task),
                 ),
               ],
               _actionIcon(
                 context,
                 icon: Icons.delete_outline_rounded,
-                tooltip: '删除',
+                tooltip: AppStrings.tr('delete'),
                 color: AppColors.error,
-                onTap: () => controller.deleteTask(task.id),
+                onTap: () => notifier.deleteTask(task.id),
               ),
             ],
           ),
@@ -365,17 +401,17 @@ class TasksView extends GetView<TasksController> {
   (String, Color) _statusMeta(BuildContext context, DownloadStatus status) {
     switch (status) {
       case DownloadStatus.downloading:
-        return ('下载中', AppColors.primary);
+        return (AppStrings.tr('status_downloading'), AppColors.primary);
       case DownloadStatus.pending:
-        return ('等待中', AppColors.info);
+        return (AppStrings.tr('status_pending'), AppColors.info);
       case DownloadStatus.paused:
-        return ('已暂停', AppColors.warning);
+        return (AppStrings.tr('status_paused'), AppColors.warning);
       case DownloadStatus.completed:
-        return ('已完成', AppColors.success);
+        return (AppStrings.tr('status_completed'), AppColors.success);
       case DownloadStatus.failed:
-        return ('失败', AppColors.error);
+        return (AppStrings.tr('status_failed'), AppColors.error);
       case DownloadStatus.canceled:
-        return ('已取消', context.appTextSecondary);
+        return (AppStrings.tr('status_canceled'), context.appTextSecondary);
     }
   }
 

@@ -1,159 +1,175 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:tubesavely/app/data/models/video_model.dart';
-import 'package:tubesavely/app/data/providers/storage_provider.dart';
-import 'package:tubesavely/app/data/repositories/download_repository.dart';
-import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
-import 'package:tubesavely/app/data/repositories/video_repository.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
-import 'package:tubesavely/app/services/user_service.dart';
-import 'package:tubesavely/app/services/video_parser_service.dart';
-import 'package:tubesavely/app/services/video_player_service.dart';
-import 'package:tubesavely/app/utils/utils.dart';
 
+import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/navigation/app_navigator.dart';
+import '../../../../core/providers/app_provider_container.dart';
+import '../../../../core/providers/app_services_providers.dart' as providers;
+import '../../../../data/models/video_model.dart';
+import '../../../../data/providers/storage_provider.dart';
+import '../../../../data/repositories/download_repository.dart';
+import '../../../../data/repositories/video_player_repository.dart';
+import '../../../../data/repositories/video_repository.dart';
+import '../../../../services/video_parser_service.dart';
+import '../../../../services/video_player_service.dart';
 import '../../../../utils/logger.dart';
+import '../../../../utils/utils.dart';
 
-class VideoDetailController extends GetxController {
-  final VideoRepository _videoRepository = Get.find<VideoRepository>();
-  final DownloadRepository _downloadRepository = Get.find<DownloadRepository>();
-  final VideoPlayerRepository _videoPlayerRepository =
-      Get.find<VideoPlayerRepository>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+class VideoDetailController with ChangeNotifier {
+  final VideoRepository _videoRepository;
+  final DownloadRepository _downloadRepository;
+  final VideoPlayerRepository _videoPlayerRepository;
+  final VideoPlayerService _videoPlayerService;
+  final VideoParserService _videoParserService;
+  final StorageProvider _storageProvider;
 
-  // 视频信息
-  final Rx<VideoModel?> video = Rx<VideoModel?>(null);
-
-  // 是否已收藏
-  final RxBool isFavorite = false.obs;
-
-  // 选中的清晰度和格式
-  final RxString selectedQuality = '1080P'.obs;
-  final RxString selectedFormat = 'MP4'.obs;
-
-  // 解析状态
-  final RxBool isParsing = false.obs;
-
-  // 下载状态
-  final RxBool isDownloading = false.obs;
-
-  // 视频播放状态
-  final RxBool isPlaying = false.obs;
-
-  // 视频控制器
+  VideoModel? video;
+  bool isFavorite = false;
+  String selectedQuality = '1080P';
+  String selectedFormat = 'MP4';
+  bool isParsing = false;
+  bool isDownloading = false;
+  bool isPlaying = false;
   late final VideoController videoController;
+  PlayerStatus playerStatus = PlayerStatus.idle;
+  bool showControls = true;
 
-  // 播放状态
-  final Rx<PlayerStatus> playerStatus = PlayerStatus.idle.obs;
-
-  // 是否显示控制器
-  final RxBool showControls = true.obs;
-
-  // 控制器隐藏计时器
   Timer? _hideControlsTimer;
+  Timer? _playerSyncTimer;
+  bool _hasRequestedPlayback = false;
+  Future<bool>? _activeParseFuture;
 
-  // 播放进度
-  final RxDouble position = 0.0.obs;
+  double position = 0.0;
+  double duration = 0.0;
+  bool isDraggingProgress = false;
+  double dragProgress = 0.0;
+  double volume = 1.0;
+  bool isMuted = false;
+  bool isFullscreen = false;
+  bool _disposed = false;
 
-  // 视频总时长
-  final RxDouble duration = 0.0.obs;
+  VideoDetailController({
+    VideoModel? initialVideo,
+    VideoRepository? videoRepository,
+    DownloadRepository? downloadRepository,
+    VideoPlayerRepository? videoPlayerRepository,
+    VideoPlayerService? videoPlayerService,
+    VideoParserService? videoParserService,
+    StorageProvider? storageProvider,
+  })  : _videoRepository = videoRepository ??
+            appProviderContainer.read(providers.videoRepositoryProvider),
+        _downloadRepository = downloadRepository ??
+            appProviderContainer.read(providers.downloadRepositoryProvider),
+        _videoPlayerRepository = videoPlayerRepository ??
+            appProviderContainer.read(providers.videoPlayerRepositoryProvider),
+        _videoPlayerService = videoPlayerService ??
+            appProviderContainer.read(providers.videoPlayerServiceProvider),
+        _videoParserService = videoParserService ??
+            appProviderContainer.read(providers.videoParserServiceProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider) {
+    _init(initialVideo);
+  }
 
-  // 是否拖动进度条
-  final RxBool isDraggingProgress = false.obs;
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
-  // 拖动进度值
-  final RxDouble dragProgress = 0.0.obs;
-
-  // 音量
-  final RxDouble volume = 1.0.obs;
-
-  // 是否静音
-  final RxBool isMuted = false.obs;
-
-  // 是否全屏
-  final RxBool isFullscreen = false.obs;
-
-  @override
-  void onInit() {
-    super.onInit();
+  void _init(VideoModel? initialVideo) {
     Logger.d('VideoDetailController initialized');
-
-    // 创建视频控制器
     videoController = _videoPlayerRepository.createVideoController();
 
-    ever<VideoModel?>(video, (v) {
-      isFavorite.value =
-          v != null ? _storageProvider.isVideoFavorited(v.url) : false;
-    });
-
-    // 获取传递的参数
-    if (Get.arguments != null && Get.arguments is VideoModel) {
-      video.value = Get.arguments;
-
-      // 设置默认清晰度和格式
-      if (video.value!.qualities.isNotEmpty) {
-        selectedQuality.value = video.value!.qualities.first.label;
-      }
-
-      if (video.value!.formats.isNotEmpty) {
-        selectedFormat.value = video.value!.formats.first.label;
-      }
-
-      // 若来自热门榜单/历史且尚未解析出流地址，自动尝试解析
-      if (video.value!.formats.isEmpty && video.value!.qualities.isEmpty) {
+    if (initialVideo != null) {
+      setVideo(initialVideo);
+      if (initialVideo.formats.isEmpty && initialVideo.qualities.isEmpty) {
         ensureParsed(silent: true);
       }
     }
 
-    // 定时更新播放状态和进度
-    Timer.periodic(const Duration(milliseconds: 500), (_) {
-      // 更新播放状态
-      playerStatus.value = _videoPlayerRepository.status;
-      isPlaying.value = _videoPlayerRepository.status == PlayerStatus.playing;
+    _videoPlayerService.addListener(_onPlayerServiceChanged);
 
-      // 更新播放进度
-      position.value = _videoPlayerRepository.position;
-      duration.value = _videoPlayerRepository.duration;
-
-      // 更新音量
-      volume.value = _videoPlayerRepository.volume;
-      isMuted.value = _videoPlayerRepository.isMuted;
+    _playerSyncTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      playerStatus = _videoPlayerRepository.status;
+      isPlaying = _videoPlayerRepository.status == PlayerStatus.playing;
+      position = _videoPlayerRepository.position;
+      duration = _videoPlayerRepository.duration;
+      volume = _videoPlayerRepository.volume;
+      isMuted = _videoPlayerRepository.isMuted;
+      _notify();
     });
   }
 
+  void setVideo(VideoModel v) {
+    video = v;
+    isFavorite = _storageProvider.isVideoFavorited(v.url);
+    selectedQuality = _storageProvider.resolvePreferredQuality(
+      v,
+      fallback: selectedQuality,
+    );
+    selectedFormat = _storageProvider.resolvePreferredFormat(
+      v,
+      fallback: selectedFormat,
+    );
+    _notify();
+  }
+
+  void _onPlayerServiceChanged() {
+    final status = _videoPlayerRepository.status;
+    playerStatus = status;
+    if (status == PlayerStatus.error && _hasRequestedPlayback) {
+      _hasRequestedPlayback = false;
+      isPlaying = false;
+      final rawError = _videoPlayerRepository.errorMessage;
+      Utils.showSnackbar(
+        AppStrings.tr('detail_play_failed'),
+        _formatPlayerError(rawError),
+        isError: true,
+      );
+    }
+    _notify();
+  }
+
   @override
-  void onClose() {
-    // 停止播放
-    if (isPlaying.value) {
+  void dispose() {
+    _disposed = true;
+    _playerSyncTimer?.cancel();
+    _hideControlsTimer?.cancel();
+    _videoPlayerService.removeListener(_onPlayerServiceChanged);
+    if (isPlaying) {
       _videoPlayerRepository.stopVideo();
     }
-    super.onClose();
+    super.dispose();
   }
 
-  // 初始化播放器
-  // void initPlayer() {
-  //   if (video.value != null && video.value!.qualities.isNotEmpty) {
-  //     // 获取预览URL
-  //     final previewUrl = video.value!.qualities.first.url;
-  //
-  //     // 创建播放器
-  //     player.value = Player();
-  //
-  //     // 设置媒体
-  //     player.value!.open(Media(previewUrl));
-  //   }
-  // }
+  String _formatPlayerError(String rawError) {
+    final lower = rawError.toLowerCase();
+    if (lower.contains('403') || lower.contains('forbidden')) {
+      return AppStrings.tr('detail_stream_restricted');
+    }
+    if (lower.contains('timed out') ||
+        lower.contains('0xffffff92') ||
+        lower.contains('connection') ||
+        lower.contains('network')) {
+      return AppStrings.tr('detail_stream_timeout');
+    }
+    if (rawError.trim().isNotEmpty) {
+      return AppStrings.tr('detail_stream_load_failed');
+    }
+    return AppStrings.tr('detail_stream_play_failed');
+  }
 
-  // 设置清晰度
   void setQuality(String quality) {
-    selectedQuality.value = quality;
+    selectedQuality = quality;
+    _notify();
   }
 
-  // 设置格式
   void setFormat(String format) {
-    selectedFormat.value = format;
+    selectedFormat = format;
+    _notify();
   }
 
   bool _isDirectMediaUrl(String url) {
@@ -165,9 +181,8 @@ class VideoDetailController extends GetxController {
         lower.contains('.m4a');
   }
 
-  /// 确保当前视频已解析出可用流与格式
   Future<bool> ensureParsed({bool silent = false}) async {
-    final current = video.value;
+    final current = video;
     if (current == null) return false;
 
     if (current.formats.isNotEmpty ||
@@ -176,294 +191,313 @@ class VideoDetailController extends GetxController {
       return true;
     }
 
-    if (isParsing.value) return false;
-    try {
-      isParsing.value = true;
-      final parsed = await _videoRepository.parseVideo(current.url);
-      if (parsed != null &&
-          (parsed.formats.isNotEmpty || parsed.qualities.isNotEmpty)) {
-        video.value = parsed;
-        if (parsed.qualities.isNotEmpty) {
-          selectedQuality.value = parsed.qualities.first.label;
-        }
-        if (parsed.formats.isNotEmpty) {
-          selectedFormat.value = parsed.formats.first.label;
-        }
-        return true;
-      }
-      if (!silent) {
+    if (_activeParseFuture != null) {
+      final ok = await _activeParseFuture!;
+      if (!ok && !silent) {
         Utils.showSnackbar(
-          '解析提示',
-          '暂未获取到可用视频流，请稍后重试',
+          AppStrings.tr('detail_parse_notice'),
+          AppStrings.tr('detail_no_streams_retry'),
           isError: true,
         );
       }
-      return false;
-    } catch (e) {
-      Logger.e('自动解析视频失败: $e');
-      if (!silent) {
-        Utils.showSnackbar('错误', '解析视频失败: $e', isError: true);
-      }
-      return false;
-    } finally {
-      isParsing.value = false;
+      return ok;
     }
+
+    final future = () async {
+      try {
+        isParsing = true;
+        _notify();
+        final parsed = await _videoRepository.parseVideo(current.url);
+        if (parsed != null &&
+            (parsed.formats.isNotEmpty || parsed.qualities.isNotEmpty)) {
+          setVideo(parsed);
+          return true;
+        }
+        if (!silent) {
+          Utils.showSnackbar(
+            AppStrings.tr('detail_parse_notice'),
+            AppStrings.tr('detail_no_streams_retry'),
+            isError: true,
+          );
+        }
+        return false;
+      } catch (e) {
+        Logger.e('自动解析视频失败: $e');
+        if (!silent) {
+          Utils.showSnackbar(
+            AppStrings.tr('error'),
+            AppStrings.tr('detail_parse_failed_detail', params: {'error': '$e'}),
+            isError: true,
+          );
+        }
+        return false;
+      } finally {
+        isParsing = false;
+        _activeParseFuture = null;
+        _notify();
+      }
+    }();
+    _activeParseFuture = future;
+    return future;
   }
 
-  // 下载视频
   Future<void> downloadVideo() async {
-    Logger.d('downloadVideo tapped: ${video.value?.title}');
-    if (video.value == null) {
-      Utils.showSnackbar('错误', '视频信息不完整', isError: true);
+    Logger.d('downloadVideo tapped: ${video?.title}');
+    if (video == null) {
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_incomplete_info'),
+        isError: true,
+      );
       return;
     }
 
     try {
-      isDownloading.value = true;
+      isDownloading = true;
+      _notify();
 
-      // 若是未解析的榜单/网页链接，先解析真实流信息再下载
       final parsedOk = await ensureParsed();
       if (!parsedOk) return;
 
+      final customPath = _storageProvider.getDownloadPath().trim();
       final task = await _downloadRepository.addDownloadTask(
-        video.value!,
-        quality: selectedQuality.value,
-        format: selectedFormat.value,
+        video!,
+        quality: selectedQuality,
+        format: selectedFormat,
+        savePath: customPath.isNotEmpty ? customPath : null,
       );
 
       if (task != null) {
-        // 添加到下载历史
-        await _videoRepository.addToDownloadHistory(video.value!);
-
-        // 先返回上一页再弹出提示，避免 Get.back() 误关掉刚弹出的 Snackbar
-        Get.back();
-        Utils.showSnackbar('成功', '已添加到下载队列');
+        await _videoRepository.addToDownloadHistory(video!);
+        AppNavigator.pop();
+        Utils.showSnackbar(
+          AppStrings.tr('success'),
+          AppStrings.tr('home_added_to_queue'),
+        );
       } else {
-        Utils.showSnackbar('错误', '创建下载任务失败', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('home_create_task_failed'),
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('下载视频时出错: $e');
-      Utils.showSnackbar('错误', '下载视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     } finally {
-      isDownloading.value = false;
+      isDownloading = false;
+      _notify();
     }
   }
 
-  // 分享视频
   Future<void> shareVideo() async {
-    final current = video.value;
+    final current = video;
     if (current == null) return;
-
     await Utils.shareText('${current.title}\n${current.url}');
   }
 
-  // 收藏视频
   Future<void> favoriteVideo() async {
-    final current = video.value;
+    final current = video;
     if (current == null) return;
 
     final nowFavorited = await _storageProvider.toggleFavoriteVideo(current);
-    isFavorite.value = nowFavorited;
+    isFavorite = nowFavorited;
+    _notify();
     Utils.showSnackbar(
-      '成功',
-      nowFavorited ? '已添加到收藏' : '已取消收藏',
+      AppStrings.tr('success'),
+      nowFavorited
+          ? AppStrings.tr('detail_favorite_added')
+          : AppStrings.tr('detail_favorite_removed'),
     );
   }
 
-  // 播放视频
   Future<void> playVideo() async {
-    if (video.value == null) {
+    if (video == null) {
       Logger.e('无法播放视频：视频信息为空');
       return;
     }
 
     try {
-      Logger.d('开始播放视频: ${video.value!.title}');
+      Logger.d('开始播放视频: ${video!.title}');
 
-      // 若尚未解析出流地址，先自动解析
-      if (video.value!.formats.isEmpty &&
-          video.value!.qualities.isEmpty &&
-          !_isDirectMediaUrl(video.value!.url)) {
-        Utils.showSnackbar('提示', '正在解析视频播放流...');
+      if (video!.formats.isEmpty &&
+          video!.qualities.isEmpty &&
+          !_isDirectMediaUrl(video!.url)) {
+        Utils.showSnackbar(
+          AppStrings.tr('tips'),
+          AppStrings.tr('detail_parsing_playback'),
+        );
         final ok = await ensureParsed();
         if (!ok) return;
       }
 
-      // 获取直接可播放的视频URL（不是网页URL）
       String videoUrl = '';
 
-      // 检查是否有直接可播放的格式
-      if (video.value!.formats.isNotEmpty) {
-        // 查找直接可播放的格式（不是YouTube页面URL）
-        for (var format in video.value!.formats) {
-          if (format.url.contains('.mp4') ||
-              format.url.contains('.m3u8') ||
-              format.url.contains('.webm') ||
-              !format.url.contains('youtube.com/watch')) {
-            videoUrl = format.url;
-            Logger.d('找到直接可播放的格式URL: $videoUrl');
-            break;
+      if (video!.formats.isNotEmpty) {
+        final candidates = video!.formats
+            .where((f) =>
+                f.url.isNotEmpty &&
+                !f.url.contains('youtube.com/watch') &&
+                (f.vcodec ?? '').toLowerCase() != 'none')
+            .toList();
+
+        int scoreFormat(VideoFormat f) {
+          int score = 0;
+          final vc = (f.vcodec ?? '').toLowerCase();
+          final ac = (f.acodec ?? '').toLowerCase();
+          final lbl = f.label.toLowerCase();
+          if (lbl == 'mp4') score += 20;
+          if (vc.contains('avc') || vc.contains('h264')) score += 30;
+          if (vc.contains('vp9') ||
+              vc.contains('av01') ||
+              vc.contains('h265') ||
+              vc.contains('hev')) {
+            score -= 10;
           }
+          if (ac.isNotEmpty && ac != 'none') score += 25;
+          if (!f.url.toLowerCase().contains('.m3u8')) score += 10;
+          return score;
         }
 
-        // 如果没有找到直接可播放的格式，使用第一个格式
-        if (videoUrl.isEmpty && video.value!.formats.isNotEmpty) {
-          videoUrl = video.value!.formats.first.url;
-          Logger.d('使用格式列表中的第一个URL: $videoUrl');
+        if (candidates.isNotEmpty) {
+          candidates.sort((a, b) => scoreFormat(b).compareTo(scoreFormat(a)));
+          videoUrl = candidates.first.url;
+        } else {
+          videoUrl = video!.formats.first.url;
         }
-      }
-      // 检查是否有直接可播放的质量
-      else if (video.value!.qualities.isNotEmpty) {
-        // 查找直接可播放的质量（不是YouTube页面URL）
-        for (var quality in video.value!.qualities) {
+      } else if (video!.qualities.isNotEmpty) {
+        for (var quality in video!.qualities) {
           if (quality.url.contains('.mp4') ||
               quality.url.contains('.m3u8') ||
               quality.url.contains('.webm') ||
               !quality.url.contains('youtube.com/watch')) {
             videoUrl = quality.url;
-            Logger.d('找到直接可播放的质量URL: $videoUrl');
             break;
           }
         }
-
-        // 如果没有找到直接可播放的质量，使用第一个质量
-        if (videoUrl.isEmpty && video.value!.qualities.isNotEmpty) {
-          videoUrl = video.value!.qualities.first.url;
-          Logger.d('使用质量列表中的第一个URL: $videoUrl');
+        if (videoUrl.isEmpty && video!.qualities.isNotEmpty) {
+          videoUrl = video!.qualities.first.url;
         }
-      }
-      // 使用默认URL
-      else {
-        videoUrl = video.value!.url;
-        Logger.d('使用视频默认URL: $videoUrl');
+      } else {
+        videoUrl = video!.url;
       }
 
-      // 直接在当前页面播放视频
       if (videoUrl.isNotEmpty) {
-        Logger.d('视频URL有效，准备播放');
-
-        // 无论如何，先停止当前播放
-        Logger.d('停止当前播放');
         await _videoPlayerRepository.stopVideo();
-
-        // 等待一小段时间，确保播放器已经停止
         await Future.delayed(const Duration(milliseconds: 500));
 
-        // 检查URL是否是YouTube页面URL
         if (videoUrl.contains('youtube.com/watch') ||
             videoUrl.contains('youtu.be')) {
-          Logger.d('检测到YouTube URL，需要先解析实际的流URL');
-
           try {
-            // 显示加载中提示
-            Utils.showSnackbar('提示', '正在解析视频流，请稍候...');
-
-            // 使用视频解析服务重新解析视频，获取实际的流URL
-            final videoParserService = Get.find<VideoParserService>();
-            final parsedVideo = await videoParserService.parseVideo(videoUrl);
+            Utils.showSnackbar(
+              AppStrings.tr('tips'),
+              AppStrings.tr('detail_parsing_wait'),
+            );
+            final parsedVideo = await _videoParserService.parseVideo(videoUrl);
 
             if (parsedVideo != null) {
-              // 查找最佳的直接流URL
               String? directStreamUrl;
 
-              // 首先检查是否有直接的流URL
               if (parsedVideo.formats.isNotEmpty) {
-                // 查找MP4或M3U8格式的直接流URL
                 for (var format in parsedVideo.formats) {
                   if ((format.url.contains('.mp4') ||
                           format.url.contains('.m3u8') ||
                           format.url.contains('.webm')) &&
                       !format.url.contains('youtube.com/watch')) {
                     directStreamUrl = format.url;
-                    Logger.d('找到直接可播放的格式URL: $directStreamUrl');
                     break;
                   }
                 }
-
-                // 如果没有找到直接可播放的格式，但有格式列表，使用第一个
                 if (directStreamUrl == null &&
                     parsedVideo.formats.isNotEmpty &&
                     !parsedVideo.formats.first.url
                         .contains('youtube.com/watch')) {
                   directStreamUrl = parsedVideo.formats.first.url;
-                  Logger.d('使用格式列表中的第一个URL: $directStreamUrl');
                 }
               }
 
-              // 如果在格式中没有找到，检查质量列表
               if (directStreamUrl == null && parsedVideo.qualities.isNotEmpty) {
-                // 查找MP4或M3U8格式的直接流URL
                 for (var quality in parsedVideo.qualities) {
                   if ((quality.url.contains('.mp4') ||
                           quality.url.contains('.m3u8') ||
                           quality.url.contains('.webm')) &&
                       !quality.url.contains('youtube.com/watch')) {
                     directStreamUrl = quality.url;
-                    Logger.d('找到直接可播放的质量URL: $directStreamUrl');
                     break;
                   }
                 }
-
-                // 如果没有找到直接可播放的质量，但有质量列表，使用第一个
                 if (directStreamUrl == null &&
                     parsedVideo.qualities.isNotEmpty &&
                     !parsedVideo.qualities.first.url
                         .contains('youtube.com/watch')) {
                   directStreamUrl = parsedVideo.qualities.first.url;
-                  Logger.d('使用质量列表中的第一个URL: $directStreamUrl');
                 }
               }
 
-              // 如果找到了直接流URL，使用它
               if (directStreamUrl != null) {
                 videoUrl = directStreamUrl;
-                Logger.d('成功解析到实际的流URL: $videoUrl');
               } else {
-                Logger.e('无法解析YouTube视频的实际流URL');
-                Utils.showSnackbar('错误', '无法解析YouTube视频的实际流URL', isError: true);
+                Utils.showSnackbar(
+                  AppStrings.tr('error'),
+                  AppStrings.tr('detail_youtube_stream_failed'),
+                  isError: true,
+                );
                 return;
               }
             } else {
-              Logger.e('解析视频失败，返回结果为空');
-              Utils.showSnackbar('错误', '解析视频失败，返回结果为空', isError: true);
+              Utils.showSnackbar(
+                AppStrings.tr('error'),
+                AppStrings.tr('detail_parse_empty_result'),
+                isError: true,
+              );
               return;
             }
           } catch (e) {
             Logger.e('解析YouTube视频流时出错: $e');
-            Utils.showSnackbar('错误', '解析YouTube视频流时出错', isError: true);
+            Utils.showSnackbar(
+              AppStrings.tr('error'),
+              AppStrings.tr('detail_youtube_stream_error'),
+              isError: true,
+            );
             return;
           }
         }
 
-        // 开始播放新视频
-        Logger.d('开始播放新视频: $videoUrl');
-        await _videoPlayerRepository.playVideo(
-            url: videoUrl, video: video.value);
+        _hasRequestedPlayback = true;
+        await _videoPlayerRepository.playVideo(url: videoUrl, video: video);
+        isPlaying = true;
+        _notify();
 
-        Logger.d('视频播放请求已发送，设置播放状态为true');
-        isPlaying.value = true;
-
-        // 添加视频到下载历史（作为播放历史使用）
         try {
-          await _videoRepository.addToDownloadHistory(video.value!);
-          Logger.d('视频已添加到历史记录');
+          await _videoRepository.addToDownloadHistory(video!);
         } catch (historyError) {
           Logger.e('添加到历史记录时出错: $historyError');
         }
       } else {
-        Logger.e('无法播放视频：未找到有效的视频链接');
-        Utils.showSnackbar('错误', '无法播放视频，未找到有效的视频链接', isError: true);
+        Utils.showSnackbar(
+          AppStrings.tr('error'),
+          AppStrings.tr('detail_no_playable_url'),
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('播放视频时出错: $e');
-      Utils.showSnackbar('错误', '播放视频时出错: $e', isError: true);
-      isPlaying.value = false;
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_play_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
+      isPlaying = false;
+      _notify();
     }
   }
 
-  // 暂停/继续播放
   void togglePlayPause() {
-    if (isPlaying.value) {
+    if (isPlaying) {
       _videoPlayerRepository.pauseVideo();
     } else {
       _videoPlayerRepository.resumeVideo();
@@ -471,10 +505,10 @@ class VideoDetailController extends GetxController {
     _resetControlsTimer();
   }
 
-  // 显示/隐藏控制器
   void toggleControls() {
-    showControls.value = !showControls.value;
-    if (showControls.value) {
+    showControls = !showControls;
+    _notify();
+    if (showControls) {
       _resetControlsTimer();
     } else if (_hideControlsTimer != null) {
       _hideControlsTimer!.cancel();
@@ -482,77 +516,68 @@ class VideoDetailController extends GetxController {
     }
   }
 
-  // 重置控制器隐藏计时器
   void _resetControlsTimer() {
-    if (_hideControlsTimer != null) {
-      _hideControlsTimer!.cancel();
-    }
-
-    showControls.value = true;
+    _hideControlsTimer?.cancel();
+    showControls = true;
+    _notify();
     _hideControlsTimer = Timer(const Duration(seconds: 3), () {
-      if (isPlaying.value) {
-        showControls.value = false;
+      if (isPlaying) {
+        showControls = false;
+        _notify();
       }
     });
   }
 
-  // 跳转到指定位置
   Future<void> seekTo(double seconds) async {
     await _videoPlayerRepository.seekTo(seconds);
     _resetControlsTimer();
   }
 
-  // 快退10秒
   Future<void> rewind10Seconds() async {
-    final newPosition = (position.value - 10).clamp(0.0, duration.value);
+    final newPosition = (position - 10).clamp(0.0, duration);
     await seekTo(newPosition.toDouble());
   }
 
-  // 快进10秒
   Future<void> forward10Seconds() async {
-    final newPosition = (position.value + 10).clamp(0.0, duration.value);
+    final newPosition = (position + 10).clamp(0.0, duration);
     await seekTo(newPosition.toDouble());
   }
 
-  // 开始拖动进度条
   void startDraggingProgress(double value) {
-    isDraggingProgress.value = true;
-    dragProgress.value = value;
+    isDraggingProgress = true;
+    dragProgress = value;
+    _notify();
   }
 
-  // 更新拖动进度
   void updateDragProgress(double value) {
-    dragProgress.value = value;
+    dragProgress = value;
+    _notify();
   }
 
-  // 结束拖动进度条
   Future<void> endDraggingProgress() async {
-    if (duration.value > 0) {
-      final seconds = dragProgress.value * duration.value;
+    if (duration > 0) {
+      final seconds = dragProgress * duration;
       await seekTo(seconds);
     }
-    isDraggingProgress.value = false;
+    isDraggingProgress = false;
+    _notify();
   }
 
-  // 切换静音
   Future<void> toggleMute() async {
     await _videoPlayerRepository.toggleMute();
     _resetControlsTimer();
   }
 
-  // 切换全屏
   void toggleFullscreen() {
-    isFullscreen.value = !isFullscreen.value;
+    isFullscreen = !isFullscreen;
     _videoPlayerRepository.toggleFullscreen();
     _resetControlsTimer();
   }
 
-  // 获取格式化的当前播放时间
   String getFormattedPosition() {
     return _videoPlayerRepository.getFormattedPosition();
   }
 
-  // 获取格式化的视频总时长
   String getFormattedDuration() {
     return _videoPlayerRepository.getFormattedDuration();
   }

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../core/navigation/app_navigator.dart';
+import '../core/platform/app_platform.dart';
+import '../theme/app_color_tokens.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class Utils {
   Utils._();
@@ -15,11 +19,14 @@ class Utils {
     bool isError = false,
     ToastificationType? type,
   }) {
-    final isDark = Get.isDarkMode;
+    final navContext = AppNavigator.currentContext;
+    final isDark = navContext != null
+        ? Theme.of(navContext).brightness == Brightness.dark
+        : false;
     final resolvedType = type ??
         (isError
             ? ToastificationType.error
-            : (title == 'tips'.tr || title == '提示'
+            : (title == AppStrings.tr('tips') || title == '提示'
                 ? ToastificationType.info
                 : ToastificationType.success));
 
@@ -42,13 +49,16 @@ class Utils {
             )
           : null,
       alignment:
-          GetPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
-      autoCloseDuration: const Duration(seconds: 3),
-      animationDuration: const Duration(milliseconds: 260),
+          AppPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
+      autoCloseDuration: const Duration(milliseconds: 1800),
+      animationDuration: const Duration(milliseconds: 200),
       borderRadius: BorderRadius.circular(12),
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      foregroundColor:
-          isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+      backgroundColor: isDark
+          ? AppColorTokens.dark.panelElevated
+          : AppColorTokens.light.surface,
+      foregroundColor: isDark
+          ? AppColorTokens.dark.textPrimary
+          : AppColorTokens.light.textPrimary,
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
@@ -67,39 +77,12 @@ class Utils {
 
   /// 显示加载对话框
   static void showLoading({String? message}) {
-    Get.dialog(
-      Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                if (message != null) ...[
-                  const SizedBox(height: 16),
-                  Text(message),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-      barrierDismissible: false,
-    );
+    AppNavigator.showLoading(message: message);
   }
 
   /// 隐藏加载对话框
   static void hideLoading() {
-    if (Get.isDialogOpen ?? false) {
-      Get.back();
-    }
+    AppNavigator.hideLoading();
   }
 
   /// 打开URL
@@ -236,6 +219,6 @@ class Utils {
   static Future<void> shareText(String text) async {
     // 使用剪贴板代替分享功能
     await Clipboard.setData(ClipboardData(text: text));
-    showSnackbar('已复制', '内容已复制到剪贴板');
+    showSnackbar(AppStrings.tr('copied'), AppStrings.tr('copied_to_clipboard'));
   }
 }

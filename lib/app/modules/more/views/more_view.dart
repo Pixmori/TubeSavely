@@ -1,28 +1,34 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:get/get.dart';
-import '../../../widgets/adaptive/adaptive_scaffold.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
-import 'package:tubesavely/app/utils/utils.dart';
+import 'package:tubesavely/app/routes/app_routes.dart';
 
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/navigation/app_navigator.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import '../controllers/more_controller.dart';
+import '../../../widgets/adaptive/adaptive_scaffold.dart';
+import '../../../widgets/app_about_dialog.dart';
+import '../providers/more_provider.dart';
 
-import 'package:flutter/cupertino.dart';
-
-class MoreView extends GetView<MoreController> {
+class MoreView extends ConsumerWidget {
   const MoreView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final state = ref.watch(moreProvider);
+    final notifier = ref.read(moreProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
-        title: Text('更多', style: AppTextStyles.titleLarge),
+        title: Text(AppStrings.tr('more_title'), style: AppTextStyles.titleLarge),
         centerTitle: true,
       ),
-      cupertinoNavBar: const CupertinoNavigationBar(
-        middle: Text('更多'),
+      cupertinoNavBar: CupertinoNavigationBar(
+        middle: Text(AppStrings.tr('more_title')),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -30,19 +36,19 @@ class MoreView extends GetView<MoreController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildAppInfo(),
+              _buildAppInfo(state),
               SizedBox(height: 24.h),
-              _buildSectionTitle('应用'),
-              _buildAppSection(),
+              _buildSectionTitle(AppStrings.tr('more_section_app')),
+              _buildAppSection(notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('关于'),
-              _buildAboutSection(),
+              _buildSectionTitle(AppStrings.tr('more_section_about')),
+              _buildAboutSection(state, notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('联系我们'),
-              _buildContactSection(),
+              _buildSectionTitle(AppStrings.tr('more_section_contact')),
+              _buildContactSection(notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('法律'),
-              _buildLegalSection(),
+              _buildSectionTitle(AppStrings.tr('more_section_legal')),
+              _buildLegalSection(state, notifier),
               SizedBox(height: 32.h),
               _buildVersionInfo(),
             ],
@@ -53,31 +59,38 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 应用信息
-  Widget _buildAppInfo() {
+  Widget _buildAppInfo(MoreState state) {
     return Center(
       child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20.r),
+          Container(
+            width: 96.w,
+            height: 96.w,
+            padding: EdgeInsets.all(10.w),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20.r),
+              color: AppColors.primary.withValues(alpha: 0.08),
+            ),
             child: Image.asset(
               'assets/images/ic_logo.png',
-              width: 96.w,
-              height: 96.w,
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
             ),
           ),
           SizedBox(height: 16.h),
-          Obx(() => Text(
-                controller.appName.value,
-                style: AppTextStyles.titleLarge,
-              )),
+          Text(
+            state.appName,
+            style: AppTextStyles.titleLarge,
+          ),
           SizedBox(height: 8.h),
-          Obx(() => Text(
-                '版本 ${controller.version.value} (${controller.buildNumber.value})',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              )),
+          Text(
+            AppStrings.tr(
+              'common_version',
+              params: {'version': '${state.version} (${state.buildNumber})'},
+            ),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
         ],
       ),
     );
@@ -89,14 +102,7 @@ class MoreView extends GetView<MoreController> {
       child: Column(
         children: [
           Text(
-            '© 2024 TubeSavely Team',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Made with ❤️ in China',
+            '© ${DateTime.now().year} TubeSavely Team',
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -120,7 +126,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 应用分区
-  Widget _buildAppSection() {
+  Widget _buildAppSection(MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -131,20 +137,20 @@ class MoreView extends GetView<MoreController> {
         children: [
           _buildListTile(
             icon: Icons.star_outline,
-            title: '评分应用',
-            onTap: controller.rateApp,
+            title: AppStrings.tr('more_rate_app'),
+            onTap: notifier.rateApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.share_outlined,
-            title: '分享应用',
-            onTap: controller.shareApp,
+            title: AppStrings.tr('more_share_app'),
+            onTap: notifier.shareApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.language_outlined,
-            title: '访问网站',
-            onTap: () => controller.launchUrl(controller.websiteUrl),
+            title: AppStrings.tr('more_visit_website'),
+            onTap: () => notifier.launchUrl(notifier.websiteUrl),
           ),
         ],
       ),
@@ -152,7 +158,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 关于分区
-  Widget _buildAboutSection() {
+  Widget _buildAboutSection(MoreState state, MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -163,20 +169,23 @@ class MoreView extends GetView<MoreController> {
         children: [
           _buildListTile(
             icon: Icons.info_outline,
-            title: '关于 TubeSavely',
+            title: AppStrings.tr('settings_about_app'),
             onTap: () => _showAboutDialog(),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.update,
-            title: '检查更新',
-            onTap: () => Utils.showSnackbar('提示', '当前已是最新版本'),
+            title: AppStrings.tr('more_check_update'),
+            subtitle: state.isCheckingUpdate
+                ? AppStrings.tr('more_checking_update')
+                : null,
+            onTap: notifier.checkForUpdates,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.history,
-            title: '更新日志',
-            onTap: () => _showChangelogDialog(),
+            title: AppStrings.tr('more_changelog'),
+            onTap: () => _showChangelogDialog(notifier),
           ),
         ],
       ),
@@ -184,7 +193,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 联系我们分区
-  Widget _buildContactSection() {
+  Widget _buildContactSection(MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -195,27 +204,21 @@ class MoreView extends GetView<MoreController> {
         children: [
           _buildListTile(
             icon: Icons.feedback_outlined,
-            title: '意见反馈',
-            onTap: () => Get.toNamed(Routes.FEEDBACK),
+            title: AppStrings.tr('feedback_title'),
+            onTap: () => AppNavigator.toNamed(Routes.FEEDBACK),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.email_outlined,
-            title: '发送邮件',
-            subtitle: controller.developerEmail,
-            onTap: controller.sendEmail,
+            title: AppStrings.tr('more_send_email'),
+            subtitle: notifier.developerEmail,
+            onTap: notifier.sendEmail,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.code,
             title: 'GitHub',
-            onTap: () => controller.launchUrl(controller.githubUrl),
-          ),
-          _buildDivider(),
-          _buildListTile(
-            icon: Icons.chat_bubble_outline,
-            title: 'Twitter',
-            onTap: () => controller.launchUrl(controller.twitterUrl),
+            onTap: () => notifier.launchUrl(notifier.githubUrl),
           ),
         ],
       ),
@@ -223,7 +226,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 法律分区
-  Widget _buildLegalSection() {
+  Widget _buildLegalSection(MoreState state, MoreNotifier notifier) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -234,20 +237,20 @@ class MoreView extends GetView<MoreController> {
         children: [
           _buildListTile(
             icon: Icons.privacy_tip_outlined,
-            title: '隐私政策',
-            onTap: () => controller.launchUrl(controller.privacyPolicyUrl),
+            title: AppStrings.tr('privacy_policy'),
+            onTap: () => notifier.launchUrl(notifier.privacyPolicyUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.gavel_outlined,
-            title: '服务条款',
-            onTap: () => controller.launchUrl(controller.termsOfServiceUrl),
+            title: AppStrings.tr('terms_of_service'),
+            onTap: () => notifier.launchUrl(notifier.termsOfServiceUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.verified_user_outlined,
-            title: '开源许可',
-            onTap: () => _showLicensesDialog(),
+            title: AppStrings.tr('about_licenses'),
+            onTap: () => _showLicensesDialog(state),
           ),
         ],
       ),
@@ -292,49 +295,9 @@ class MoreView extends GetView<MoreController> {
     );
   }
 
-  // 关于对话框
+  // 关于对话框（与设置页共用统一弹窗）
   void _showAboutDialog() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('关于 TubeSavely', style: AppTextStyles.titleMedium),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'TubeSavely 是一款功能强大的视频下载工具，支持多种视频平台，提供高质量的视频下载、格式转换和播放功能。',
-                style: AppTextStyles.bodyMedium,
-              ),
-              SizedBox(height: 16.h),
-              Text(
-                '主要功能：',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8.h),
-              _buildFeatureItem('支持多平台视频下载'),
-              _buildFeatureItem('视频格式转换'),
-              _buildFeatureItem('后台下载支持'),
-              _buildFeatureItem('高清视频播放'),
-              _buildFeatureItem('历史记录管理'),
-              SizedBox(height: 16.h),
-              Text(
-                '开发团队：${controller.developerName}',
-                style: AppTextStyles.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
-          ),
-        ],
-      ),
-    );
+    AppAboutDialog.show();
   }
 
   // 功能项
@@ -354,46 +317,62 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 更新日志对话框
-  void _showChangelogDialog() {
-    Get.dialog(
-      AlertDialog(
-        title: Text('更新日志', style: AppTextStyles.titleMedium),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildVersionChangeLog(
-                version: '1.0.0',
-                date: '2024-05-01',
-                changes: [
-                  '初始版本发布',
-                  '支持多平台视频下载',
-                  '视频格式转换功能',
-                  '后台下载支持',
-                  '高清视频播放器',
-                ],
+  void _showChangelogDialog(MoreNotifier notifier) {
+    notifier.fetchChangelogs();
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => Consumer(
+        builder: (context, ref, _) {
+          final state = ref.watch(moreProvider);
+          return AlertDialog(
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  AppStrings.tr('more_changelog'),
+                  style: AppTextStyles.titleMedium,
+                ),
+                if (state.isLoadingChangelog)
+                  SizedBox(
+                    width: 14.w,
+                    height: 14.w,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < state.changelogs.length; i++) ...[
+                      if (i > 0) SizedBox(height: 16.h),
+                      _buildVersionChangeLog(
+                        version: state.changelogs[i].version,
+                        date: state.changelogs[i].date,
+                        changes: state.changelogs[i].changes,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              SizedBox(height: 16.h),
-              _buildVersionChangeLog(
-                version: '0.9.0',
-                date: '2024-04-15',
-                changes: [
-                  'Beta 版本发布',
-                  '核心功能测试',
-                  'UI 优化',
-                  '性能改进',
-                ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  notifier.launchUrl(notifier.releasesUrl);
+                },
+                child: Text(AppStrings.tr('common_view_all')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.tr('common_close')),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('关闭'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -420,26 +399,9 @@ class MoreView extends GetView<MoreController> {
   }
 
   // 许可证对话框
-  void _showLicensesDialog() {
-    Get.to(() => LicensePage(
-          applicationName: 'TubeSavely',
-          applicationVersion: controller.version.value,
-          applicationIcon: Padding(
-            padding: EdgeInsets.all(16.w),
-            child: Container(
-              width: 60.w,
-              height: 60.w,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                Icons.download_rounded,
-                size: 36.sp,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ));
+  void _showLicensesDialog(MoreState state) {
+    AppAboutDialog.showLicenses(
+      version: state.version.isNotEmpty ? state.version : null,
+    );
   }
 }

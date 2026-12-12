@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+
+import '../../core/i18n/app_strings.dart';
 
 /// 支付方式枚举
 enum PaymentMethod {
@@ -42,8 +43,8 @@ class ProductModel {
       final credits = int.tryParse(json['credits'].toString()) ?? 0;
       return ProductModel(
         id: json['id'].toString(),
-        title: '$credits 积分',
-        description: '视频解析积分',
+        title: AppStrings.tr('credits_title', params: {'count': '$credits'}),
+        description: AppStrings.tr('credits_desc'),
         price: double.tryParse(json['amount_cny'].toString()) ?? 0,
         currency: 'CNY',
         type: ProductType.credit,

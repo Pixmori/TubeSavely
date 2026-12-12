@@ -4,7 +4,7 @@
 
 ## 1. 项目概述
 
-TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macOS、Windows 和 Linux 等多个平台。本项目将使用 GetX 框架进行重写，以提高代码质量和可维护性。
+TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macOS、Windows 和 Linux 等多个平台。本项目采用 Riverpod + GoRouter + Dio + SharedPreferences 架构，以提高代码质量和可维护性。
 
 ## 2. 开发环境
 
@@ -12,7 +12,7 @@ TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macO
 |------|----------|------|
 | Flutter SDK | 3.6.0 | 最新稳定版 |
 | Dart SDK | 3.24.5 | 与 Flutter 3.6.0 对应的 Dart 版本 |
-| GetX | 4.7.2 | 最新稳定版 |
+| Riverpod + GoRouter | 3.5.0 / 18.2.0 | 现代状态管理与声明式路由 |
 
 ## 3. 开发阶段
 
@@ -28,7 +28,7 @@ TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macO
 ### 3.2 核心功能开发（第2-4周）
 
 #### 第2周：基础架构
-- [x] GetX 框架集成
+- [x] Riverpod + GoRouter 架构集成
 - [x] 路由管理实现
 - [x] 主题管理实现
 - [x] 国际化支持实现
@@ -191,7 +191,7 @@ TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macO
 ### 11.1 已完成功能
 
 - ✅ 项目基础架构搭建
-- ✅ GetX 框架集成
+- ✅ Riverpod + GoRouter 架构集成
 - ✅ 路由管理实现
 - ✅ 主题管理实现
 - ✅ 国际化支持实现

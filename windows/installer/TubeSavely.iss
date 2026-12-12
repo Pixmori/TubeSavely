@@ -1,7 +1,7 @@
 ; Inno Setup script for TubeSavely Windows Installer
 #define MyAppName "TubeSavely"
 #ifndef MyAppVersion
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #endif
 #define MyAppPublisher "TubeSavely"
 #define MyAppURL "https://github.com/Pixmori/TubeSavely"

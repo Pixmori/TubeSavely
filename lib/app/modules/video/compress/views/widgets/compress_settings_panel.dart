@@ -1,21 +1,41 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/i18n/app_strings.dart';
+import '../../../../../core/i18n/locale_provider.dart';
 import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
 import '../../../../../theme/app_text_styles.dart';
-import '../../controllers/compress_controller.dart';
+import '../../providers/compress_provider.dart';
 
 /// 视频压缩参数设置面板（移除 ScreenUtil 强依赖）
-class CompressSettingsPanel extends GetView<CompressController> {
+class CompressSettingsPanel extends ConsumerStatefulWidget {
   const CompressSettingsPanel({super.key});
 
   @override
+  ConsumerState<CompressSettingsPanel> createState() =>
+      _CompressSettingsPanelState();
+}
+
+class _CompressSettingsPanelState
+    extends ConsumerState<CompressSettingsPanel> {
+  final TextEditingController _targetSizeController =
+      TextEditingController(text: '25');
+
+  @override
+  void dispose() {
+    _targetSizeController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final compressState = ref.watch(compressProvider);
+    final cfg = compressState.config;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -23,16 +43,14 @@ class CompressSettingsPanel extends GetView<CompressController> {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
       ),
-      child: Obx(() {
-        final cfg = controller.config.value;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Row(
               children: [
                 Container(
@@ -50,7 +68,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  '压缩配置与策略',
+                  AppStrings.tr('compress_settings_title'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -61,7 +79,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
 
             // 1. 压缩模式
             Text(
-              '压缩策略',
+              AppStrings.tr('compress_strategy'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -71,11 +89,11 @@ class CompressSettingsPanel extends GetView<CompressController> {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                _buildPresetChip(CompressPreset.balanced, '★ 推荐平衡 (保真省空间)'),
-                _buildPresetChip(CompressPreset.small, '极速减容 (体积减少70%+)'),
-                _buildPresetChip(CompressPreset.quality, '高清微损 (画质优先)'),
-                _buildPresetChip(CompressPreset.targetSize, '指定体积限制 (MB)'),
-                _buildPresetChip(CompressPreset.custom, '自定义'),
+                _buildPresetChip(CompressPreset.balanced, AppStrings.tr('compress_preset_balanced')),
+                _buildPresetChip(CompressPreset.small, AppStrings.tr('compress_preset_small')),
+                _buildPresetChip(CompressPreset.quality, AppStrings.tr('compress_preset_quality')),
+                _buildPresetChip(CompressPreset.targetSize, AppStrings.tr('compress_preset_target')),
+                _buildPresetChip(CompressPreset.custom, AppStrings.tr('compress_preset_custom')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -83,7 +101,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
             // 目标大小输入框 (仅在 targetSize 模式下展示)
             if (cfg.preset == CompressPreset.targetSize) ...[
               Text(
-                '期望体积上限',
+                AppStrings.tr('compress_target_size_label'),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -94,7 +112,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
                   SizedBox(
                     width: 110,
                     child: TextField(
-                      controller: controller.targetSizeController,
+                      controller: _targetSizeController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         isDense: true,
@@ -110,7 +128,11 @@ class CompressSettingsPanel extends GetView<CompressController> {
                       style: const TextStyle(fontSize: 13),
                       onChanged: (val) {
                         final mb = double.tryParse(val);
-                        if (mb != null) controller.setTargetSizeMB(mb);
+                        if (mb != null) {
+                          ref
+                              .read(compressProvider.notifier)
+                              .setTargetSizeMB(mb);
+                        }
                       },
                     ),
                   ),
@@ -119,15 +141,16 @@ class CompressSettingsPanel extends GetView<CompressController> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [10, 25, 50, 100].map((mb) {
-                      final isSelected =
-                          controller.config.value.targetSizeMB == mb.toDouble();
+                      final isSelected = cfg.targetSizeMB == mb.toDouble();
                       return _buildSelectionChip(
                         label: '${mb}MB',
                         isSelected: isSelected,
                         compact: true,
                         onTap: () {
-                          controller.targetSizeController.text = mb.toString();
-                          controller.setTargetSizeMB(mb.toDouble());
+                          _targetSizeController.text = mb.toString();
+                          ref
+                              .read(compressProvider.notifier)
+                              .setTargetSizeMB(mb.toDouble());
                         },
                       );
                     }).toList(),
@@ -139,7 +162,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
 
             // 2. 分辨率控制
             Text(
-              '输出分辨率',
+              AppStrings.tr('compress_output_res'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -149,7 +172,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                _buildResolutionChip(CompressResolution.original, '保持原画'),
+                _buildResolutionChip(CompressResolution.original, AppStrings.tr('compress_keep_original')),
                 _buildResolutionChip(CompressResolution.r1080p, '1080P'),
                 _buildResolutionChip(CompressResolution.r720p, '720P'),
                 _buildResolutionChip(CompressResolution.r480p, '480P'),
@@ -159,7 +182,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
 
             // 3. 编码格式
             Text(
-              '编码格式',
+              AppStrings.tr('compress_codec_label'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -168,8 +191,8 @@ class CompressSettingsPanel extends GetView<CompressController> {
             Wrap(
               spacing: AppSpacing.sm,
               children: [
-                _buildCodecChip(VideoCodecType.h264, 'H.264 (兼容最佳)'),
-                _buildCodecChip(VideoCodecType.h265, 'H.265 (压缩率高)'),
+                _buildCodecChip(VideoCodecType.h264, AppStrings.tr('compress_codec_h264')),
+                _buildCodecChip(VideoCodecType.h265, AppStrings.tr('compress_codec_h265')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -177,10 +200,12 @@ class CompressSettingsPanel extends GetView<CompressController> {
             // 硬件加速开关
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('GPU 硬件加速 (VideoToolbox / NVENC / QSV)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              subtitle: const Text('开启后大幅减少编码耗时，并显著降低 CPU 占用', style: TextStyle(fontSize: 11)),
+              title: Text(AppStrings.tr('compress_hw_accel_title'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(AppStrings.tr('compress_hw_accel_sub'), style: const TextStyle(fontSize: 11)),
               value: cfg.enableHardwareAcceleration,
-              onChanged: controller.setHardwareAcceleration,
+              onChanged: (val) => ref
+                  .read(compressProvider.notifier)
+                  .setHardwareAcceleration(val),
             ),
             const Divider(),
 
@@ -192,14 +217,14 @@ class CompressSettingsPanel extends GetView<CompressController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '保存路径',
+                        AppStrings.tr('compress_save_path'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        controller.outputDir.value,
+                        compressState.outputDir,
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -208,9 +233,10 @@ class CompressSettingsPanel extends GetView<CompressController> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: controller.chooseOutputDir,
+                  onPressed: () =>
+                      ref.read(compressProvider.notifier).chooseOutputDir(),
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
-                  label: const Text('更改目录', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('compress_change_dir'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ],
@@ -222,9 +248,11 @@ class CompressSettingsPanel extends GetView<CompressController> {
               width: double.infinity,
               height: 42,
               child: ElevatedButton.icon(
-                onPressed: controller.isProcessing.value
+                onPressed: compressState.isProcessing
                     ? null
-                    : controller.startBatchCompress,
+                    : () => ref
+                        .read(compressProvider.notifier)
+                        .startBatchCompress(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -232,7 +260,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   ),
                 ),
-                icon: controller.isProcessing.value
+                icon: compressState.isProcessing
                     ? const SizedBox(
                         width: 16,
                         height: 16,
@@ -240,38 +268,40 @@ class CompressSettingsPanel extends GetView<CompressController> {
                       )
                     : const Icon(Icons.play_arrow_rounded, size: 18),
                 label: Text(
-                  controller.isProcessing.value ? '正在批量压缩中...' : '开始批量压缩',
+                  compressState.isProcessing ? AppStrings.tr('compress_processing_btn') : AppStrings.tr('compress_start_btn'),
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
           ],
-        );
-      }),
+        ),
     );
   }
 
   Widget _buildPresetChip(CompressPreset preset, String label) {
+    final current = ref.watch(compressProvider).config.preset;
     return _buildSelectionChip(
       label: label,
-      isSelected: controller.config.value.preset == preset,
-      onTap: () => controller.setPreset(preset),
+      isSelected: current == preset,
+      onTap: () => ref.read(compressProvider.notifier).setPreset(preset),
     );
   }
 
   Widget _buildResolutionChip(CompressResolution res, String label) {
+    final current = ref.watch(compressProvider).config.resolution;
     return _buildSelectionChip(
       label: label,
-      isSelected: controller.config.value.resolution == res,
-      onTap: () => controller.setResolution(res),
+      isSelected: current == res,
+      onTap: () => ref.read(compressProvider.notifier).setResolution(res),
     );
   }
 
   Widget _buildCodecChip(VideoCodecType codec, String label) {
+    final current = ref.watch(compressProvider).config.codec;
     return _buildSelectionChip(
       label: label,
-      isSelected: controller.config.value.codec == codec,
-      onTap: () => controller.setCodec(codec),
+      isSelected: current == codec,
+      onTap: () => ref.read(compressProvider.notifier).setCodec(codec),
     );
   }
 
@@ -283,7 +313,6 @@ class CompressSettingsPanel extends GetView<CompressController> {
   }) {
     return Builder(
       builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         return InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(10),
@@ -296,9 +325,7 @@ class CompressSettingsPanel extends GetView<CompressController> {
             decoration: BoxDecoration(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)
-                  : (isDark
-                      ? const Color(0xFF1A1A22)
-                      : const Color(0xFFF4F4F5)),
+                  : context.appInputFill,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected ? AppColors.primary : context.appBorder,

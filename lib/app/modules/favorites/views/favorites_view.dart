@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/video_model.dart';
 import '../../../theme/app_colors.dart';
@@ -8,45 +8,52 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/favorites_controller.dart';
+import '../providers/favorites_provider.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
-class FavoritesView extends GetView<FavoritesController> {
+class FavoritesView extends ConsumerWidget {
   const FavoritesView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final favorites = ref.watch(favoritesProvider);
+    final notifier = ref.read(favoritesProvider.notifier);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: Text('profile_favorites'.tr)),
+      appBar: AppBar(title: Text(AppStrings.tr('profile_favorites'))),
       body: SafeArea(
         top: false,
-        child: Obx(() {
-          if (controller.favorites.isEmpty) {
-            return EmptyState(
-              icon: Icons.bookmark_border_rounded,
-              title: 'favorites_empty_title'.tr,
-              subtitle: 'favorites_empty_msg'.tr,
-            );
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pagePaddingHorizontal,
-              vertical: AppSpacing.md,
-            ),
-            itemCount: controller.favorites.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) =>
-                _buildFavoriteCard(context, controller.favorites[index]),
-          );
-        }),
+        child: favorites.isEmpty
+            ? EmptyState(
+                icon: Icons.bookmark_border_rounded,
+                title: AppStrings.tr('favorites_empty_title'),
+                subtitle: AppStrings.tr('favorites_empty_msg'),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pagePaddingHorizontal,
+                  vertical: AppSpacing.md,
+                ),
+                itemCount: favorites.length,
+                separatorBuilder: (_, __) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (context, index) =>
+                    _buildFavoriteCard(context, favorites[index], notifier),
+              ),
       ),
     );
   }
 
-  Widget _buildFavoriteCard(BuildContext context, VideoModel video) {
+  Widget _buildFavoriteCard(
+    BuildContext context,
+    VideoModel video,
+    FavoritesNotifier notifier,
+  ) {
     return StudioCard(
-      onTap: () => controller.openVideoDetail(video),
+      onTap: () => notifier.openVideoDetail(video),
       padding: const EdgeInsets.all(10),
       borderRadius: 14,
       child: Row(
@@ -106,13 +113,13 @@ class FavoritesView extends GetView<FavoritesController> {
             ),
           ),
           IconButton(
-            tooltip: '取消收藏',
+            tooltip: AppStrings.tr('favorite_remove'),
             icon: const Icon(
               Icons.bookmark_remove_outlined,
               size: 20,
               color: AppColors.error,
             ),
-            onPressed: () => controller.removeFavorite(video),
+            onPressed: () => notifier.removeFavorite(video),
           ),
         ],
       ),

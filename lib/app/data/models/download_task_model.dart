@@ -1,3 +1,5 @@
+import '../../core/i18n/app_strings.dart';
+
 enum DownloadStatus {
   pending,
   downloading,
@@ -17,6 +19,8 @@ class DownloadTaskModel {
   final String? quality;
   final String? format;
   final String? savePath;
+  final String? requestUrl;
+  final Map<String, dynamic>? requestBody;
   final int totalBytes;
   final int downloadedBytes;
   final DownloadStatus status;
@@ -35,6 +39,8 @@ class DownloadTaskModel {
     this.quality,
     this.format,
     this.savePath,
+    this.requestUrl,
+    this.requestBody,
     this.totalBytes = 0,
     this.downloadedBytes = 0,
     this.status = DownloadStatus.pending,
@@ -55,6 +61,10 @@ class DownloadTaskModel {
       quality: json['quality'],
       format: json['format'],
       savePath: json['save_path'],
+      requestUrl: json['request_url'],
+      requestBody: json['request_body'] is Map
+          ? Map<String, dynamic>.from(json['request_body'] as Map)
+          : null,
       totalBytes: json['total_bytes'] ?? 0,
       downloadedBytes: json['downloaded_bytes'] ?? 0,
       status: DownloadStatus.values.firstWhere(
@@ -83,6 +93,8 @@ class DownloadTaskModel {
       'quality': quality,
       'format': format,
       'save_path': savePath,
+      if (requestUrl != null) 'request_url': requestUrl,
+      if (requestBody != null) 'request_body': requestBody,
       'total_bytes': totalBytes,
       'downloaded_bytes': downloadedBytes,
       'status': status.toString().split('.').last,
@@ -103,6 +115,8 @@ class DownloadTaskModel {
     String? quality,
     String? format,
     String? savePath,
+    String? requestUrl,
+    Map<String, dynamic>? requestBody,
     int? totalBytes,
     int? downloadedBytes,
     DownloadStatus? status,
@@ -121,6 +135,8 @@ class DownloadTaskModel {
       quality: quality ?? this.quality,
       format: format ?? this.format,
       savePath: savePath ?? this.savePath,
+      requestUrl: requestUrl ?? this.requestUrl,
+      requestBody: requestBody ?? this.requestBody,
       totalBytes: totalBytes ?? this.totalBytes,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       status: status ?? this.status,
@@ -168,17 +184,17 @@ class DownloadTaskModel {
   String get statusText {
     switch (status) {
       case DownloadStatus.pending:
-        return '等待中';
+        return AppStrings.tr('status_pending');
       case DownloadStatus.downloading:
-        return '下载中';
+        return AppStrings.tr('status_downloading');
       case DownloadStatus.paused:
-        return '已暂停';
+        return AppStrings.tr('status_paused');
       case DownloadStatus.completed:
-        return '已完成';
+        return AppStrings.tr('status_completed');
       case DownloadStatus.failed:
-        return '下载失败';
+        return AppStrings.tr('download_failed');
       case DownloadStatus.canceled:
-        return '已取消';
+        return AppStrings.tr('status_canceled');
     }
   }
 }

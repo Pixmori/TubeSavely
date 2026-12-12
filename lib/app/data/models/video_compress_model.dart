@@ -1,4 +1,3 @@
-import 'dart:io';
 
 /// 压缩预设模式
 enum CompressPreset {

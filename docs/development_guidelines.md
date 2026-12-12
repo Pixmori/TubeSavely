@@ -36,10 +36,10 @@ TubeSavely 是一个跨平台的视频下载工具，支持 iOS、Android、macO
 | 类别 | 技术选择 | 说明 |
 |------|----------|------|
 | 框架 | Flutter | 跨平台开发框架 |
-| 状态管理 | GetX | 轻量级且功能强大的状态管理框架 |
-| 本地存储 | GetStorage | GetX 生态的键值对存储方案 |
+| 状态管理与路由 | Flutter Riverpod + GoRouter | 编译期类型安全的状态管理与声明式路由框架 |
+| 本地存储 | SharedPreferences + FlutterSecureStorage | 跨平台键值与安全存储方案 |
 | 数据库 | SQLite (sqflite_common_ffi) | 轻量级关系型数据库 |
-| 网络请求 | GetConnect | GetX 生态的网络请求工具 |
+| 网络请求 | Dio | 支持拦截器与超时控制的 HTTP 客户端 |
 | UI 组件 | Flutter 原生组件 + 自定义组件 | 遵循设计规范的组件库 |
 | 媒体处理 | FFmpeg Kit + Media Kit | 视频处理和播放工具 |
 | 下载管理 | Background Downloader | 支持后台下载的工具 |
@@ -53,10 +53,11 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # GetX 核心
-  get: ^4.7.2  # 最新稳定版
-  # get: ^5.0.0-release-candidate-9.3.2  # 预发布版本，如需尝试最新特性可使用
-  get_storage: ^2.1.1
+  # 状态管理与路由
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.0
+  shared_preferences: ^2.2.3
+  flutter_secure_storage: ^11.2.0
 
   # 网络和数据
   http: ^1.2.2

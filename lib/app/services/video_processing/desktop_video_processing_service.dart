@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:get/get.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 import 'package:tubesavely/app/utils/utils.dart';
 import 'package:tubesavely/app/widgets/ffmpeg_install_dialog.dart';
 import 'ffmpeg_installer_service.dart';
 import 'video_processing_service.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 跨平台桌面端（macOS, Windows, Linux）视频处理服务
 ///
@@ -57,10 +57,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     await _initialize();
     if (_isFFmpegInstalled) return true;
 
-    final result = await Get.dialog<bool>(
-      const FFmpegInstallDialog(),
-      barrierDismissible: false,
-    );
+    final result = await FFmpegInstallDialog.show();
 
     if (result == true) {
       await _initialize();
@@ -82,7 +79,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffprobePath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffprobePath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         return null;
       }
     }
@@ -148,13 +145,14 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     Map<String, dynamic>? options,
     VideoProcessingProgressCallback? onProgress,
     VideoProcessingFailureCallback? onFailure,
+    Future<void>? cancellation,
   }) async {
     await _initialize();
 
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -217,6 +215,12 @@ class DesktopVideoProcessingService implements VideoProcessingService {
       Logger.d('FFmpeg convert command: $_ffmpegPath ${arguments.join(' ')}');
 
       final process = await Process.start(_ffmpegPath!, arguments);
+      var exited = false;
+      if (cancellation != null) {
+        unawaited(cancellation.then((_) {
+          if (!exited) process.kill();
+        }));
+      }
       final progressRegExp = RegExp(r'time=(\d+:\d+:\d+\.\d+)');
       final StringBuffer errorBuffer = StringBuffer();
 
@@ -238,6 +242,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
       });
 
       final exitCode = await process.exitCode;
+      exited = true;
 
       if (exitCode == 0) {
         Logger.d('FFmpeg convert success: $outputPath');
@@ -292,7 +297,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -411,7 +416,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -466,7 +471,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     await _initialize();
 
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
-      Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
       return null;
     }
 

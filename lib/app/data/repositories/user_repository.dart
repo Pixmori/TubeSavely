@@ -1,12 +1,21 @@
 import 'dart:io';
-import 'package:get/get.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/user_model.dart';
 import '../providers/api_provider.dart';
 import '../providers/storage_provider.dart';
 
 class UserRepository {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+  final ApiProvider _apiProvider;
+  final StorageProvider _storageProvider;
+
+  UserRepository({
+    ApiProvider? apiProvider,
+    StorageProvider? storageProvider,
+  })  : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   // 获取用户信息
   Future<UserModel?> getUserInfo() async {

@@ -1,10 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/navigation/app_navigator.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
-import '../../../routes/app_pages.dart';
-import '../../../services/user_service.dart';
+import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
@@ -13,18 +15,73 @@ import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../../../widgets/adaptive/responsive_layout.dart';
 import '../../../widgets/skeleton/skeleton_loading.dart';
 import '../../../widgets/studio_widgets.dart';
-import '../controllers/home_controller.dart';
+import '../providers/home_provider.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 首页视图 (Studio Obsidian & Alabaster 极简媒体工作室风)
-class HomeView extends GetView<HomeController> {
+class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
   @override
+  ConsumerState<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends ConsumerState<HomeView> {
+  final TextEditingController _urlController = TextEditingController();
+  bool _hasUrlText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController.addListener(() {
+      final nonEmpty = _urlController.text.trim().isNotEmpty;
+      if (nonEmpty != _hasUrlText && mounted) {
+        setState(() => _hasUrlText = nonEmpty);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pasteAndParse() async {
+    final notifier = ref.read(homeProvider.notifier);
+    final clip = ref.read(homeProvider).clipboardUrl;
+    if (clip != null && clip.isNotEmpty) {
+      _urlController.text = clip;
+      notifier.clearClipboardSuggestion();
+      await notifier.parseVideo(clip);
+      return;
+    }
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isNotEmpty) {
+      _urlController.text = text;
+      notifier.clearClipboardSuggestion();
+      await notifier.parseVideo(text);
+    } else {
+      Utils.showSnackbar(
+        AppStrings.tr('tips'),
+        AppStrings.tr('home_clipboard_no_valid_url'),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
+    ref.watch(homeProvider);
+    final homeNotifier = ref.read(homeProvider.notifier);
+
     return AdaptiveScaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: controller.checkClipboard,
+          onRefresh: () =>
+              homeNotifier.checkClipboard(currentInput: _urlController.text),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(
@@ -104,7 +161,7 @@ class HomeView extends GetView<HomeController> {
 
   // ==================== 1. 顶部极简品牌栏 ====================
   Widget _buildTopHeader(BuildContext context) {
-    final userService = Get.find<UserService>();
+    final userService = ref.read(userServiceProvider);
 
     return Row(
       children: [
@@ -129,7 +186,7 @@ class HomeView extends GetView<HomeController> {
               ),
             ),
             Text(
-              'home_subtitle'.tr,
+              AppStrings.tr('home_subtitle'),
               style: AppTextStyles.labelSmall.copyWith(
                 color: context.appTextSecondary,
               ),
@@ -137,15 +194,17 @@ class HomeView extends GetView<HomeController> {
           ],
         ),
         const Spacer(),
-        Obx(() {
-          final isLoggedIn = userService.isLoggedIn.value;
-          final user = userService.currentUser.value;
-          return InkWell(
-            onTap: () {
-              if (!isLoggedIn) {
-                Get.toNamed(Routes.LOGIN);
-              }
-            },
+        ListenableBuilder(
+          listenable: userService,
+          builder: (context, _) {
+            final isLoggedIn = userService.isLoggedIn.value;
+            final user = userService.currentUser.value;
+            return InkWell(
+              onTap: () {
+                if (!isLoggedIn) {
+                  AppNavigator.toNamed(Routes.LOGIN);
+                }
+              },
             borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -169,7 +228,7 @@ class HomeView extends GetView<HomeController> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isLoggedIn ? (user?.username ?? 'user'.tr) : 'home_not_logged_in'.tr,
+                    isLoggedIn ? (user?.username ?? AppStrings.tr('user')) : AppStrings.tr('home_not_logged_in'),
                     style: AppTextStyles.labelSmall.copyWith(
                       color: context.appTextPrimary,
                       fontWeight: FontWeight.w600,
@@ -186,8 +245,6 @@ class HomeView extends GetView<HomeController> {
 
   // ==================== 2. Hero 解析工作舱 ====================
   Widget _buildHeroParseCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return StudioCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -197,7 +254,7 @@ class HomeView extends GetView<HomeController> {
           Row(
             children: [
               Text(
-                'home_paste_title'.tr,
+                AppStrings.tr('home_paste_title'),
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w600,
@@ -205,9 +262,9 @@ class HomeView extends GetView<HomeController> {
               ),
               const Spacer(),
               TextButton.icon(
-                onPressed: controller.pasteAndParse,
+                onPressed: _pasteAndParse,
                 icon: const Icon(Icons.content_paste_go_rounded, size: 15),
-                label: Text('home_paste_btn'.tr, style: const TextStyle(fontSize: 12)),
+                label: Text(AppStrings.tr('home_paste_btn'), style: const TextStyle(fontSize: 12)),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -224,9 +281,7 @@ class HomeView extends GetView<HomeController> {
           // 极简输入容器
           Container(
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF1A1A22)
-                  : const Color(0xFFF4F4F5),
+              color: context.appInputFill,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: context.appBorder, width: 1),
             ),
@@ -241,15 +296,17 @@ class HomeView extends GetView<HomeController> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
-                    controller: controller.urlController,
+                    controller: _urlController,
                     maxLines: 1,
                     textInputAction: TextInputAction.go,
-                    onSubmitted: (_) => controller.parseVideo(),
+                    onSubmitted: (_) => ref
+                        .read(homeProvider.notifier)
+                        .parseVideo(_urlController.text),
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: context.appTextPrimary,
                     ),
                     decoration: InputDecoration(
-                      hintText: '支持 YouTube / TikTok / Bilibili / XHS...',
+                      hintText: AppStrings.tr('home_input_hint'),
                       hintStyle: AppTextStyles.bodySmall.copyWith(
                         color: context.appTextSecondary,
                       ),
@@ -261,32 +318,33 @@ class HomeView extends GetView<HomeController> {
                     ),
                   ),
                 ),
-                Obx(() {
-                  if (!controller.hasUrlText.value) {
-                    return const SizedBox(width: 8);
-                  }
-                  return IconButton(
+                if (!_hasUrlText)
+                  const SizedBox(width: 8)
+                else
+                  IconButton(
                     icon: Icon(
                       Icons.close_rounded,
                       size: 18,
                       color: context.appTextSecondary,
                     ),
-                    tooltip: '清空',
-                    onPressed: controller.clearUrl,
-                  );
-                }),
+                    tooltip: AppStrings.tr('clear'),
+                    onPressed: () {
+                      _urlController.clear();
+                      ref.read(homeProvider.notifier).clearCurrentVideo();
+                    },
+                  ),
               ],
             ),
           ),
 
           // 剪贴板智能嗅探胶囊
-          Obx(() {
-            final clip = controller.clipboardUrl.value;
+          Builder(builder: (context) {
+            final clip = ref.watch(homeProvider).clipboardUrl;
             if (clip == null) return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: InkWell(
-                onTap: controller.pasteAndParse,
+                onTap: _pasteAndParse,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -310,7 +368,7 @@ class HomeView extends GetView<HomeController> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '检测到链接：$clip',
+                          AppStrings.tr('home_detected_link', params: {'url': clip}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.labelSmall.copyWith(
@@ -321,7 +379,7 @@ class HomeView extends GetView<HomeController> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '立即解析',
+                        AppStrings.tr('home_parse_now'),
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
@@ -337,14 +395,17 @@ class HomeView extends GetView<HomeController> {
           const SizedBox(height: AppSpacing.md),
 
           // 渐变主解析按钮
-          Obx(() {
+          Builder(builder: (context) {
+            final isLoading = ref.watch(homeProvider).isLoading;
             return SizedBox(
               width: double.infinity,
               child: StudioPrimaryButton(
-                label: controller.isLoading.value ? '正在解析...' : '解析视频',
+                label: isLoading ? AppStrings.tr('home_parsing') : AppStrings.tr('home_parse_video'),
                 icon: Icons.bolt_rounded,
-                isLoading: controller.isLoading.value,
-                onPressed: controller.parseVideo,
+                isLoading: isLoading,
+                onPressed: () => ref
+                    .read(homeProvider.notifier)
+                    .parseVideo(_urlController.text),
               ),
             );
           }),
@@ -355,9 +416,10 @@ class HomeView extends GetView<HomeController> {
 
   // ==================== 3. 即席解析结果卡 ====================
   Widget _buildParsedQuickResult(BuildContext context) {
-    return Obx(() {
-      final isLoading = controller.isLoading.value;
-      final video = controller.currentVideo.value;
+    return Builder(builder: (context) {
+      final homeState = ref.watch(homeProvider);
+      final isLoading = homeState.isLoading;
+      final video = homeState.currentVideo;
 
       if (isLoading && video == null) {
         return const Padding(
@@ -377,8 +439,8 @@ class HomeView extends GetView<HomeController> {
             children: [
               Row(
                 children: [
-                  const StudioStatusBadge(
-                    label: '解析就绪',
+                  StudioStatusBadge(
+                    label: AppStrings.tr('home_parse_ready'),
                     color: AppColors.success,
                     icon: Icons.check_circle_rounded,
                   ),
@@ -429,8 +491,8 @@ class HomeView extends GetView<HomeController> {
                         const SizedBox(height: 4),
                         Text(
                           (video.duration ?? 0) > 0
-                              ? '${video.author ?? "未知作者"} · ${Utils.formatDuration(Duration(seconds: video.duration!))}'
-                              : (video.author ?? '未知作者'),
+                              ? '${video.author ?? AppStrings.tr('unknown_author')} · ${Utils.formatDuration(Duration(seconds: video.duration!))}'
+                              : (video.author ?? AppStrings.tr('unknown_author')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.dataSmall.copyWith(
@@ -447,18 +509,26 @@ class HomeView extends GetView<HomeController> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => controller.openVideoDetail(video),
+                      onPressed: () =>
+                          ref.read(homeProvider.notifier).openVideoDetail(video),
                       icon: const Icon(Icons.tune_rounded, size: 16),
-                      label: const Text('选画质 / 格式'),
+                      label: Text(AppStrings.tr('home_select_quality_format')),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: StudioPrimaryButton(
                       height: 42,
-                      label: '直接下载',
+                      label: AppStrings.tr('home_direct_download'),
                       icon: Icons.download_rounded,
-                      onPressed: controller.downloadVideo,
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(homeProvider.notifier)
+                            .downloadVideo();
+                        if (ok && mounted) {
+                          _urlController.clear();
+                        }
+                      },
                     ),
                   ),
                 ],
@@ -476,7 +546,7 @@ class HomeView extends GetView<HomeController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'home_media_tools'.tr,
+          AppStrings.tr('home_media_tools'),
           style: AppTextStyles.titleSmall.copyWith(
             color: context.appTextPrimary,
             fontWeight: FontWeight.w700,
@@ -489,10 +559,10 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.swap_horiz_rounded,
-                title: 'home_format_convert'.tr,
+                title: AppStrings.tr('home_format_convert'),
                 subtitle: 'MP4 · MKV · MP3',
                 color: AppColors.info,
-                onTap: () => Get.toNamed(Routes.CONVERT),
+                onTap: () => AppNavigator.toNamed(Routes.CONVERT),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -500,10 +570,10 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.compress_rounded,
-                title: 'home_video_compress'.tr,
-                subtitle: 'home_video_compress_sub'.tr,
+                title: AppStrings.tr('home_video_compress'),
+                subtitle: AppStrings.tr('home_video_compress_sub'),
                 color: AppColors.success,
-                onTap: () => Get.toNamed(Routes.COMPRESS),
+                onTap: () => AppNavigator.toNamed(Routes.COMPRESS),
               ),
             ),
           ],
@@ -566,56 +636,54 @@ class HomeView extends GetView<HomeController> {
 
   // ==================== 5. 热门视频推荐 ====================
   Widget _buildTrendingSection(BuildContext context) {
-    return Obx(() {
-      final videos = controller.trendingVideos;
-      if (videos.isEmpty) return const SizedBox.shrink();
+    final videos = ref.watch(homeProvider).trendingVideos;
+    if (videos.isEmpty) return const SizedBox.shrink();
 
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  '热门示例',
-                  style: AppTextStyles.titleSmall.copyWith(
-                    color: context.appTextPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                AppStrings.tr('home_hot_examples'),
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: context.appTextPrimary,
+                  fontWeight: FontWeight.w700,
                 ),
-                const Spacer(),
-                Text(
-                  '点击快速查看',
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: context.appTextSecondary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              height: 186,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: videos.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(width: AppSpacing.md),
-                itemBuilder: (context, index) =>
-                    _buildTrendingCard(context, videos[index]),
               ),
+              const Spacer(),
+              Text(
+                AppStrings.tr('home_tap_to_view'),
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: context.appTextSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 186,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: videos.length,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(width: AppSpacing.md),
+              itemBuilder: (context, index) =>
+                  _buildTrendingCard(context, videos[index]),
             ),
-          ],
-        ),
-      );
-    });
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildTrendingCard(BuildContext context, VideoModel video) {
     return SizedBox(
       width: 176,
       child: StudioCard(
-        onTap: () => controller.openVideoDetail(video),
+        onTap: () => ref.read(homeProvider.notifier).openVideoDetail(video),
         padding: EdgeInsets.zero,
         borderRadius: 14,
         child: Column(
@@ -661,7 +729,7 @@ class HomeView extends GetView<HomeController> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      video.author ?? '创作者',
+                      video.author ?? AppStrings.tr('creator'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSmall.copyWith(
@@ -681,9 +749,10 @@ class HomeView extends GetView<HomeController> {
 
   // ==================== 6. 支持平台标签 ====================
   Widget _buildPlatformsSection(BuildContext context) {
-    return Obx(() {
-      final platforms = controller.supportedPlatforms;
+    return Builder(builder: (context) {
+      final platforms = ref.watch(homeProvider).supportedPlatforms;
       if (platforms.isEmpty) return const SizedBox.shrink();
+      final preview = platforms.take(12).toList();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,16 +761,35 @@ class HomeView extends GetView<HomeController> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '支持平台',
+                AppStrings.tr('home_supported_platforms'),
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              Text(
-                '${platforms.length}+ 平台与直链',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: context.appTextSecondary,
+              InkWell(
+                onTap: () => _showAllPlatformsSheet(context, platforms),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        AppStrings.tr('home_view_all_count', params: {'count': '${platforms.length}'}),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -710,53 +798,121 @@ class HomeView extends GetView<HomeController> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: platforms.map((platform) {
-              final name = platform['name']?.toString() ?? 'Unknown';
-              final key = (platform['key']?.toString() ?? name).toLowerCase();
-              final rawColor = platform['color'];
-              final color = rawColor is int
-                  ? Color(rawColor)
-                  : _platformColor(key);
-              final icon = _platformIcon(key);
-
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
-                  border: Border.all(color: context.appBorder, width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(icon, size: 12, color: color),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      name,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: context.appTextPrimary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+            children: preview
+                .map((platform) => _buildPlatformChip(context, platform))
+                .toList(),
           ),
         ],
       );
     });
+  }
+
+  Widget _buildPlatformChip(
+      BuildContext context, Map<String, dynamic> platform) {
+    final name = platform['name']?.toString() ?? 'Unknown';
+    final key = (platform['key']?.toString() ?? name).toLowerCase();
+    final rawColor = platform['color'];
+    final color = rawColor is int ? Color(rawColor) : _platformColor(key);
+    final icon = _platformIcon(key);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+        border: Border.all(color: context.appBorder, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 12, color: color),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            name,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllPlatformsSheet(
+      BuildContext context, List<Map<String, dynamic>> platforms) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.4,
+        maxChildSize: 0.88,
+        builder: (_, scrollController) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.appBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    AppStrings.tr('home_supported_platforms_count', params: {'count': '${platforms.length}'}),
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: platforms
+                        .map((p) => _buildPlatformChip(ctx, p))
+                        .toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   IconData _platformIcon(String key) {
@@ -784,9 +940,32 @@ class HomeView extends GetView<HomeController> {
       case 'facebook':
         return Icons.public_rounded;
       case 'vimeo':
+      case 'dailymotion':
+      case 'niconico':
+      case 'rutube':
+      case 'youku':
+      case 'iqiyi':
         return Icons.videocam_rounded;
       case 'twitch':
+      case 'huya':
+      case 'douyu':
         return Icons.sensors_rounded;
+      case 'soundcloud':
+      case 'spotify':
+      case 'bandcamp':
+      case 'qqmusic':
+      case 'netease':
+      case 'vevo':
+        return Icons.headphones_rounded;
+      case 'reddit':
+      case 'linkedin':
+      case 'pinterest':
+      case 'tumblr':
+      case 'vk':
+      case 'weibo':
+      case 'zhihu':
+      case 'wechat':
+        return Icons.forum_rounded;
       default:
         return Icons.link_rounded;
     }

@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
+import '../../../../core/providers/app_services_providers.dart';
 import '../../../../services/video_converter_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -10,20 +13,58 @@ import '../../../../theme/app_text_styles.dart';
 import '../../../../utils/utils.dart';
 import '../../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../../../../widgets/adaptive/responsive_layout.dart';
-import '../controllers/convert_controller.dart';
+import '../providers/convert_provider.dart';
 
 /// 现代化响应式视频格式转换视图（移动端 & 桌面端通用，移除 ScreenUtil 强依赖）
-class ConvertView extends GetView<ConvertController> {
-  const ConvertView({super.key});
+class ConvertView extends ConsumerStatefulWidget {
+  final Object? initialArguments;
+
+  const ConvertView({super.key, this.initialArguments});
+
+  @override
+  ConsumerState<ConvertView> createState() => _ConvertViewState();
+}
+
+class _ConvertViewState extends ConsumerState<ConvertView> {
+  bool _argsChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _handleArgs(widget.initialArguments);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsChecked && widget.initialArguments == null) {
+      _argsChecked = true;
+      _handleArgs(ModalRoute.of(context)?.settings.arguments);
+    }
+  }
+
+  void _handleArgs(Object? args) {
+    if (args is Map && args['filePath'] is String) {
+      Future.microtask(() {
+        if (mounted) {
+          ref
+              .read(convertProvider.notifier)
+              .addDownloadedFile(args['filePath'] as String);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
+    final notifier = ref.read(convertProvider.notifier);
 
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          '视频格式转换',
+          AppStrings.tr('convert_title'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -31,16 +72,16 @@ class ConvertView extends GetView<ConvertController> {
         actions: [
           IconButton(
             icon: const Icon(Icons.folder_open_rounded),
-            onPressed: controller.openOutputFolder,
-            tooltip: '打开输出目录',
+            onPressed: notifier.openOutputFolder,
+            tooltip: AppStrings.tr('open_output_dir'),
           ),
         ],
       ),
       cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('视频格式转换'),
+        middle: Text(AppStrings.tr('convert_title')),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
-          onPressed: controller.openOutputFolder,
+          onPressed: notifier.openOutputFolder,
           child: const Icon(CupertinoIcons.folder, size: 22),
         ),
       ),
@@ -119,7 +160,6 @@ class ConvertView extends GetView<ConvertController> {
   Widget _buildSettingsCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -127,7 +167,7 @@ class ConvertView extends GetView<ConvertController> {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
@@ -152,7 +192,7 @@ class ConvertView extends GetView<ConvertController> {
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
-                '转码输出预设',
+                AppStrings.tr('convert_output_preset'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -163,23 +203,25 @@ class ConvertView extends GetView<ConvertController> {
 
           // 目标格式胶囊
           Text(
-            '目标格式',
+            AppStrings.tr('convert_target_format'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Obx(() {
+          Builder(builder: (context) {
+            final selectedFormat = ref.watch(convertProvider).selectedFormat;
+            final notifier = ref.read(convertProvider.notifier);
             return Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
-              children: controller.availableFormats.map((format) {
-                final isSelected = controller.selectedFormat.value == format;
+              children: ConvertNotifier.availableFormats.map((format) {
+                final isSelected = selectedFormat == format;
                 return _buildPresetChip(
                   context: context,
                   label: format.toUpperCase(),
                   isSelected: isSelected,
-                  onTap: () => controller.setFormat(format),
+                  onTap: () => notifier.setFormat(format),
                 );
               }).toList(),
             );
@@ -188,24 +230,28 @@ class ConvertView extends GetView<ConvertController> {
 
           // 目标分辨率胶囊
           Text(
-            '目标分辨率',
+            AppStrings.tr('convert_target_resolution'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Obx(() {
+          Builder(builder: (context) {
+            final selectedResolution =
+                ref.watch(convertProvider).selectedResolution;
+            final notifier = ref.read(convertProvider.notifier);
             return Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
-              children: controller.availableResolutions.map((resolution) {
-                final isSelected =
-                    controller.selectedResolution.value == resolution;
+              children: ConvertNotifier.availableResolutions.map((resolution) {
+                final isSelected = selectedResolution == resolution;
                 return _buildPresetChip(
                   context: context,
-                  label: resolution,
+                  label: resolution == '原画质'
+                      ? AppStrings.tr('convert_original_quality')
+                      : resolution,
                   isSelected: isSelected,
-                  onTap: () => controller.setResolution(resolution),
+                  onTap: () => notifier.setResolution(resolution),
                 );
               }).toList(),
             );
@@ -221,7 +267,6 @@ class ConvertView extends GetView<ConvertController> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -231,7 +276,7 @@ class ConvertView extends GetView<ConvertController> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primary.withValues(alpha: 0.14)
-              : (isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5)),
+              : context.appInputFill,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? AppColors.primary : context.appBorder,
@@ -253,7 +298,6 @@ class ConvertView extends GetView<ConvertController> {
   Widget _buildFileSelectorCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -261,7 +305,7 @@ class ConvertView extends GetView<ConvertController> {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
@@ -273,7 +317,7 @@ class ConvertView extends GetView<ConvertController> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '待处理文件',
+                AppStrings.tr('convert_pending_files'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -283,7 +327,7 @@ class ConvertView extends GetView<ConvertController> {
                 children: [
                   TextButton.icon(
                     icon: const Icon(Icons.download_done_rounded, size: 16),
-                    label: const Text('已下载', style: TextStyle(fontSize: 12)),
+                    label: Text(AppStrings.tr('convert_downloaded_tab'), style: const TextStyle(fontSize: 12)),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
@@ -291,11 +335,12 @@ class ConvertView extends GetView<ConvertController> {
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('添加视频', style: TextStyle(fontSize: 12)),
+                    label: Text(AppStrings.tr('convert_add_video'), style: const TextStyle(fontSize: 12)),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
-                    onPressed: controller.pickVideoFiles,
+                    onPressed: () =>
+                        ref.read(convertProvider.notifier).pickVideoFiles(),
                   ),
                 ],
               ),
@@ -303,10 +348,12 @@ class ConvertView extends GetView<ConvertController> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
-          Obx(() {
-            if (controller.selectedFiles.isEmpty) {
+          Builder(builder: (context) {
+            final selectedFiles = ref.watch(convertProvider).selectedFiles;
+            final notifier = ref.read(convertProvider.notifier);
+            if (selectedFiles.isEmpty) {
               return InkWell(
-                onTap: controller.pickVideoFiles,
+                onTap: notifier.pickVideoFiles,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 child: Container(
                   width: double.infinity,
@@ -329,14 +376,14 @@ class ConvertView extends GetView<ConvertController> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        '点击导入本地视频文件',
+                        AppStrings.tr('convert_import_hint'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '支持 MP4 / MKV / MOV / AVI 等主流格式',
+                        AppStrings.tr('convert_import_formats'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: AppColors.textSecondary,
                           fontSize: 11,
@@ -358,13 +405,13 @@ class ConvertView extends GetView<ConvertController> {
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
-                    itemCount: controller.selectedFiles.length,
+                    itemCount: selectedFiles.length,
                     separatorBuilder: (_, __) => Divider(
                       height: 1,
                       color: colorScheme.outlineVariant,
                     ),
                     itemBuilder: (context, index) {
-                      final file = controller.selectedFiles[index];
+                      final file = selectedFiles[index];
                       final fileName = file.path.split(Platform.pathSeparator).last;
 
                       return ListTile(
@@ -391,8 +438,8 @@ class ConvertView extends GetView<ConvertController> {
                         ),
                         trailing: IconButton(
                           icon: const Icon(Icons.close_rounded, size: 16),
-                          tooltip: '移除',
-                          onPressed: () => controller.removeFile(file),
+                          tooltip: AppStrings.tr('remove'),
+                          onPressed: () => notifier.removeFile(file),
                         ),
                       );
                     },
@@ -404,7 +451,7 @@ class ConvertView extends GetView<ConvertController> {
                   height: 40,
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: Text('转换全部 (${controller.selectedFiles.length}个文件)'),
+                    label: Text(AppStrings.tr('convert_all_count', params: {'count': '${selectedFiles.length}'})),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -412,7 +459,7 @@ class ConvertView extends GetView<ConvertController> {
                         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                       ),
                     ),
-                    onPressed: controller.convertAllVideos,
+                    onPressed: notifier.convertAllVideos,
                   ),
                 ),
               ],
@@ -427,7 +474,6 @@ class ConvertView extends GetView<ConvertController> {
   Widget _buildTaskListSection(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -435,7 +481,7 @@ class ConvertView extends GetView<ConvertController> {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
@@ -460,7 +506,7 @@ class ConvertView extends GetView<ConvertController> {
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
-                '转码任务队列',
+                AppStrings.tr('convert_queue_title'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -469,42 +515,47 @@ class ConvertView extends GetView<ConvertController> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          Obx(() {
-            if (controller.conversionTasks.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                alignment: Alignment.center,
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.task_alt_rounded,
-                      size: 40,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      '暂无正在进行的转换任务',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+          ListenableBuilder(
+            listenable: ref.read(videoConverterServiceProvider),
+            builder: (context, _) {
+              final conversionTasks =
+                  ref.read(convertProvider.notifier).conversionTasks;
+              if (conversionTasks.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  alignment: Alignment.center,
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.task_alt_rounded,
+                        size: 40,
+                        color: AppColors.textTertiary,
                       ),
-                    ),
-                  ],
-                ),
-              );
-            }
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        AppStrings.tr('convert_queue_empty'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
 
-            return ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: controller.conversionTasks.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final task = controller.conversionTasks[index];
-                return _buildTaskCard(context, task);
-              },
-            );
-          }),
+              return ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: conversionTasks.length,
+                separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (context, index) {
+                  final task = conversionTasks[index];
+                  return _buildTaskCard(context, task);
+                },
+              );
+            },
+          ),
         ],
       ),
     );
@@ -513,7 +564,6 @@ class ConvertView extends GetView<ConvertController> {
   Widget _buildTaskCard(BuildContext context, ConversionTask task) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     final fileName = task.sourceFilePath.split(Platform.pathSeparator).last;
     final statusColor = _getStatusColor(task.status);
@@ -522,10 +572,10 @@ class ConvertView extends GetView<ConvertController> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF101724) : const Color(0xFFF8FAFC),
+        color: context.appPanelCanvas,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
       ),
@@ -548,7 +598,7 @@ class ConvertView extends GetView<ConvertController> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '目标: ${task.format.toUpperCase()} • ${task.resolution}',
+                      AppStrings.tr('convert_target_meta', params: {'format': task.format.toUpperCase(), 'resolution': task.resolution}),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
                         fontSize: 11,
@@ -594,7 +644,7 @@ class ConvertView extends GetView<ConvertController> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  task.statusMessage ?? (task.status == ConversionStatus.pending ? '排队中...' : '转码加速中...'),
+                  task.statusMessage ?? (task.status == ConversionStatus.pending ? AppStrings.tr('convert_queuing') : AppStrings.tr('convert_transcoding')),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.textSecondary,
                     fontSize: 10,
@@ -620,58 +670,67 @@ class ConvertView extends GetView<ConvertController> {
               if (task.status == ConversionStatus.completed) ...[
                 TextButton.icon(
                   icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                  label: const Text('播放', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('play'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.success,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => controller.openFile(task.targetFilePath),
+                  onPressed: () => ref
+                      .read(convertProvider.notifier)
+                      .openFile(task.targetFilePath),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.save_alt_rounded, size: 16),
-                  label: const Text('导出', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('export'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.info,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => controller.exportFile(task.targetFilePath),
+                  onPressed: () => ref
+                      .read(convertProvider.notifier)
+                      .exportFile(task.targetFilePath),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
-                  label: const Text('定位', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('locate'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => controller.openFileLocation(task.targetFilePath),
+                  onPressed: () => ref
+                      .read(convertProvider.notifier)
+                      .openFileLocation(task.targetFilePath),
                 ),
               ],
               if (task.status == ConversionStatus.pending ||
                   task.status == ConversionStatus.converting)
                 TextButton.icon(
                   icon: const Icon(Icons.cancel_rounded, size: 16),
-                  label: const Text('取消', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('cancel'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.error,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => controller.cancelTask(task.id),
+                  onPressed: () =>
+                      ref.read(convertProvider.notifier).cancelTask(task.id),
                 ),
               if (task.status == ConversionStatus.failed)
                 TextButton.icon(
                   icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('重试', style: TextStyle(fontSize: 12)),
+                  label: Text(AppStrings.tr('retry'), style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => controller.retryTask(task),
+                  onPressed: () =>
+                      ref.read(convertProvider.notifier).retryTask(task),
                 ),
               IconButton(
-                tooltip: '删除',
+                tooltip: AppStrings.tr('delete'),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 color: AppColors.textSecondary,
-                onPressed: () => controller.deleteTask(task.id),
+                onPressed: () =>
+                    ref.read(convertProvider.notifier).deleteTask(task.id),
               ),
             ],
           ),
@@ -702,22 +761,23 @@ class ConvertView extends GetView<ConvertController> {
   String _getStatusText(ConversionStatus status) {
     switch (status) {
       case ConversionStatus.pending:
-        return '排队中';
+        return AppStrings.tr('convert_status_queuing');
       case ConversionStatus.converting:
-        return '转换中';
+        return AppStrings.tr('convert_status_converting');
       case ConversionStatus.completed:
-        return '已完成';
+        return AppStrings.tr('status_completed');
       case ConversionStatus.failed:
-        return '失败';
+        return AppStrings.tr('status_failed');
       case ConversionStatus.canceled:
-        return '已取消';
+        return AppStrings.tr('status_canceled');
     }
   }
 
   void _showDownloadedPicker(BuildContext context) {
-    final completed = controller.getCompletedDownloads();
+    final completed =
+        ref.read(convertProvider.notifier).getCompletedDownloads();
     if (completed.isEmpty) {
-      Utils.showSnackbar('提示', '暂无可导入的已完成下载视频');
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('convert_no_downloaded_videos'));
       return;
     }
 
@@ -735,7 +795,7 @@ class ConvertView extends GetView<ConvertController> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '从已下载视频导入',
+                  AppStrings.tr('convert_import_from_downloaded'),
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -760,7 +820,9 @@ class ConvertView extends GetView<ConvertController> {
                         ),
                         trailing: const Icon(Icons.add_circle_outline_rounded),
                         onTap: () {
-                          controller.addDownloadedFile(item.savePath!);
+                          ref
+                              .read(convertProvider.notifier)
+                              .addDownloadedFile(item.savePath!);
                           Navigator.of(ctx).pop();
                         },
                       );

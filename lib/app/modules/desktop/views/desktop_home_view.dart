@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import '../../../services/user_service.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
+import '../../../widgets/user_avatar.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 import 'desktop_auth_dialog.dart';
@@ -10,6 +12,7 @@ import 'desktop_compress_view.dart';
 import 'desktop_convert_view.dart';
 import 'desktop_download_view.dart';
 import 'desktop_setting_dialog.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 enum DesktopTabType {
   download,
@@ -18,21 +21,23 @@ enum DesktopTabType {
 }
 
 /// 桌面端主框架页面（完全兼容原生桌面端布局，对应用户截图）
-class DesktopHomeView extends StatefulWidget {
+class DesktopHomeView extends ConsumerStatefulWidget {
   const DesktopHomeView({super.key});
 
   @override
-  State<DesktopHomeView> createState() => _DesktopHomeViewState();
+  ConsumerState<DesktopHomeView> createState() => _DesktopHomeViewState();
 }
 
-class _DesktopHomeViewState extends State<DesktopHomeView> {
+class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   DesktopTabType _currentTab = DesktopTabType.download;
   late final PageController _pageController;
+  late final Future<PackageInfo> _packageInfoFuture;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
+    _packageInfoFuture = PackageInfo.fromPlatform();
   }
 
   @override
@@ -50,6 +55,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
     final isMac = Platform.isMacOS;
@@ -87,7 +93,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'app_name'.tr,
+                            AppStrings.tr('app_name'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -96,9 +102,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           ),
                           const SizedBox(width: 6),
                           FutureBuilder<PackageInfo>(
-                            future: PackageInfo.fromPlatform(),
+                            future: _packageInfoFuture,
                             builder: (context, snapshot) {
-                              final version = snapshot.data?.version ?? '1.1.0';
+                              final version = snapshot.data?.version ?? '1.2.0';
                               return Text(
                                 version,
                                 style: TextStyle(
@@ -134,7 +140,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                   ),
                                   onTap: () => _switchTab(DesktopTabType.download),
                                   child: Tooltip(
-                                    message: 'download'.tr,
+                                    message: AppStrings.tr('download'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -157,7 +163,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                 InkWell(
                                   onTap: () => _switchTab(DesktopTabType.convert),
                                   child: Tooltip(
-                                    message: 'convert'.tr,
+                                    message: AppStrings.tr('convert'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -183,7 +189,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                   ),
                                   onTap: () => _switchTab(DesktopTabType.compress),
                                   child: Tooltip(
-                                    message: 'compress'.tr,
+                                    message: AppStrings.tr('compress'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -215,78 +221,66 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // 用户登录 / 账号中心 按钮
-                        Obx(() {
-                          final userService = Get.find<UserService>();
-                          final isLoggedIn = userService.isLoggedIn.value;
-                          final user = userService.currentUser.value;
+                        ListenableBuilder(
+                          listenable: ref.read(userServiceProvider),
+                          builder: (context, _) {
+                            final userService = ref.read(userServiceProvider);
+                            final isLoggedIn = userService.isLoggedIn.value;
+                            final user = userService.currentUser.value;
 
-                          return Tooltip(
-                            message: isLoggedIn
-                                ? (user?.username ?? user?.email ?? 'account_settings'.tr)
-                                : 'login'.tr,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => DesktopAuthDialog.show(context),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  color: isLoggedIn
-                                      ? primaryColor.withOpacity(0.1)
-                                      : Colors.transparent,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isLoggedIn &&
-                                        user?.avatar != null &&
-                                        user!.avatar!.isNotEmpty &&
-                                        !user.avatar!.toLowerCase().contains('.svg'))
-                                      ClipOval(
-                                        child: Image.network(
-                                          user.avatar!,
-                                          width: 20,
-                                          height: 20,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Icon(
-                                            Icons.account_circle,
-                                            size: 20,
-                                            color: primaryColor,
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      Icon(
-                                        isLoggedIn ? Icons.account_circle : Icons.account_circle_outlined,
+                            return Tooltip(
+                              message: isLoggedIn
+                                  ? (user?.username ?? user?.email ?? AppStrings.tr('account_settings'))
+                                  : AppStrings.tr('login'),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => DesktopAuthDialog.show(context),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    color: isLoggedIn
+                                        ? primaryColor.withOpacity(0.1)
+                                        : Colors.transparent,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      UserAvatar(
+                                        avatarUrl: user?.avatar,
+                                        username: user?.username,
+                                        email: user?.email,
                                         size: 20,
-                                        color: isLoggedIn
-                                            ? primaryColor
-                                            : theme.colorScheme.onSurface.withOpacity(0.55),
+                                        isLoggedIn: isLoggedIn,
+                                        loggedOutColor: theme
+                                            .colorScheme.onSurface
+                                            .withOpacity(0.55),
                                       ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      isLoggedIn
-                                          ? (user?.username ?? 'user'.tr)
-                                          : 'login'.tr,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: isLoggedIn ? FontWeight.w600 : FontWeight.normal,
-                                        color: isLoggedIn
-                                            ? primaryColor
-                                            : theme.colorScheme.onSurface.withOpacity(0.7),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isLoggedIn
+                                            ? (user?.username ?? AppStrings.tr('user'))
+                                            : AppStrings.tr('login'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: isLoggedIn ? FontWeight.w600 : FontWeight.normal,
+                                          color: isLoggedIn
+                                              ? primaryColor
+                                              : theme.colorScheme.onSurface.withOpacity(0.7),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          },
+                        ),
                         const SizedBox(width: 4),
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
-                          tooltip: 'general_settings'.tr,
+                          tooltip: AppStrings.tr('general_settings'),
                           icon: Icon(
                             Icons.settings,
                             color: theme.colorScheme.onSurface.withOpacity(0.55),
@@ -296,7 +290,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
-                          tooltip: 'about_us'.tr,
+                          tooltip: AppStrings.tr('about_us'),
                           icon: Icon(
                             Icons.info_outline,
                             color: theme.colorScheme.onSurface.withOpacity(0.55),

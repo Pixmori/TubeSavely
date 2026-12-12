@@ -1,135 +1,113 @@
 import 'dart:async';
-import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
+
 import 'package:media_kit/media_kit.dart';
+
+import '../core/i18n/locale_provider.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart';
 import '../utils/logger.dart';
-import '../data/providers/api_provider.dart';
-import '../data/providers/storage_provider.dart';
-import '../data/repositories/download_repository.dart';
-import '../data/repositories/task_repository.dart';
-import '../data/repositories/user_repository.dart';
-import '../data/repositories/video_repository.dart';
-import '../data/repositories/video_converter_repository.dart';
-import '../data/repositories/video_player_repository.dart';
+import '../utils/system_proxy.dart';
 import 'theme_service.dart';
 import 'translation_service.dart';
-import 'video_parser_service.dart';
-import 'download_service.dart';
-import 'video_converter_service.dart';
-import 'video_compress_service.dart';
-import 'video_player_service.dart';
-import 'user_service.dart';
 
-final Completer<void> _servicesReadyCompleter = Completer<void>();
+Future<void>? _storageInitialization;
+Future<void>? _businessInitialization;
 
-/// 提供给 Splash 或其它页面的异步初始化就绪信号
-Future<void> get servicesReady => _servicesReadyCompleter.future;
+Future<void> get servicesReady => initAsyncServices();
 
-bool _isAsyncInitialized = false;
+Future<void> initializeStorage() {
+  return _storageInitialization ??= _initializeStorage().catchError(
+    (Object error, StackTrace stack) {
+      _storageInitialization = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
+}
 
-/// 阶段一：极速初始化核心基础服务（耗时 ~10-20ms，保障 runApp 瞬间执行）
+Future<void> _initializeStorage() async {
+  final storage = appProviderContainer.read(storageProvider);
+  await storage.init();
+  await storage.migrateLegacyGetStorageIfNeeded();
+  await ThemeService.to.init();
+  final savedLocale = TranslationService(storageProvider: storage).locale;
+  if (savedLocale != null) {
+    appProviderContainer.read(localeProvider.notifier).setLocale(savedLocale);
+  }
+}
+
+/// 阶段一：极速注册核心基础服务（0ms 同步，不阻塞 runApp，避免首帧黑屏）
 Future<void> initCoreServices() async {
-  Logger.i('正在初始化核心基础服务...');
-
-  // 1. 注册核心本地存储
-  Get.put(StorageProvider(), permanent: true);
-  await GetStorage.init();
-  Get.put(GetStorage(), permanent: true);
-
-  // 2. 注册网络 API 提供者
-  Get.put(ApiProvider(), permanent: true);
-
-  // 3. 初始化并注册主题服务
-  final themeService = await ThemeService().init();
-  Get.put(themeService, permanent: true);
-
-  // 4. 注册多语言翻译服务
-  Get.put(TranslationService(), permanent: true);
-
-  Logger.i('核心基础服务初始化完成');
+  Logger.i('正在注册核心基础服务...');
+  appProviderContainer.read(storageProvider);
+  appProviderContainer.read(apiProvider);
+  Logger.i('核心基础服务注册完成');
 }
 
 /// 阶段二：后台并行初始化所有重型服务与仓库（不阻塞首帧渲染）
 Future<void> initAsyncServices() async {
-  if (_isAsyncInitialized) return;
-  _isAsyncInitialized = true;
+  await initializeStorage();
+  await (_businessInitialization ??= _initializeBusinessServices());
+}
 
+Future<void> _initializeBusinessServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
-    const initTimeout = Duration(milliseconds: 1200);
+    await SystemProxy.initialize();
+    const initTimeout = Duration(seconds: 5);
 
     // 并行组 1：播放器与 MediaKit
     final mediaFuture = () async {
+      final videoPlayerService =
+          appProviderContainer.read(videoPlayerServiceProvider);
       try {
         MediaKit.ensureInitialized();
-        final videoPlayerService =
-            await VideoPlayerService().init().timeout(initTimeout);
-        Get.put(videoPlayerService, permanent: true);
+        await videoPlayerService.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('MediaKit / VideoPlayerService 初始化失败: $e');
-        if (!Get.isRegistered<VideoPlayerService>()) {
-          Get.put(VideoPlayerService(), permanent: true);
-        }
       }
     }();
 
-    // 并行组 2：视频解析、下载与格式转换（内部也并行，避免串行累加耗时）
+    // 并行组 2：视频解析、下载与格式转换
     final videoFuture = Future.wait([
       () async {
+        final service = appProviderContainer.read(videoParserServiceProvider);
         try {
-          final videoParserService =
-              await VideoParserService().init().timeout(initTimeout);
-          Get.put(videoParserService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoParserService 初始化失败: $e');
-          if (!Get.isRegistered<VideoParserService>()) {
-            Get.put(VideoParserService(), permanent: true);
-          }
         }
       }(),
       () async {
+        final service = appProviderContainer.read(downloadServiceProvider);
         try {
-          final downloadService =
-              await DownloadService().init().timeout(initTimeout);
-          Get.put(downloadService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('DownloadService 初始化失败: $e');
-          if (!Get.isRegistered<DownloadService>()) {
-            Get.put(DownloadService(), permanent: true);
-          }
         }
       }(),
       () async {
+        final service = appProviderContainer.read(videoConverterServiceProvider);
         try {
-          final videoConverterService =
-              await VideoConverterService().init().timeout(initTimeout);
-          Get.put(videoConverterService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoConverterService 初始化失败: $e');
-          if (!Get.isRegistered<VideoConverterService>()) {
-            Get.put(VideoConverterService(), permanent: true);
-          }
         }
       }(),
     ]);
 
-    Get.put(VideoCompressService(), permanent: true);
+    appProviderContainer.read(videoCompressServiceProvider);
 
     // 并行组 3：用户服务
     final userFuture = () async {
+      final service = appProviderContainer.read(userServiceProvider);
       try {
-        final userService = await UserService().init().timeout(initTimeout);
-        Get.put(userService, permanent: true);
+        await service.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('UserService 初始化失败: $e');
-        if (!Get.isRegistered<UserService>()) {
-          Get.put(UserService(), permanent: true);
-        }
       }
     }();
 
-    // 等待所有服务并行初始化完成
     await Future.wait([
       mediaFuture,
       videoFuture,
@@ -139,42 +117,13 @@ Future<void> initAsyncServices() async {
     Logger.i('所有后台业务服务已就绪');
   } catch (e) {
     Logger.e('后台服务初始化异常: $e');
-  } finally {
-    // 无论前面是否超时/异常，确保所有仓库均已注册再放行首页
-    if (!Get.isRegistered<UserRepository>()) {
-      Get.put(UserRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<VideoRepository>()) {
-      Get.put(VideoRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<DownloadRepository>()) {
-      Get.put(DownloadRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<VideoConverterRepository>()) {
-      Get.put(VideoConverterRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<VideoPlayerRepository>()) {
-      Get.put(VideoPlayerRepository(), permanent: true);
-    }
-    if (!Get.isRegistered<TaskRepository>()) {
-      Get.put(TaskRepository(), permanent: true);
-    }
-
-    if (!_servicesReadyCompleter.isCompleted) {
-      _servicesReadyCompleter.complete();
-    }
   }
 }
 
-/// 统一入口：移动端非阻塞快速启动，桌面端等待就绪
+/// 统一入口：全端非阻塞快速启动，立即呈现启动页后再在后台并行加载服务
 Future<void> initServices() async {
   await initCoreServices();
-
-  if (GetPlatform.isMobile) {
-    // 移动端：后台并行加载，让 runApp 毫秒级展示
-    unawaited(initAsyncServices());
-  } else {
-    // 桌面端：在展示主窗口前加载完毕
-    await initAsyncServices();
-  }
+  unawaited(initAsyncServices().catchError((Object error) {
+    Logger.e('本地存储初始化失败: $error');
+  }));
 }

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
+import '../../../core/utils/app_validators.dart';
 import '../../../data/models/user_model.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/utils.dart';
+import '../../../widgets/user_avatar.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端登录 / 注册 / 用户中心 对话框
-class DesktopAuthDialog extends StatefulWidget {
+class DesktopAuthDialog extends ConsumerStatefulWidget {
   const DesktopAuthDialog({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -21,15 +26,17 @@ class DesktopAuthDialog extends StatefulWidget {
   }
 
   @override
-  State<DesktopAuthDialog> createState() => _DesktopAuthDialogState();
+  ConsumerState<DesktopAuthDialog> createState() => _DesktopAuthDialogState();
 }
 
-class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
-  final UserService _userService = Get.find<UserService>();
+class _DesktopAuthDialogState extends ConsumerState<DesktopAuthDialog> {
+  late final UserService _userService = ref.read(userServiceProvider);
 
   bool _isRegisterMode = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
+
+  bool get _isCurrentDialog => mounted && ModalRoute.of(context)?.isCurrent == true;
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -47,26 +54,29 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || !GetUtils.isEmail(email)) {
-      Utils.showSnackbar('error'.tr, 'email_invalid'.tr);
+    if (email.isEmpty || !AppValidators.isEmail(email)) {
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('email_invalid'));
       return;
     }
     if (password.length < 6) {
-      Utils.showSnackbar('error'.tr, 'password_min_length'.tr);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('password_min_length'));
       return;
     }
 
     setState(() => _isLoading = true);
     try {
       final res = await _userService.login(email, password);
+      if (!_isCurrentDialog) return;
       if (res['success'] == true) {
-        Utils.showSnackbar('success'.tr, 'login_success'.tr);
-        if (mounted) Navigator.of(context).pop();
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('login_success'));
+        Navigator.of(context).pop();
       } else {
-        Utils.showSnackbar('error'.tr, res['message'] ?? 'login_failed'.tr, isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), res['message'] ?? AppStrings.tr('login_failed'), isError: true);
       }
     } catch (e) {
-      Utils.showSnackbar('error'.tr, 'login_failed'.tr, isError: true);
+      if (_isCurrentDialog) {
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('login_failed'), isError: true);
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -77,30 +87,33 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
     final password = _passwordController.text;
     final name = _nameController.text.trim();
 
-    if (email.isEmpty || !GetUtils.isEmail(email)) {
-      Utils.showSnackbar('error'.tr, 'email_invalid'.tr);
+    if (email.isEmpty || !AppValidators.isEmail(email)) {
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('email_invalid'));
       return;
     }
     if (password.length < 6) {
-      Utils.showSnackbar('error'.tr, 'password_min_length'.tr);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('password_min_length'));
       return;
     }
     if (name.isEmpty) {
-      Utils.showSnackbar('error'.tr, 'please_enter_username'.tr);
+      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('please_enter_username'));
       return;
     }
 
     setState(() => _isLoading = true);
     try {
       final res = await _userService.register(email, password, name);
+      if (!_isCurrentDialog) return;
       if (res['success'] == true) {
-        Utils.showSnackbar('success'.tr, 'register_success'.tr);
-        if (mounted) Navigator.of(context).pop();
+        Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('register_success'));
+        Navigator.of(context).pop();
       } else {
-        Utils.showSnackbar('error'.tr, res['message'] ?? 'register_failed'.tr, isError: true);
+        Utils.showSnackbar(AppStrings.tr('error'), res['message'] ?? AppStrings.tr('register_failed'), isError: true);
       }
     } catch (e) {
-      Utils.showSnackbar('error'.tr, 'register_failed'.tr, isError: true);
+      if (_isCurrentDialog) {
+        Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('register_failed'), isError: true);
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -108,16 +121,20 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final isLoggedIn = _userService.isLoggedIn.value;
-      final user = _userService.currentUser.value;
+    ref.watch(localeProvider);
+    return ListenableBuilder(
+      listenable: _userService,
+      builder: (context, _) {
+        final isLoggedIn = _userService.isLoggedIn.value;
+        final user = _userService.currentUser.value;
 
-      if (isLoggedIn && user != null) {
-        return _buildUserProfileView(context, user);
-      } else {
-        return _buildLoginForm(context);
-      }
-    });
+        if (isLoggedIn && user != null) {
+          return _buildUserProfileView(context, user);
+        } else {
+          return _buildLoginForm(context);
+        }
+      },
+    );
   }
 
   Widget _buildUserProfileView(BuildContext context, UserModel user) {
@@ -129,23 +146,15 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 36,
-            backgroundColor: primaryColor.withOpacity(0.12),
-            backgroundImage: (user.avatar != null &&
-                    user.avatar!.isNotEmpty &&
-                    !user.avatar!.toLowerCase().contains('.svg'))
-                ? NetworkImage(user.avatar!)
-                : null,
-            child: (user.avatar == null ||
-                    user.avatar!.isEmpty ||
-                    user.avatar!.toLowerCase().contains('.svg'))
-                ? Icon(Icons.person, size: 36, color: primaryColor)
-                : null,
+          UserAvatar(
+            avatarUrl: user.avatar,
+            username: user.username,
+            email: user.email,
+            size: 72,
           ),
           const SizedBox(height: 12),
           Text(
-            user.username ?? user.email ?? 'user'.tr,
+            user.username ?? user.email ?? AppStrings.tr('user'),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           if (user.email != null && user.username != null) ...[
@@ -172,7 +181,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '已登录 · 免费开放',
+                  AppStrings.tr('auth_free_open_badge'),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
@@ -181,7 +190,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '视频解析与下载功能已全部免费开放，下载记录将与当前账号关联。',
+                  AppStrings.tr('auth_free_open_desc'),
                   style: TextStyle(
                     fontSize: 12,
                     color: theme.colorScheme.onSurface.withOpacity(0.65),
@@ -202,11 +211,11 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
               ),
               onPressed: () async {
                 await _userService.logout();
-                Utils.showSnackbar('success'.tr, 'logout_success'.tr);
+                Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('logout_success'));
                 if (mounted) Navigator.of(context).pop();
               },
               child: Text(
-                'logout'.tr,
+                AppStrings.tr('logout'),
                 style: const TextStyle(color: Colors.red, fontSize: 14),
               ),
             ),
@@ -233,7 +242,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
               Image.asset('assets/images/ic_logo.png', width: 28, height: 28),
               const SizedBox(width: 8),
               Text(
-                _isRegisterMode ? 'register'.tr : 'login'.tr,
+                _isRegisterMode ? AppStrings.tr('register') : AppStrings.tr('login'),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ],
@@ -244,7 +253,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
             TextField(
               controller: _nameController,
               decoration: InputDecoration(
-                labelText: 'username'.tr,
+                labelText: AppStrings.tr('username'),
                 prefixIcon: const Icon(Icons.person_outline, size: 20),
                 isDense: true,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -257,7 +266,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
-              labelText: 'email'.tr,
+              labelText: AppStrings.tr('email'),
               prefixIcon: const Icon(Icons.email_outlined, size: 20),
               isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -269,7 +278,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
             controller: _passwordController,
             obscureText: _obscurePassword,
             decoration: InputDecoration(
-              labelText: 'password'.tr,
+              labelText: AppStrings.tr('password'),
               prefixIcon: const Icon(Icons.lock_outline, size: 20),
               suffixIcon: IconButton(
                 icon: Icon(
@@ -303,7 +312,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
                   : Text(
-                      _isRegisterMode ? 'register_button'.tr : 'login_button'.tr,
+                      _isRegisterMode ? AppStrings.tr('register_button') : AppStrings.tr('login_button'),
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                     ),
             ),
@@ -314,7 +323,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                _isRegisterMode ? 'already_have_account'.tr : 'dont_have_account'.tr,
+                _isRegisterMode ? AppStrings.tr('already_have_account') : AppStrings.tr('dont_have_account'),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -332,7 +341,7 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
                   });
                 },
                 child: Text(
-                  _isRegisterMode ? 'login_now'.tr : 'register_now'.tr,
+                  _isRegisterMode ? AppStrings.tr('login_now') : AppStrings.tr('register_now'),
                   style: TextStyle(fontSize: 12, color: primaryColor),
                 ),
               ),

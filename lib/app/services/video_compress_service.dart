@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../core/i18n/app_strings.dart';
 import '../data/models/video_compress_model.dart';
 import '../utils/logger.dart';
 import '../widgets/ffmpeg_install_dialog.dart';
@@ -14,7 +14,7 @@ import 'video_processing/ffmpeg_command_builder.dart';
 import 'video_processing/ffmpeg_installer_service.dart';
 
 /// 视频压缩核心服务
-class VideoCompressService extends GetxService {
+class VideoCompressService {
   String? _ffmpegPath;
   String? _ffprobePath;
   bool _isInitialized = false;
@@ -29,9 +29,11 @@ class VideoCompressService extends GetxService {
 
   bool get isAvailable => _isMobile ? _isInitialized : _ffmpegPath != null;
 
-  @override
+  VideoCompressService() {
+    initEnvironment();
+  }
+
   void onInit() {
-    super.onInit();
     initEnvironment();
   }
 
@@ -67,10 +69,7 @@ class VideoCompressService extends GetxService {
       return true;
     }
 
-    final result = await Get.dialog<bool>(
-      const FFmpegInstallDialog(),
-      barrierDismissible: false,
-    );
+    final result = await FFmpegInstallDialog.show();
 
     if (result == true) {
       _isInitialized = false;
@@ -188,14 +187,16 @@ class VideoCompressService extends GetxService {
       if (!ready || _ffmpegPath == null) {
         final installed = await promptInstallFFmpeg();
         if (!installed || _ffmpegPath == null) {
-          throw Exception('系统未检测到 FFmpeg 工具，需要安装后才能进行视频压缩。');
+          throw Exception(AppStrings.tr('ffmpeg_not_found_compress'));
         }
       }
     }
 
     final sourceFile = File(task.sourcePath);
     if (!await sourceFile.exists()) {
-      throw Exception('源视频文件不存在: ${task.sourcePath}');
+      throw Exception(
+        AppStrings.tr('compress_source_not_found', params: {'path': task.sourcePath}),
+      );
     }
 
     // 确保输出目录存在
@@ -261,7 +262,9 @@ class VideoCompressService extends GetxService {
           if (remainingSeconds > 0) {
             final remMin = (remainingSeconds / 60).floor();
             final remSec = (remainingSeconds % 60).round();
-            etaStr = remMin > 0 ? '$remMin分$remSec秒' : '$remSec秒';
+            etaStr = remMin > 0
+                ? AppStrings.tr('eta_min_sec', params: {'min': '$remMin', 'sec': '$remSec'})
+                : AppStrings.tr('eta_sec', params: {'sec': '$remSec'});
           }
         }
 
@@ -273,7 +276,9 @@ class VideoCompressService extends GetxService {
     _runningProcesses.remove(task.id);
 
     if (exitCode != 0) {
-      throw Exception('FFmpeg 压缩异常终止 (退出码: $exitCode)');
+      throw Exception(
+        AppStrings.tr('ffmpeg_compress_failed', params: {'code': '$exitCode'}),
+      );
     }
 
     if (await targetFile.exists()) {
@@ -306,7 +311,12 @@ class VideoCompressService extends GetxService {
           }
         } else {
           completer.completeError(
-            Exception('FFmpeg 压缩异常终止 (退出码: ${rc?.getValue()})'),
+            Exception(
+              AppStrings.tr(
+                'ffmpeg_compress_failed',
+                params: {'code': '${rc?.getValue()}'},
+              ),
+            ),
           );
         }
       },
@@ -325,7 +335,9 @@ class VideoCompressService extends GetxService {
             if (rem > 0) {
               final m = (rem / 60).floor();
               final s = (rem % 60).round();
-              etaStr = m > 0 ? '$m分$s秒' : '$s秒';
+              etaStr = m > 0
+                  ? AppStrings.tr('eta_min_sec', params: {'min': '$m', 'sec': '$s'})
+                  : AppStrings.tr('eta_sec', params: {'sec': '$s'});
             }
           }
           onProgress(progress, speedStr, etaStr);

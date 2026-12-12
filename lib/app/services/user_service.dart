@@ -1,4 +1,7 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import '../core/i18n/app_strings.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/models/user_model.dart';
 import '../data/providers/api_provider.dart';
 import '../data/providers/storage_provider.dart';
@@ -7,20 +10,31 @@ import '../utils/logger.dart';
 /// 用户服务
 ///
 /// 负责管理用户登录、注册、信息获取等功能
-class UserService extends GetxService {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+class UserService with ChangeNotifier {
+  final ApiProvider _apiProvider;
+  final StorageProvider _storageProvider;
+
+  UserService({
+    ApiProvider? apiProvider,
+    StorageProvider? storageProvider,
+  })  : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider) {
+    currentUser.addListener(notifyListeners);
+    isLoggedIn.addListener(notifyListeners);
+  }
 
   // 当前用户
-  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
+  final ValueNotifier<UserModel?> currentUser = ValueNotifier<UserModel?>(null);
 
   // 登录状态
-  final RxBool isLoggedIn = false.obs;
+  final ValueNotifier<bool> isLoggedIn = ValueNotifier<bool>(false);
 
   Future<void> _clearUnauthorizedSession() async {
-    await _storageProvider.clearUserData();
     isLoggedIn.value = false;
     currentUser.value = null;
+    notifyListeners();
   }
 
   /// 初始化服务
@@ -38,6 +52,7 @@ class UserService extends GetxService {
     if (cachedUser != null) {
       currentUser.value = cachedUser;
     }
+    notifyListeners();
 
     // 有本地 token 时主动向服务器校验一次；401 会走统一会话清理。
     if (isLoggedIn.value) {
@@ -68,8 +83,7 @@ class UserService extends GetxService {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -102,7 +116,7 @@ class UserService extends GetxService {
       Logger.e('Login error: $e');
       return {
         'success': false,
-        'message': '登录失败: $e',
+        'message': AppStrings.tr('auth_login_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -131,8 +145,7 @@ class UserService extends GetxService {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -165,7 +178,7 @@ class UserService extends GetxService {
       Logger.e('Register error: $e');
       return {
         'success': false,
-        'message': '注册失败: $e',
+        'message': AppStrings.tr('auth_register_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -220,8 +233,7 @@ class UserService extends GetxService {
       Logger.d('User logout');
 
       // 清除本地存储的用户数据
-      await _storageProvider.clearUserData();
-      _apiProvider.setAuthToken(null);
+      await _apiProvider.clearAuthSession();
 
       // 更新状态
       isLoggedIn.value = false;
@@ -306,7 +318,7 @@ class UserService extends GetxService {
       Logger.e('Send reset password email error: $e');
       return {
         'success': false,
-        'message': '发送重置密码邮件失败: $e',
+        'message': AppStrings.tr('auth_reset_email_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -345,8 +357,7 @@ class UserService extends GetxService {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -379,7 +390,7 @@ class UserService extends GetxService {
       Logger.e('Login with Apple error: $e');
       return {
         'success': false,
-        'message': 'Apple登录失败: $e',
+        'message': AppStrings.tr('auth_apple_error', params: {'error': '$e'}),
         'code': 500,
       };
     }
@@ -418,8 +429,7 @@ class UserService extends GetxService {
         final token = apiResponse.data!['access_token'];
         if (token != null) {
           Logger.d('Saving authentication token');
-          await _storageProvider.saveUserToken(token);
-          _apiProvider.setAuthToken(token);
+          await _apiProvider.saveAuthToken(token);
           isLoggedIn.value = true;
 
           // 如果响应中包含用户信息，直接使用
@@ -452,7 +462,7 @@ class UserService extends GetxService {
       Logger.e('Login with Google error: $e');
       return {
         'success': false,
-        'message': 'Google登录失败: $e',
+        'message': AppStrings.tr('auth_google_error', params: {'error': '$e'}),
         'code': 500,
       };
     }

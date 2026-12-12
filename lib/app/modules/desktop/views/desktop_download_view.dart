@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -5,123 +6,61 @@ import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/media_download_request.dart';
 import '../../../utils/logger.dart';
+import '../../../utils/system_proxy.dart';
 import '../../../utils/utils.dart';
+import '../widgets/desktop_dropdown.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class DesktopDownloadItem {
   final VideoModel video;
+  String selectedQuality;
+  String selectedFormat;
   double progress;
   String statusText;
   bool isDownloading;
+  bool isFailed;
   String? localPath;
 
   DesktopDownloadItem({
     required this.video,
+    String? selectedQuality,
+    String? selectedFormat,
     this.progress = 0.0,
     this.statusText = '',
     this.isDownloading = false,
+    this.isFailed = false,
     this.localPath,
-  });
-}
+  })  : selectedQuality = selectedQuality ??
+            (video.qualities.isNotEmpty
+                ? video.qualities.first.label
+                : 'Original'),
+        selectedFormat = selectedFormat ??
+            (video.formats.isNotEmpty
+                ? video.formats.first.label.toUpperCase()
+                : 'MP4');
 
-/// 桌面端专属下载主页面（完全兼容原生桌面端布局）
-class DesktopDownloadView extends StatefulWidget {
-  const DesktopDownloadView({super.key});
-
-  @override
-  State<DesktopDownloadView> createState() => _DesktopDownloadViewState();
-}
-
-class _DesktopDownloadViewState extends State<DesktopDownloadView>
-    with AutomaticKeepAliveClientMixin {
-  final StorageProvider _storage = Get.find<StorageProvider>();
-  final VideoRepository _videoRepository = Get.find<VideoRepository>();
-
-  final List<DesktopDownloadItem> _items = [];
-  bool _isParsing = false;
-
-  @override
-  bool get wantKeepAlive => true;
-
-  Future<void> _pasteAndParseLink() async {
-    try {
-      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-      final text = clipboardData?.text?.trim() ?? '';
-
-      if (text.isEmpty) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_empty'.tr);
-        return;
-      }
-
-      String url = text;
-      final urlReg = RegExp(r'https?://[^\s\u4e00-\u9fa5]+');
-      final match = urlReg.firstMatch(text);
-      if (match != null) {
-        url = match.group(0)!;
-      } else if (!text.startsWith('http://') && !text.startsWith('https://')) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_invalid'.tr);
-        return;
-      }
-
-      if (_items.any((item) => item.video.url == url)) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_exists'.tr);
-        return;
-      }
-
-      setState(() {
-        _isParsing = true;
-      });
-
-      // 优先调用 VideoRepository 进行解析（本地解析器优先，后端 API 回退）
-      final video = await _videoRepository.parseVideo(url).timeout(
-            const Duration(seconds: 150),
-            onTimeout: () => null,
-          );
-
-      if (video != null) {
-        setState(() {
-          _items.add(DesktopDownloadItem(
-            video: video,
-            statusText: '0.0%',
-          ));
-        });
-      } else {
-        // 本地降级：直接以 URL 作为单任务加入列表
-        final rawTitle = url.split('?').first.split('/').last.trim();
-        final fallbackTitle = rawTitle.isNotEmpty
-            ? rawTitle
-            : 'Video_${DateTime.now().millisecondsSinceEpoch}';
-        setState(() {
-          _items.add(DesktopDownloadItem(
-            video: VideoModel(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              title: fallbackTitle,
-              url: url,
-            ),
-            statusText: '0.0%',
-          ));
-        });
-      }
-    } catch (e) {
-      Logger.e('Error parsing link: $e');
-      Utils.showSnackbar('error'.tr, 'toast_link_invalid'.tr);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isParsing = false;
-        });
-      }
-    }
+  String get downloadFileName {
+    final title = video.title.trim().replaceFirst(
+      RegExp(r'\.(mp4|m4v|mov|mkv|webm|avi|flv|m3u8|mp3|m4a|aac|wav|flac|ogg|ts)$',
+          caseSensitive: false),
+      '',
+    );
+    final ext = selectedFormat.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final safeExt = ext.isEmpty ? 'mp4' : ext;
+    return '${_sanitizeFileName(title)}_${_sanitizeFileName(selectedQuality)}.$safeExt';
   }
 
-  String _sanitizeFileName(String name) {
+  static String _sanitizeFileName(String name) {
     String clean = name
         .replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]+'), '_')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -134,13 +73,201 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         : clean;
   }
 
+  List<String> get availableQualities {
+    final labels = video.qualities
+        .map((q) => q.label.trim())
+        .where((l) => l.isNotEmpty)
+        .toSet()
+        .toList();
+    return labels.isNotEmpty ? labels : const ['Original'];
+  }
+
+  List<String> get availableFormats {
+    final labels = video.formats
+        .map((f) => f.label.trim().toUpperCase())
+        .where((l) => l.isNotEmpty)
+        .toSet()
+        .toList();
+    return labels.isNotEmpty ? labels : const ['MP4'];
+  }
+
+  VideoFormat? get matchedFormat {
+    if (video.formats.isEmpty) return null;
+    final normFormat = selectedFormat.toLowerCase();
+    var candidates = video.formats
+        .where((f) => f.url.isNotEmpty && f.label.toLowerCase() == normFormat)
+        .toList();
+    if (candidates.isEmpty) {
+      candidates = video.formats.where((f) => f.url.isNotEmpty).toList();
+    }
+    if (candidates.isEmpty) return null;
+    final normQuality = selectedQuality.toLowerCase();
+    for (final c in candidates) {
+      final h = c.height ?? 0;
+      final w = c.width ?? 0;
+      final size = w > 0 && h > w ? w : h;
+      if (normQuality == '${size}p') return c;
+    }
+    return candidates.first;
+  }
+}
+
+/// 桌面端专属下载主页面（完全兼容原生桌面端布局）
+class DesktopDownloadView extends ConsumerStatefulWidget {
+  const DesktopDownloadView({super.key});
+
+  @override
+  ConsumerState<DesktopDownloadView> createState() =>
+      _DesktopDownloadViewState();
+}
+
+class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
+    with AutomaticKeepAliveClientMixin {
+  late final StorageProvider _storage = ref.read(storageProvider);
+  late final VideoRepository _videoRepository =
+      ref.read(videoRepositoryProvider);
+
+  final List<DesktopDownloadItem> _items = [];
+  final TextEditingController _urlController = TextEditingController();
+  bool _isParsing = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pasteAndParseLink() async {
+    final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = clipboardData?.text?.trim() ?? '';
+    await _parseAndAddUrl(text);
+  }
+
+  Future<void> _submitInputUrl() async {
+    final text = _urlController.text.trim();
+    if (text.isEmpty || _isParsing) return;
+    final added = await _parseAndAddUrl(text, autoStart: true);
+    if (added && mounted) {
+      _urlController.clear();
+    }
+  }
+
+  Future<bool> _parseAndAddUrl(String rawText, {bool autoStart = false}) async {
+    try {
+      final text = rawText.trim();
+
+      if (text.isEmpty) {
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_empty'));
+        return false;
+      }
+
+      String url = text;
+      final urlReg = RegExp(r'https?://[^\s\u4e00-\u9fa5]+');
+      final match = urlReg.firstMatch(text);
+      if (match != null) {
+        url = match.group(0)!;
+      } else if (!text.startsWith('http://') && !text.startsWith('https://')) {
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_invalid'));
+        return false;
+      }
+
+      if (_items.any((item) => item.video.url == url)) {
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_exists'));
+        return false;
+      }
+
+      setState(() {
+        _isParsing = true;
+      });
+
+      // 优先调用 VideoRepository 进行解析（本地解析器优先，后端 API 回退）
+      final video = await _videoRepository.parseVideo(url).timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => null,
+          );
+
+      late final DesktopDownloadItem addedItem;
+      if (video != null) {
+        addedItem = DesktopDownloadItem(
+          video: video,
+          selectedQuality:
+              _storage.resolvePreferredQuality(video, fallback: 'Original'),
+          selectedFormat: _storage
+              .resolvePreferredFormat(video, fallback: 'MP4')
+              .toUpperCase(),
+          statusText: '0%',
+        );
+      } else {
+        // 本地降级：直接以 URL 作为单任务加入列表
+        final rawTitle = url.split('?').first.split('/').last.trim();
+        final fallbackTitle = rawTitle.isNotEmpty
+            ? rawTitle
+            : 'Video_${DateTime.now().millisecondsSinceEpoch}';
+        addedItem = DesktopDownloadItem(
+          video: VideoModel(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            title: fallbackTitle,
+            url: url,
+          ),
+          statusText: '0%',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _items.add(addedItem);
+        });
+        if (autoStart) {
+          unawaited(_startDownload(addedItem));
+        }
+      }
+      return true;
+    } catch (e) {
+      Logger.e('Error parsing link: $e');
+      final msg = e is StateError ? e.message.toString() : AppStrings.tr('toast_link_invalid');
+      Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isParsing = false;
+        });
+      }
+    }
+  }
+
+  String _formatSpeed(double bytesPerSec) {
+    if (bytesPerSec >= 1024 * 1024) {
+      return '${(bytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    }
+    if (bytesPerSec >= 1024) {
+      return '${(bytesPerSec / 1024).toStringAsFixed(0)} KB/s';
+    }
+    return '${bytesPerSec.toStringAsFixed(0)} B/s';
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes <= 0) return '';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
   Future<void> _downloadViaHttp(
       String downloadUrl, String targetPath, DesktopDownloadItem item,
       {MediaDownloadRequest? mediaRequest}) async {
     final client = http.Client();
+    IOSink? sink;
     try {
-      final request = http.Request(mediaRequest?.method ?? 'GET',
-          Uri.parse(mediaRequest?.url ?? downloadUrl));
+      final resolvedUrl =
+          downloadUrl.isNotEmpty ? downloadUrl : (mediaRequest?.url ?? '');
+      final request =
+          http.Request(mediaRequest?.method ?? 'GET', Uri.parse(resolvedUrl));
       request.headers['User-Agent'] =
           'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
       if (mediaRequest != null) {
@@ -150,7 +277,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       }
       final response = await client
           .send(request)
-          .timeout(const Duration(seconds: 45));
+          .timeout(Duration(seconds: mediaRequest?.method == 'POST' ? 180 : 45));
 
       if (response.statusCode >= 400) {
         var message = 'HTTP ${response.statusCode}';
@@ -163,14 +290,25 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       }
 
       final contentType = response.headers['content-type'] ?? '';
-      if (contentType.contains('text/') || contentType.contains('json')) {
-        throw Exception('URL returned HTML webpage, not a direct media file');
+      if (contentType.contains('json')) {
+        String message = AppStrings.tr('dl_failed_retry');
+        try {
+          final body = jsonDecode(await response.stream.bytesToString());
+          if (body is Map) {
+            message = (body['msg'] ?? body['detail'] ?? message).toString();
+          }
+        } catch (_) {}
+        throw StateError(message);
+      }
+      if (contentType.contains('text/')) {
+        throw StateError(AppStrings.tr('dl_html_content_error'));
       }
 
       final total = response.contentLength ?? 0;
       int received = 0;
+      int lastReceived = 0;
       final file = File(targetPath);
-      final sink = file.openWrite();
+      sink = file.openWrite();
       DateTime lastUpdate = DateTime.now();
 
       await for (final chunk in response.stream.timeout(
@@ -179,16 +317,22 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         sink.add(chunk);
         received += chunk.length;
         final now = DateTime.now();
-        if (now.difference(lastUpdate).inMilliseconds >= 250) {
+        final elapsedMs = now.difference(lastUpdate).inMilliseconds;
+        if (elapsedMs >= 400) {
+          final deltaBytes = received - lastReceived;
+          final bytesPerSec =
+              elapsedMs > 0 ? (deltaBytes * 1000 / elapsedMs) : 0.0;
           lastUpdate = now;
+          lastReceived = received;
+          final speedText = _formatSpeed(bytesPerSec);
           if (mounted) {
             setState(() {
               if (total > 0) {
                 item.progress = (received / total).clamp(0.0, 1.0);
-                item.statusText = '${(item.progress * 100).toStringAsFixed(1)}%';
+                item.statusText = speedText;
               } else {
                 final mb = (received / (1024 * 1024)).toStringAsFixed(1);
-                item.statusText = '$mb MB';
+                item.statusText = '$mb MB · $speedText';
               }
             });
           }
@@ -197,24 +341,32 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
 
       await sink.flush();
       await sink.close();
+      sink = null;
       if (received == 0) throw StateError('The downloaded media file is empty');
 
       if (mounted) {
         setState(() {
           item.isDownloading = false;
           item.progress = 1.0;
-          item.statusText = 'status_complete'.tr;
+          item.statusText = _formatFileSize(received);
           item.localPath = targetPath;
         });
       }
     } catch (e) {
-      // 如果下载失败或下载了无效文件，删除半成品/无效文件
+      // 先释放文件句柄再删除半成品（Windows 下未关闭句柄会导致删除失败）
+      try {
+        await sink?.close();
+      } catch (_) {}
+      sink = null;
       try {
         final f = File(targetPath);
         if (await f.exists()) await f.delete();
       } catch (_) {}
       rethrow;
     } finally {
+      try {
+        await sink?.close();
+      } catch (_) {}
       client.close();
     }
   }
@@ -222,30 +374,43 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   Future<void> _startDownload(DesktopDownloadItem item) async {
     if (item.isDownloading) return;
 
-    var saveDir = _storage.getDownloadPath();
+    var saveDir = _storage.getDownloadPath().trim();
     if (saveDir.isEmpty) {
       final docs = await getApplicationDocumentsDirectory();
       saveDir = '${docs.path}${Platform.pathSeparator}downloads';
       await _storage.setDownloadPath(saveDir);
+    }
+    saveDir = saveDir.replaceAll(RegExp(r'[/\\]+$'), '');
+    if (saveDir.endsWith(':')) {
+      saveDir = '$saveDir${Platform.pathSeparator}';
     }
     final dir = Directory(saveDir);
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
 
-    final cleanTitle = _sanitizeFileName(item.video.title);
-    final targetPath = '$saveDir${Platform.pathSeparator}$cleanTitle.mp4';
+    final fileName = item.downloadFileName;
+    final safeExt = fileName.split('.').last;
+    final separator = saveDir.endsWith(Platform.pathSeparator) ? '' : Platform.pathSeparator;
+    final targetPath = '$saveDir$separator$fileName';
+    Logger.i('Desktop download targetPath: $targetPath');
 
     setState(() {
       item.isDownloading = true;
+      item.isFailed = false;
       item.progress = 0.0;
-      item.statusText = 'downloading'.tr;
+      item.statusText = AppStrings.tr('downloading');
       item.localPath = targetPath;
     });
 
     final token = await _storage.getUserToken();
-    final mediaRequest =
-        MediaDownloadRequest.forVideo(item.video, token, format: 'mp4');
+    final mediaRequest = MediaDownloadRequest.forVideo(
+      item.video,
+      token,
+      quality: item.selectedQuality,
+      format: item.selectedFormat,
+      includeAudio: _storage.getMergeAudio(),
+    );
 
     try {
       String downloadUrl = mediaRequest.url;
@@ -257,22 +422,35 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       }
 
       if (downloadUrl.isEmpty || !downloadUrl.startsWith('http')) {
-        throw StateError('未获取到有效的视频直链，请重新解析后重试');
+        throw StateError(AppStrings.tr('dl_no_valid_url'));
       }
 
-      if (downloadUrl.toLowerCase().contains('.m3u8')) {
-        final session = await FFmpegKit.execute(
-          '-y -i "$downloadUrl" -c copy "$targetPath"',
-        );
+      if (mediaRequest.method == 'GET' &&
+          downloadUrl.toLowerCase().contains('.m3u8')) {
+        await SystemProxy.refresh();
+        final ffmpegArgs = <String>[
+          '-y',
+          if (SystemProxy.httpProxyUrl != null) ...[
+            '-http_proxy',
+            SystemProxy.httpProxyUrl!,
+          ],
+          '-i',
+          downloadUrl,
+          '-c',
+          'copy',
+          targetPath,
+        ];
+        final session = await FFmpegKit.executeWithArguments(ffmpegArgs);
         final rc = await session.getReturnCode();
         if (!ReturnCode.isSuccess(rc) || !await File(targetPath).exists()) {
-          throw StateError('HLS 流下载失败');
+          throw StateError(AppStrings.tr('dl_hls_failed'));
         }
+        final savedBytes = await File(targetPath).length();
         if (mounted) {
           setState(() {
             item.isDownloading = false;
             item.progress = 1.0;
-            item.statusText = 'status_complete'.tr;
+            item.statusText = _formatFileSize(savedBytes);
             item.localPath = targetPath;
           });
         }
@@ -281,16 +459,76 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
 
       await _downloadViaHttp(downloadUrl, targetPath, item,
           mediaRequest: mediaRequest);
+
+      if (_storage.getAutoRecode() &&
+          const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
+        await _autoRecodeIfNeeded(targetPath, safeExt, item);
+      }
     } catch (e) {
       Logger.e('Error downloading video: $e');
       if (mounted) {
         setState(() {
           item.isDownloading = false;
-          item.statusText = 'status_failed'.tr;
+          item.isFailed = true;
+          item.statusText = AppStrings.tr('status_failed');
         });
       }
-      final msg = e is StateError ? e.message.toString() : '视频下载失败，请稍后重试。';
-      Utils.showSnackbar('error'.tr, msg, isError: true);
+      final msg = e is StateError ? e.message.toString() : AppStrings.tr('dl_failed_retry');
+      Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
+    }
+  }
+
+  Future<void> _autoRecodeIfNeeded(
+      String targetPath, String ext, DesktopDownloadItem item) async {
+    final file = File(targetPath);
+    if (!await file.exists()) return;
+    if (mounted) {
+      setState(() {
+        item.isDownloading = true;
+        item.statusText = AppStrings.tr('dl_recoding');
+      });
+    }
+    final tmpPath = '${targetPath}_recode.$ext';
+    try {
+      final session = await FFmpegKit.executeWithArguments([
+        '-y',
+        '-i',
+        targetPath,
+        '-c:v',
+        'libx264',
+        '-preset',
+        'fast',
+        '-c:a',
+        'aac',
+        tmpPath,
+      ]);
+      final rc = await session.getReturnCode();
+      final tmpFile = File(tmpPath);
+      if (ReturnCode.isSuccess(rc) &&
+          await tmpFile.exists() &&
+          await tmpFile.length() > 0) {
+        await file.delete();
+        await tmpFile.rename(targetPath);
+      } else if (await tmpFile.exists()) {
+        await tmpFile.delete();
+      }
+    } catch (e) {
+      Logger.w('Auto recode skipped due to error: $e');
+      try {
+        final tmpFile = File(tmpPath);
+        if (await tmpFile.exists()) await tmpFile.delete();
+      } catch (_) {}
+    } finally {
+      int savedBytes = 0;
+      try {
+        if (await file.exists()) savedBytes = await file.length();
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          item.isDownloading = false;
+          item.statusText = _formatFileSize(savedBytes);
+        });
+      }
     }
   }
 
@@ -308,10 +546,15 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         await Process.run('open', ['-R', filePath]);
         return;
       }
+      if (Platform.isWindows) {
+        await Process.run('explorer.exe', ['/select,$filePath']);
+        return;
+      }
     }
     final dir = filePath != null
         ? File(filePath).parent.path
         : _storage.getDownloadPath();
+    if (dir.isEmpty) return;
     if (Platform.isMacOS) {
       await Process.run('open', [dir]);
     } else if (Platform.isWindows) {
@@ -324,6 +567,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
@@ -352,29 +596,61 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                             strokeWidth: 2, color: primaryColor),
                       )
                     : Text(
-                        'parse_link'.tr,
+                        AppStrings.tr('parse_link'),
                         style: TextStyle(
                             color: primaryColor,
                             fontSize: 13,
                             fontWeight: FontWeight.w500),
                       ),
               ),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: primaryColor, width: 0.8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(50)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                ),
-                onPressed: _downloadAll,
-                child: Text(
-                  'download_now'.tr,
-                  style: TextStyle(
-                      color: primaryColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_items.any((item) =>
+                      !item.isDownloading &&
+                      (item.progress >= 1.0 || item.isFailed)))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _items.removeWhere((item) =>
+                                !item.isDownloading &&
+                                (item.progress >= 1.0 || item.isFailed));
+                          });
+                        },
+                        icon: Icon(
+                          Icons.clear_all,
+                          size: 16,
+                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                        ),
+                        label: Text(
+                          AppStrings.tr('clear_completed'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface.withOpacity(0.65),
+                          ),
+                        ),
+                      ),
+                    ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: primaryColor, width: 0.8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(50)),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    ),
+                    onPressed: _downloadAll,
+                    child: Text(
+                      AppStrings.tr('download_now'),
+                      style: TextStyle(
+                          color: primaryColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -390,15 +666,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                     color: theme.dividerColor.withOpacity(0.4), width: 0.8),
               ),
               child: _items.isEmpty
-                  ? Center(
-                      child: Text(
-                        'download_tips'.tr,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: theme.colorScheme.onSurface.withOpacity(0.4),
-                        ),
-                      ),
-                    )
+                  ? _buildEmptyState(theme, primaryColor)
                   : ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: _items.length,
@@ -416,14 +684,235 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
     );
   }
 
+  Widget _buildEmptyState(ThemeData theme, Color primaryColor) {
+    const platforms = [
+      'YouTube',
+      'TikTok',
+      'Bilibili',
+      'Instagram',
+      'X (Twitter)',
+      'Facebook',
+      'Vimeo',
+    ];
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 44,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _urlController,
+                        builder: (context, value, _) {
+                          return TextField(
+                            controller: _urlController,
+                            enabled: !_isParsing,
+                            textInputAction: TextInputAction.done,
+                            textAlignVertical: TextAlignVertical.center,
+                            onSubmitted: (_) => _submitInputUrl(),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              constraints: const BoxConstraints(
+                                  minHeight: 44, maxHeight: 44),
+                              hintText: AppStrings.tr('ws_enter_or_paste_url'),
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.42),
+                              ),
+                              prefixIcon: Icon(
+                                Icons.link_rounded,
+                                size: 18,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.45),
+                              ),
+                              prefixIconConstraints: const BoxConstraints(
+                                  minWidth: 42, minHeight: 44),
+                              suffixIcon: value.text.isNotEmpty && !_isParsing
+                                  ? IconButton(
+                                      padding: EdgeInsets.zero,
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                      onPressed: _urlController.clear,
+                                    )
+                                  : null,
+                              suffixIconConstraints: const BoxConstraints(
+                                  minWidth: 38, minHeight: 44),
+                              filled: true,
+                              fillColor: isDark
+                                  ? theme.cardColor
+                                  : theme.colorScheme.surfaceContainerLowest,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 11),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(50),
+                                borderSide: BorderSide(
+                                  color:
+                                      theme.dividerColor.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(50),
+                                borderSide: BorderSide(
+                                  color:
+                                      theme.dividerColor.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(50),
+                                borderSide: BorderSide(
+                                  color: primaryColor,
+                                  width: 1.2,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _urlController,
+                      builder: (context, value, _) {
+                        final canStart =
+                            value.text.trim().isNotEmpty && !_isParsing;
+                        return ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryColor,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor:
+                                primaryColor.withValues(alpha: 0.28),
+                            disabledForegroundColor:
+                                Colors.white.withValues(alpha: 0.72),
+                            elevation: 0,
+                            minimumSize: const Size(0, 44),
+                            maximumSize: const Size(double.infinity, 44),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(50)),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 22),
+                          ),
+                          onPressed: canStart ? _submitInputUrl : null,
+                          icon: _isParsing
+                              ? const SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.download_rounded, size: 17),
+                          label: Text(
+                            AppStrings.tr('start_download'),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: platforms
+                    .map(
+                      (p) => Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: isDark ? 0.07 : 0.045),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: theme.dividerColor.withValues(alpha: 0.35),
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Text(
+                          p,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.65),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                AppStrings.tr('dl_supported_platforms_desc'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOptionDropdown({
+    required String value,
+    required List<String> options,
+    required bool enabled,
+    required ValueChanged<String> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final current = options.contains(value) ? value : options.first;
+
+    return DesktopDropdown<String>(
+      value: current,
+      compact: true,
+      enabled: enabled,
+      accentColor: theme.primaryColor,
+      minMenuWidth: 100,
+      items: options
+          .map((opt) => DesktopDropdownItem<String>(value: opt, label: opt))
+          .toList(),
+      onChanged: onChanged,
+    );
+  }
+
   Widget _buildDownloadItemCard(DesktopDownloadItem item, {Key? key}) {
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
+    final matched = item.matchedFormat;
+    final sizeText = matched?.formattedFileSize ?? '';
 
     return Container(
       key: key,
       margin: const EdgeInsets.only(bottom: 12),
-      height: 94,
+      height: 102,
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(8),
@@ -445,7 +934,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
             ),
             child: SizedBox(
               width: 130,
-              height: 94,
+              height: 102,
               child: item.video.thumbnail != null &&
                       item.video.thumbnail!.isNotEmpty
                   ? CachedNetworkImage(
@@ -497,14 +986,80 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
-                  Text(
-                    item.video.url,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurface.withOpacity(0.45),
-                    ),
+                  Row(
+                    children: [
+                      _buildOptionDropdown(
+                        value: item.selectedQuality,
+                        options: item.availableQualities,
+                        enabled: !item.isDownloading,
+                        onChanged: (val) {
+                          setState(() {
+                            item.selectedQuality = val;
+                          });
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _buildOptionDropdown(
+                        value: item.selectedFormat,
+                        options: item.availableFormats,
+                        enabled: !item.isDownloading,
+                        onChanged: (val) {
+                          setState(() {
+                            item.selectedFormat = val;
+                          });
+                        },
+                      ),
+                      if (!item.isDownloading &&
+                          !item.isFailed &&
+                          item.progress >= 1.0) ...[
+                        if (sizeText.isNotEmpty || item.statusText.isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              sizeText.isNotEmpty ? sizeText : item.statusText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green.shade600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ] else ...[
+                        if (sizeText.isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Text(
+                            sizeText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ],
+                        if ((item.isDownloading || item.isFailed) &&
+                            item.statusText.isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              item.statusText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: item.isFailed
+                                    ? Colors.red.shade600
+                                    : primaryColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
                   Row(
                     children: [
@@ -512,21 +1067,33 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
-                            value: (item.isDownloading && item.progress == 0.0)
-                                ? null
-                                : item.progress,
+                            value: (!item.isDownloading &&
+                                    !item.isFailed &&
+                                    item.progress >= 1.0)
+                                ? 1.0
+                                : ((item.isDownloading && item.progress == 0.0)
+                                    ? null
+                                    : item.progress),
                             minHeight: 2.5,
                             backgroundColor: primaryColor.withOpacity(0.15),
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(primaryColor),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              item.isFailed
+                                  ? Colors.red
+                                  : ((!item.isDownloading &&
+                                          item.progress >= 1.0)
+                                      ? Colors.green
+                                      : primaryColor),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        item.statusText.isNotEmpty
-                            ? item.statusText
-                            : '${(item.progress * 100).toStringAsFixed(1)}%',
+                        (!item.isDownloading &&
+                                !item.isFailed &&
+                                item.progress >= 1.0)
+                            ? '100%'
+                            : '${(item.progress * 100).toStringAsFixed(0)}%',
                         style: TextStyle(
                           fontSize: 11,
                           color: theme.colorScheme.onSurface.withOpacity(0.55),
@@ -547,19 +1114,40 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: item.isDownloading ? 'downloading'.tr : 'download'.tr,
-                icon: Icon(
-                  item.isDownloading
-                      ? Icons.hourglass_top
-                      : Icons.file_download_outlined,
-                  color: primaryColor,
-                ),
+                tooltip: item.isDownloading
+                    ? AppStrings.tr('downloading')
+                    : (item.isFailed
+                        ? AppStrings.tr('retry')
+                        : (item.progress >= 1.0
+                            ? AppStrings.tr('completed')
+                            : AppStrings.tr('download'))),
+                icon: item.isDownloading
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: primaryColor,
+                        ),
+                      )
+                    : Icon(
+                        (!item.isFailed && item.progress >= 1.0)
+                            ? Icons.check_circle_outline
+                            : (item.isFailed
+                                ? Icons.replay
+                                : Icons.file_download_outlined),
+                        color: (!item.isFailed && item.progress >= 1.0)
+                            ? Colors.green.shade600
+                            : (item.isFailed
+                                ? Colors.red.shade600
+                                : primaryColor),
+                      ),
                 onPressed: () => _startDownload(item),
               ),
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: '打开所在目录',
+                tooltip: AppStrings.tr('open_folder_tooltip'),
                 icon: Icon(
                   Icons.folder_open,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),
@@ -569,7 +1157,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: 'delete',
+                tooltip: AppStrings.tr('delete'),
                 icon: Icon(
                   Icons.delete_outline,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),

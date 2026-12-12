@@ -297,7 +297,7 @@ Video Detail：
 ## 💡 关键成功因素
 
 ### ✅ 已完成的优势
-1. GetX架构已确立（不需重构）
+1. Riverpod + GoRouter 架构已确立
 2. 响应式框架就位（flutter_screenutil）
 3. 国际化系统完整（l10n）
 4. 主题系统框架存在（需优化）
@@ -333,9 +333,9 @@ Video Detail：
 - [Cupertino Design](https://developer.apple.com/design/human-interface-guidelines/)
 - [Flutter官方教程](https://flutter.dev/docs)
 
-### GetX文档
-- [GetX官方文档](https://github.com/jonataslaw/getx/wiki)
-- GetX最佳实践
+### Riverpod & GoRouter 文档
+- [Riverpod 官方文档](https://riverpod.dev/)
+- [GoRouter 官方文档](https://pub.dev/packages/go_router)
 - 状态管理模式
 
 ### 设计参考

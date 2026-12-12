@@ -1,18 +1,35 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
+import '../utils/logger.dart';
+import '../utils/utils.dart';
 import 'media_download_request.dart';
 
-class DownloadService extends GetxService {
-  final RxList<DownloadTaskModel> tasks = <DownloadTaskModel>[].obs;
+class DownloadService with ChangeNotifier {
+  final StorageProvider _storageProvider;
+  final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
+  final Set<String> _retryingTasks = {};
+  final Future<bool> Function(DownloadTask) _enqueue;
+
+  DownloadService({
+    StorageProvider? storageProvider,
+    Future<bool> Function(DownloadTask)? enqueue,
+  })
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider),
+        _enqueue = enqueue ?? ((task) => FileDownloader().enqueue(task));
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -53,7 +70,33 @@ class DownloadService extends GetxService {
                 ? DateTime.now()
                 : existingTask.completedAt,
           );
+          notifyListeners();
           await _persistTasks();
+
+          if (update.status == TaskStatus.failed) {
+            final desc = update.exception?.description ?? '';
+            final code = update.responseStatusCode;
+            Logger.e(
+                'Download failed (${existingTask.id}): code=$code, desc=$desc, url=${existingTask.url}');
+            String reason = desc.isNotEmpty
+                ? desc
+                : (code != null
+                    ? 'HTTP $code'
+                    : AppStrings.tr('network_error_or_timeout'));
+            if (desc.trim().startsWith('{')) {
+              try {
+                final parsed = jsonDecode(desc);
+                if (parsed is Map && parsed['msg'] != null) {
+                  reason = parsed['msg'].toString();
+                }
+              } catch (_) {}
+            }
+            Utils.showSnackbar(
+              AppStrings.tr('download_failed'),
+              '${existingTask.title}: $reason',
+              isError: true,
+            );
+          }
         } else if (update is TaskProgressUpdate) {
           final expected = update.expectedFileSize > 0
               ? update.expectedFileSize
@@ -65,6 +108,7 @@ class DownloadService extends GetxService {
             downloadedBytes: downloaded,
             totalBytes: expected,
           );
+          notifyListeners();
         }
       }
     });
@@ -73,22 +117,25 @@ class DownloadService extends GetxService {
 
   void _loadPersistedTasks() {
     try {
-      final saved = Get.find<StorageProvider>().getDownloadTasks();
+      final saved = _storageProvider.getDownloadTasks();
       if (saved.isNotEmpty) {
         // 将上次遗留的 downloading 状态重置为 paused，避免假活跃状态
-        tasks.assignAll(saved.map((t) {
-          if (t.status == DownloadStatus.downloading) {
-            return t.copyWith(status: DownloadStatus.paused);
-          }
-          return t;
-        }));
+        tasks
+          ..clear()
+          ..addAll(saved.map((t) {
+            if (t.status == DownloadStatus.downloading) {
+              return t.copyWith(status: DownloadStatus.paused);
+            }
+            return t;
+          }));
+        notifyListeners();
       }
     } catch (_) {}
   }
 
   Future<void> _persistTasks() async {
     try {
-      await Get.find<StorageProvider>().saveDownloadTasks(tasks.toList());
+      await _storageProvider.saveDownloadTasks(tasks.toList());
     } catch (_) {}
   }
 
@@ -160,6 +207,7 @@ class DownloadService extends GetxService {
 
       // 确保默认下载目录在 applicationDocuments/downloads 下，与 FileDownloader baseDirectory 一致
       final docsDir = await getApplicationDocumentsDirectory();
+      BaseDirectory baseDir = BaseDirectory.applicationDocuments;
       String subDirectory = 'downloads';
       String resolvedDirPath =
           '${docsDir.path}${Platform.pathSeparator}$subDirectory';
@@ -173,6 +221,9 @@ class DownloadService extends GetxService {
           subDirectory = resolvedDirPath
               .substring(docsDir.path.length)
               .replaceAll(RegExp(r'^[/\\]+'), '');
+        } else {
+          baseDir = BaseDirectory.root;
+          subDirectory = resolvedDirPath;
         }
       }
       final targetDir = Directory(resolvedDirPath);
@@ -181,6 +232,14 @@ class DownloadService extends GetxService {
       }
       final fullFilePath =
           '$resolvedDirPath${Platform.pathSeparator}$fileName';
+
+      final storage = _storageProvider;
+      final token = await storage.getUserToken();
+      final mediaRequest = MediaDownloadRequest.forVideo(
+          video, token,
+          quality: quality,
+          format: format,
+          includeAudio: storage.getMergeAudio());
 
       final DownloadTaskModel taskModel = DownloadTaskModel(
         id: taskId,
@@ -192,37 +251,46 @@ class DownloadService extends GetxService {
         quality: quality,
         format: format,
         savePath: fullFilePath,
+        requestUrl: mediaRequest.url,
+        requestBody: mediaRequest.body,
         status: DownloadStatus.pending,
         createdAt: DateTime.now(),
       );
 
       tasks.add(taskModel);
+      notifyListeners();
       await _persistTasks();
 
-      final token = await Get.find<StorageProvider>().getUserToken();
-      final mediaRequest = MediaDownloadRequest.forVideo(
-          video, token,
-          quality: quality, format: format);
       final DownloadTask bgTask = DownloadTask(
         taskId: taskId,
         url: mediaRequest.url,
         headers: mediaRequest.headers,
-        post: mediaRequest.body,
+        post: mediaRequest.body != null ? jsonEncode(mediaRequest.body) : null,
         filename: fileName,
         directory: subDirectory,
-        baseDirectory: BaseDirectory.applicationDocuments,
+        baseDirectory: baseDir,
         updates: Updates.statusAndProgress,
-        requiresWiFi: false, // This should come from settings
+        requiresWiFi: storage.getWifiOnly(),
         retries: 3,
         allowPause: mediaRequest.method == 'GET',
         metaData: taskId,
       );
 
       _taskCache[taskId] = bgTask;
-      await FileDownloader().enqueue(bgTask);
+      final enqueued = await FileDownloader().enqueue(bgTask);
+      if (!enqueued) {
+        Logger.e('FileDownloader().enqueue returned false for $taskId');
+        final idx = tasks.indexWhere((t) => t.id == taskId);
+        if (idx != -1) {
+          tasks[idx] = tasks[idx].copyWith(status: DownloadStatus.failed);
+          notifyListeners();
+          await _persistTasks();
+        }
+        return null;
+      }
       return taskModel;
     } catch (e) {
-      print(e);
+      Logger.e('enqueueNewTask error: $e');
       return null;
     }
   }
@@ -248,47 +316,112 @@ class DownloadService extends GetxService {
   }
 
   Future<bool> retryTask(String taskId) async {
+    if (!_retryingTasks.add(taskId)) return false;
+    try {
+      return await _retryTask(taskId);
+    } finally {
+      _retryingTasks.remove(taskId);
+    }
+  }
+
+  Future<bool> _retryTask(String taskId) async {
     final index = tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
     final task = tasks[index];
     final cached = _taskCache[taskId];
     if (cached is DownloadTask) {
-      tasks[index] = task.copyWith(status: DownloadStatus.pending);
-      await _persistTasks();
-      return await FileDownloader().enqueue(cached);
+      return _enqueueRetry(task, cached);
     }
 
     final fileName = task.savePath != null && task.savePath!.isNotEmpty
         ? task.savePath!.split(RegExp(r'[/\\]')).last
         : '${task.title}_${task.quality}.${task.format}';
+    final docsDir = await getApplicationDocumentsDirectory();
+    BaseDirectory baseDir = BaseDirectory.applicationDocuments;
+    String subDirectory = 'downloads';
+    if (task.savePath != null && task.savePath!.isNotEmpty) {
+      final parentDir = File(task.savePath!).parent.path;
+      if (parentDir.startsWith(docsDir.path)) {
+        subDirectory = parentDir
+            .substring(docsDir.path.length)
+            .replaceAll(RegExp(r'^[/\\]+'), '');
+      } else if (parentDir.isNotEmpty) {
+        baseDir = BaseDirectory.root;
+        subDirectory = parentDir;
+      }
+    }
+    final storage = _storageProvider;
+    final isPostRelay = task.requestBody != null &&
+        task.requestUrl != null &&
+        task.requestUrl!.isNotEmpty;
+    final token = isPostRelay ? await storage.getUserToken() : null;
+    final targetUrl = (task.requestUrl != null && task.requestUrl!.isNotEmpty)
+        ? task.requestUrl!
+        : task.url;
     final source = Uri.tryParse(task.url);
+    final headers = isPostRelay
+        ? <String, String>{
+            'Content-Type': 'application/json',
+            'Accept': '*/*',
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          }
+        : <String, String>{
+            'User-Agent':
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            if (source != null && source.host.isNotEmpty)
+              'Referer': '${source.scheme}://${source.host}/',
+          };
     final bgTask = DownloadTask(
       taskId: task.id,
-      url: task.url,
-      headers: {
-        'User-Agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        if (source != null && source.host.isNotEmpty)
-          'Referer': '${source.scheme}://${source.host}/',
-      },
+      url: targetUrl,
+      headers: headers,
+      post: isPostRelay ? jsonEncode(task.requestBody) : null,
       filename: fileName,
-      directory: 'downloads',
-      baseDirectory: BaseDirectory.applicationDocuments,
+      directory: subDirectory,
+      baseDirectory: baseDir,
       updates: Updates.statusAndProgress,
-      requiresWiFi: false,
+      requiresWiFi: storage.getWifiOnly(),
       retries: 3,
-      allowPause: true,
+      allowPause: !isPostRelay,
       metaData: task.id,
     );
-    _taskCache[task.id] = bgTask;
-    tasks[index] = task.copyWith(status: DownloadStatus.pending);
+    return _enqueueRetry(task, bgTask);
+  }
+
+  Future<bool> _enqueueRetry(
+    DownloadTaskModel previous,
+    DownloadTask download,
+  ) async {
+    final index = tasks.indexWhere((task) => task.id == previous.id);
+    if (index == -1 || !identical(tasks[index], previous)) return false;
+
+    final pending = previous.copyWith(status: DownloadStatus.pending);
+    _taskCache[previous.id] = download;
+    tasks[index] = pending;
+    notifyListeners();
     await _persistTasks();
-    return await FileDownloader().enqueue(bgTask);
+
+    try {
+      if (!tasks.any((task) => identical(task, pending))) return false;
+      if (await _enqueue(download)) return true;
+    } catch (e) {
+      Logger.e('Could not enqueue retry for ${previous.id}: $e');
+    }
+
+    final pendingIndex = tasks.indexWhere((task) => identical(task, pending));
+    if (pendingIndex != -1) {
+      tasks[pendingIndex] = previous;
+      notifyListeners();
+      await _persistTasks();
+    }
+    return false;
   }
 
   Future<bool> deleteTask(String taskId) async {
     await cancelTask(taskId);
     tasks.removeWhere((task) => task.id == taskId);
+    notifyListeners();
     _taskCache.remove(taskId);
     await _persistTasks();
     return true;

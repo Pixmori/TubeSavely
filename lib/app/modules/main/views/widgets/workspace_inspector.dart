@@ -1,9 +1,10 @@
-import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -13,58 +14,57 @@ import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台右侧任务检视器面板 (Downie + Motrix 风格)
 /// 提供 16:9 媒体预览、元数据深度解析、实时速度曲线、以及【发送至转换/压缩】无缝工作流协同
-class WorkspaceInspector extends StatelessWidget {
+class WorkspaceInspector extends ConsumerWidget {
   const WorkspaceInspector({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final task = state.activeTask;
 
-    return Obx(() {
-      final task = controller.activeTask.value;
-
-      return Container(
-        width: 330,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0B0F19) : Colors.white,
-          border: Border(
-            left: BorderSide(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              width: 1,
+    return Container(
+      width: 330,
+      decoration: BoxDecoration(
+        color: context.appColors.panelBg,
+        border: Border(
+          left: BorderSide(
+            color: context.appColors.panelBorder,
+            width: 1,
             ),
           ),
         ),
         child: Column(
           children: [
             // 检视器头部栏
-            _buildInspectorHeader(context, controller, task, isDark),
+            _buildInspectorHeader(context, notifier, task, isDark),
 
             // 检视器主体内容
             Expanded(
               child: task == null
                   ? _buildEmptyInspector(context, isDark)
-                  : _buildTaskDetailBody(context, controller, task, isDark),
+                  : _buildTaskDetailBody(context, state, notifier, task, isDark),
             ),
           ],
         ),
       );
-    });
   }
 
   // ==================== 顶部标题与状态 ====================
 
-  Widget _buildInspectorHeader(BuildContext context, WorkspaceController controller,
+  Widget _buildInspectorHeader(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel? task, bool isDark) {
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appColors.panelCanvas,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
             width: 1,
           ),
         ),
@@ -74,12 +74,12 @@ class WorkspaceInspector extends StatelessWidget {
           Icon(
             Icons.tune_rounded,
             size: 16,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            color: context.appColors.textMuted,
           ),
           const SizedBox(width: 8),
-          const Text(
-            '任务检视器',
-            style: TextStyle(
+          Text(
+            AppStrings.tr('ws_inspector_title'),
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -88,9 +88,9 @@ class WorkspaceInspector extends StatelessWidget {
           if (task != null) _buildStatusPill(task, isDark),
           const SizedBox(width: 4),
           IconButton(
-            tooltip: '收起检视器',
+            tooltip: AppStrings.tr('ws_collapse_inspector'),
             icon: const Icon(Icons.close_rounded, size: 16),
-            onPressed: controller.toggleInspector,
+            onPressed: notifier.toggleInspector,
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -101,20 +101,20 @@ class WorkspaceInspector extends StatelessWidget {
   Widget _buildStatusPill(DownloadTaskModel task, bool isDark) {
     Color bg = AppColors.primary.withValues(alpha: 0.15);
     Color fg = AppColors.primary;
-    String label = '下载中';
+    String label = AppStrings.tr('status_downloading');
 
     if (task.status == DownloadStatus.completed) {
       bg = AppColors.success.withValues(alpha: 0.15);
       fg = AppColors.success;
-      label = '已完成';
+      label = AppStrings.tr('status_completed');
     } else if (task.status == DownloadStatus.paused) {
-      bg = const Color(0xFFF59E0B).withValues(alpha: 0.15);
-      fg = const Color(0xFFF59E0B);
-      label = '已暂停';
+      bg = AppColors.warning.withValues(alpha: 0.15);
+      fg = AppColors.warning;
+      label = AppStrings.tr('status_paused');
     } else if (task.status == DownloadStatus.failed) {
       bg = AppColors.error.withValues(alpha: 0.15);
       fg = AppColors.error;
-      label = '失败';
+      label = AppStrings.tr('status_failed');
     }
 
     return Container(
@@ -136,8 +136,13 @@ class WorkspaceInspector extends StatelessWidget {
 
   // ==================== 检视详情主体 ====================
 
-  Widget _buildTaskDetailBody(BuildContext context, WorkspaceController controller,
-      DownloadTaskModel task, bool isDark) {
+  Widget _buildTaskDetailBody(
+    BuildContext context,
+    WorkspaceState state,
+    WorkspaceNotifier notifier,
+    DownloadTaskModel task,
+    bool isDark,
+  ) {
     final isCompleted = task.status == DownloadStatus.completed;
     final isDownloading = task.status == DownloadStatus.downloading;
 
@@ -145,7 +150,7 @@ class WorkspaceInspector extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         // 1. 16:9 媒体预览 / 封面与播放启动
-        _buildMediaPreview(context, controller, task, isDark),
+        _buildMediaPreview(context, notifier, task, isDark),
         const SizedBox(height: AppSpacing.md),
 
         // 2. 视频标题与原链接
@@ -168,14 +173,17 @@ class WorkspaceInspector extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: context.appColors.textSubtle,
                   ),
                 ),
               ),
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: task.url));
-                  Utils.showSnackbar('已复制', '源视频链接已复制到剪贴板');
+                  Utils.showSnackbar(
+                    AppStrings.tr('copied'),
+                    AppStrings.tr('ws_source_url_copied'),
+                  );
                 },
                 borderRadius: BorderRadius.circular(4),
                 child: const Padding(
@@ -190,21 +198,21 @@ class WorkspaceInspector extends StatelessWidget {
 
         // 3. 实时进度与速率指示 (如果处于下载中)
         if (isDownloading) ...[
-          _buildLiveMetricsCard(context, controller, task, isDark),
+          _buildLiveMetricsCard(context, state, task, isDark),
           const SizedBox(height: AppSpacing.lg),
         ],
 
         // 4. 深度媒体元数据参数卡片
-        _buildMetadataSection(context, controller, task, isDark),
+        _buildMetadataSection(context, task, isDark),
         const SizedBox(height: AppSpacing.lg),
 
         // 5. 跨工具链即时协同动作 (Workflow Handoff)
-        _buildWorkflowHandoff(context, controller, task, isDark, isCompleted),
+        _buildWorkflowHandoff(context, notifier, task, isDark, isCompleted),
       ],
     );
   }
 
-  Widget _buildMediaPreview(BuildContext context, WorkspaceController controller,
+  Widget _buildMediaPreview(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel task, bool isDark) {
     final isCompleted = task.status == DownloadStatus.completed;
 
@@ -212,10 +220,10 @@ class WorkspaceInspector extends StatelessWidget {
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+            color: context.appColors.panelBorderStrong,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -251,7 +259,7 @@ class WorkspaceInspector extends StatelessWidget {
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => controller.openTaskFile(task),
+                    onTap: () => notifier.openTaskFile(task),
                     borderRadius: BorderRadius.circular(32),
                     child: Container(
                       width: 52,
@@ -324,15 +332,15 @@ class WorkspaceInspector extends StatelessWidget {
     );
   }
 
-  Widget _buildLiveMetricsCard(BuildContext context, WorkspaceController controller,
+  Widget _buildLiveMetricsCard(BuildContext context, WorkspaceState state,
       DownloadTaskModel task, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131B2A) : const Color(0xFFF1F5F9),
+        color: context.appColors.panelElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
         ),
       ),
       child: Column(
@@ -342,15 +350,15 @@ class WorkspaceInspector extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '实时传输速率',
+                AppStrings.tr('ws_realtime_speed'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
               Text(
-                '${controller.globalSpeedMBs.toStringAsFixed(1)} MB/s',
+                '${state.globalSpeedMBs.toStringAsFixed(1)} MB/s',
                 style: AppTextStyles.dataLarge.copyWith(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -365,7 +373,7 @@ class WorkspaceInspector extends StatelessWidget {
             child: LinearProgressIndicator(
               value: task.progress.clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+              backgroundColor: context.appColors.panelBorderStrong,
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ),
@@ -374,17 +382,17 @@ class WorkspaceInspector extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '已下载: ${task.formattedDownloadedBytes}',
+                AppStrings.tr('ws_downloaded_label', params: {'size': task.formattedDownloadedBytes}),
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
               Text(
-                '总计: ${task.formattedTotalBytes} (${task.progressText})',
+                AppStrings.tr('ws_total_progress_label', params: {'size': task.formattedTotalBytes, 'progress': task.progressText}),
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
             ],
@@ -394,14 +402,14 @@ class WorkspaceInspector extends StatelessWidget {
     );
   }
 
-  Widget _buildMetadataSection(BuildContext context, WorkspaceController controller,
+  Widget _buildMetadataSection(BuildContext context,
       DownloadTaskModel task, bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appColors.panelCanvas,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
         ),
       ),
       child: Column(
@@ -414,12 +422,12 @@ class WorkspaceInspector extends StatelessWidget {
                 Icon(
                   Icons.data_object_rounded,
                   size: 14,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
                 const SizedBox(width: 6),
-                const Text(
-                  '媒体元数据',
-                  style: TextStyle(
+                Text(
+                  AppStrings.tr('ws_media_metadata'),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -430,12 +438,12 @@ class WorkspaceInspector extends StatelessWidget {
           Divider(
             height: 1,
             thickness: 1,
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
           ),
-          _buildMetaRow('封装格式', (task.format ?? 'MP4').toUpperCase(), isDark),
-          _buildMetaRow('目标规格', task.quality ?? '1080P Full HD', isDark),
-          _buildMetaRow('文件总大小', Utils.formatFileSize(task.totalBytes), isDark),
-          _buildMetaRow('解析平台', task.platform ?? 'Universal', isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_format'), (task.format ?? 'MP4').toUpperCase(), isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_quality'), task.quality ?? '1080P Full HD', isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_size'), Utils.formatFileSize(task.totalBytes), isDark),
+          _buildMetaRow(AppStrings.tr('ws_meta_platform'), task.platform ?? 'Universal', isDark),
           if (task.savePath != null && task.savePath!.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -446,19 +454,22 @@ class WorkspaceInspector extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '本地路径',
+                        AppStrings.tr('ws_local_path'),
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: context.appColors.textMuted,
                         ),
                       ),
                       InkWell(
                         onTap: () {
                           Clipboard.setData(ClipboardData(text: task.savePath!));
-                          Utils.showSnackbar('已复制', '本地存储路径已复制');
+                          Utils.showSnackbar(
+                            AppStrings.tr('copied'),
+                            AppStrings.tr('ws_local_path_copied'),
+                          );
                         },
-                        child: const Text(
-                          '复制路径',
+                        child: Text(
+                          AppStrings.tr('ws_copy_path'),
                           style: TextStyle(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -471,7 +482,7 @@ class WorkspaceInspector extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      color: context.appColors.textMuted,
                     ),
                   ),
                 ],
@@ -484,6 +495,7 @@ class WorkspaceInspector extends StatelessWidget {
   }
 
   Widget _buildMetaRow(String label, String value, bool isDark) {
+    final colors = isDark ? AppColorTokens.dark : AppColorTokens.light;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Row(
@@ -491,17 +503,15 @@ class WorkspaceInspector extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            style: AppTextStyles.labelSmall.copyWith(
+              color: colors.textMuted,
             ),
           ),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTextStyles.labelSmall.copyWith(
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: colors.textPrimary,
             ),
           ),
         ],
@@ -511,17 +521,17 @@ class WorkspaceInspector extends StatelessWidget {
 
   // ==================== 即时协同流 (Handoff) ====================
 
-  Widget _buildWorkflowHandoff(BuildContext context, WorkspaceController controller,
+  Widget _buildWorkflowHandoff(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel task, bool isDark, bool isCompleted) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '工作流即时协同',
+          AppStrings.tr('ws_workflow_handoff'),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            color: context.appColors.textMuted,
             letterSpacing: 0.5,
           ),
         ),
@@ -530,9 +540,9 @@ class WorkspaceInspector extends StatelessWidget {
         // 1. 打开文件 (仅已完成可用)
         if (isCompleted) ...[
           ElevatedButton.icon(
-            onPressed: () => controller.openTaskFile(task),
+            onPressed: () => notifier.openTaskFile(task),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: const Text('播放 / 打开本地文件', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+            label: Text(AppStrings.tr('ws_play_open_btn'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -544,13 +554,13 @@ class WorkspaceInspector extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           OutlinedButton.icon(
-            onPressed: () => controller.openTaskFolder(task),
+            onPressed: () => notifier.openTaskFolder(task),
             icon: const Icon(Icons.folder_open_rounded, size: 16),
-            label: const Text('在系统文件夹中定位', style: TextStyle(fontSize: 12)),
+            label: Text(AppStrings.tr('ws_locate_btn'), style: const TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
-              foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+              foregroundColor: context.appColors.textPrimary,
               side: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                color: context.appColors.panelBorderStrong,
               ),
               padding: const EdgeInsets.symmetric(vertical: 9),
               shape: RoundedRectangleBorder(
@@ -566,9 +576,9 @@ class WorkspaceInspector extends StatelessWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => controller.sendToConvert(task),
-                icon: const Icon(Icons.transform_rounded, size: 14, color: Color(0xFF3B82F6)),
-                label: const Text('转到格式转换', style: TextStyle(fontSize: 11.5)),
+                onPressed: () => notifier.sendToConvert(task),
+                icon: const Icon(Icons.transform_rounded, size: 14, color: AppColors.info),
+                label: Text(AppStrings.tr('ws_go_convert'), style: const TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   shape: RoundedRectangleBorder(
@@ -580,9 +590,9 @@ class WorkspaceInspector extends StatelessWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => controller.sendToCompress(task),
+                onPressed: () => notifier.sendToCompress(task),
                 icon: const Icon(Icons.compress_rounded, size: 14, color: AppColors.success),
-                label: const Text('转到智能压缩', style: TextStyle(fontSize: 11.5)),
+                label: Text(AppStrings.tr('ws_go_compress'), style: const TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   shape: RoundedRectangleBorder(
@@ -607,24 +617,24 @@ class WorkspaceInspector extends StatelessWidget {
             Icon(
               Icons.touch_app_outlined,
               size: 36,
-              color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+              color: context.appColors.panelBorderStrong,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '选择左侧任意任务',
+              AppStrings.tr('ws_select_task_title'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: context.appColors.textMuted,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              '可检视视频规格、查看下载速率曲线或直达转换/压缩工作流',
+              AppStrings.tr('ws_select_task_desc'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color: context.appColors.textSubtle,
               ),
             ),
           ],
@@ -634,13 +644,14 @@ class WorkspaceInspector extends StatelessWidget {
   }
 
   Widget _buildPlaceholderThumb(bool isDark) {
+    final colors = isDark ? AppColorTokens.dark : AppColorTokens.light;
     return Container(
-      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+      color: colors.panelBorder,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 28,
-          color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+          color: colors.textSubtle,
         ),
       ),
     );

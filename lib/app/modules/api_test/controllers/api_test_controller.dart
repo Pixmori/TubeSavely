@@ -1,30 +1,49 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/providers/api_provider.dart';
+import '../../../data/providers/app_http_response.dart';
 import '../../../utils/logger.dart';
 
-/// API测试控制器
-class ApiTestController extends GetxController {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  
-  // 加载状态
-  final RxBool isLoading = false.obs;
-  
-  // API响应
-  final RxString apiResponse = ''.obs;
-  
-  // 选中的API
-  final RxString selectedApi = '获取用户信息'.obs;
-  
-  // API参数
-  final RxMap<String, dynamic> apiParams = <String, dynamic>{}.obs;
-  
-  // 参数控制器映射
+class ApiTestState {
+  final bool isLoading;
+  final String apiResponse;
+  final String selectedApi;
+  final Map<String, dynamic> apiParams;
+
+  const ApiTestState({
+    this.isLoading = false,
+    this.apiResponse = '',
+    this.selectedApi = '获取用户信息',
+    this.apiParams = const {},
+  });
+
+  ApiTestState copyWith({
+    bool? isLoading,
+    String? apiResponse,
+    String? selectedApi,
+    Map<String, dynamic>? apiParams,
+  }) {
+    return ApiTestState(
+      isLoading: isLoading ?? this.isLoading,
+      apiResponse: apiResponse ?? this.apiResponse,
+      selectedApi: selectedApi ?? this.selectedApi,
+      apiParams: apiParams ?? this.apiParams,
+    );
+  }
+}
+
+/// API测试 Notifier
+class ApiTestNotifier extends Notifier<ApiTestState> {
+  ApiProvider get _apiProvider => ref.read(providers.apiProvider);
+
   final Map<String, TextEditingController> paramControllers = {};
-  
-  // API列表
-  final List<String> apiList = [
+
+  final List<String> apiList = const [
     '获取用户信息',
     '更新用户信息',
     '上传用户头像',
@@ -46,142 +65,107 @@ class ApiTestController extends GetxController {
     '创建视频',
     '删除视频',
   ];
-  
+
   @override
-  void onInit() {
-    super.onInit();
-    updateParamsForSelectedApi();
-  }
-  
-  @override
-  void onClose() {
-    // 释放所有控制器
-    paramControllers.forEach((key, controller) {
-      controller.dispose();
+  ApiTestState build() {
+    ref.onDispose(() {
+      for (final controller in paramControllers.values) {
+        controller.dispose();
+      }
+      paramControllers.clear();
     });
-    super.onClose();
+    return ApiTestState(apiParams: _paramsForApi('获取用户信息'));
   }
-  
-  /// 获取参数的控制器
+
   TextEditingController getControllerForParam(String key) {
     if (!paramControllers.containsKey(key)) {
       paramControllers[key] = TextEditingController(
-        text: apiParams[key]?.toString() ?? '',
+        text: state.apiParams[key]?.toString() ?? '',
       );
     }
     return paramControllers[key]!;
   }
-  
-  /// 根据选中的API更新参数
-  void updateParamsForSelectedApi() {
-    // 清空参数
-    apiParams.clear();
-    
-    // 根据选中的API设置参数
-    switch (selectedApi.value) {
-      case '获取用户信息':
-        // 无参数
-        break;
-      case '更新用户信息':
-        apiParams['username'] = '';
-        apiParams['email'] = '';
-        break;
-      case '上传用户头像':
-        apiParams['filePath'] = '';
-        break;
-      case '解析视频':
-        apiParams['url'] = '';
-        break;
-      case '获取用户积分':
-        // 无参数
-        break;
-      case '获取积分历史':
-        apiParams['offset'] = 1;
-        apiParams['limit'] = 20;
-        break;
-      case '添加用户积分':
-        apiParams['credits'] = 100;
-        apiParams['action'] = 'test';
-        apiParams['description'] = '测试添加积分';
-        break;
-      case '扣除用户积分':
-        apiParams['credits'] = 10;
-        apiParams['action'] = 'test';
-        apiParams['description'] = '测试扣除积分';
-        break;
-      case '获取积分套餐':
-        // 无参数
-        break;
-      case '创建订单':
-        apiParams['packageId'] = '';
-        apiParams['paymentMethod'] = 'alipay';
-        apiParams['currency'] = 'CNY';
-        break;
-      case '获取订单状态':
-        apiParams['orderId'] = '';
-        break;
-      case '获取交易记录':
-        apiParams['offset'] = 0;
-        apiParams['limit'] = 10;
-        break;
-      case '获取视频历史':
-        apiParams['offset'] = 1;
-        apiParams['limit'] = 20;
-        break;
-      case '创建视频转换任务':
-        apiParams['title'] = '测试转换任务';
-        apiParams['creditsCost'] = 10;
-        apiParams['description'] = '测试描述';
-        apiParams['inputUrl'] = '';
-        apiParams['outputFormat'] = 'mp4';
-        break;
-      case '创建视频生成任务':
-        apiParams['title'] = '测试生成任务';
-        apiParams['creditsCost'] = 20;
-        apiParams['description'] = '测试描述';
-        apiParams['inputUrl'] = '';
-        apiParams['outputFormat'] = 'mp4';
-        break;
-      case '获取任务列表':
-        apiParams['skip'] = 0;
-        apiParams['limit'] = 10;
-        apiParams['taskType'] = '';
-        break;
-      case '获取任务详情':
-        apiParams['taskId'] = 0;
-        break;
-      case '取消任务':
-        apiParams['taskId'] = 0;
-        break;
-      case '创建视频':
-        apiParams['title'] = '测试视频';
-        apiParams['url'] = '';
-        apiParams['thumbnail'] = '';
-        break;
-      case '删除视频':
-        apiParams['id'] = 0;
-        break;
-    }
-    
-    // 更新控制器
+
+  void setSelectedApi(String value) {
+    final nextParams = _paramsForApi(value);
     paramControllers.forEach((key, controller) {
-      if (!apiParams.containsKey(key)) {
-        controller.text = '';
-      } else {
-        controller.text = apiParams[key]?.toString() ?? '';
-      }
+      controller.text = nextParams[key]?.toString() ?? '';
     });
+    state = state.copyWith(selectedApi: value, apiParams: nextParams);
   }
-  
-  /// 从控制器获取参数值
+
+  Map<String, dynamic> _paramsForApi(String apiName) {
+    switch (apiName) {
+      case '获取用户信息':
+      case '获取用户积分':
+      case '获取积分套餐':
+        return const {};
+      case '更新用户信息':
+        return const {'username': '', 'email': ''};
+      case '上传用户头像':
+        return const {'filePath': ''};
+      case '解析视频':
+        return const {'url': ''};
+      case '获取积分历史':
+      case '获取视频历史':
+        return const {'offset': 1, 'limit': 20};
+      case '添加用户积分':
+        return const {
+          'credits': 100,
+          'action': 'test',
+          'description': '测试添加积分',
+        };
+      case '扣除用户积分':
+        return const {
+          'credits': 10,
+          'action': 'test',
+          'description': '测试扣除积分',
+        };
+      case '创建订单':
+        return const {
+          'packageId': '',
+          'paymentMethod': 'alipay',
+          'currency': 'CNY',
+        };
+      case '获取订单状态':
+        return const {'orderId': ''};
+      case '获取交易记录':
+        return const {'offset': 0, 'limit': 10};
+      case '创建视频转换任务':
+        return const {
+          'title': '测试转换任务',
+          'creditsCost': 10,
+          'description': '测试描述',
+          'inputUrl': '',
+          'outputFormat': 'mp4',
+        };
+      case '创建视频生成任务':
+        return const {
+          'title': '测试生成任务',
+          'creditsCost': 20,
+          'description': '测试描述',
+          'inputUrl': '',
+          'outputFormat': 'mp4',
+        };
+      case '获取任务列表':
+        return const {'skip': 0, 'limit': 10, 'taskType': ''};
+      case '获取任务详情':
+      case '取消任务':
+        return const {'taskId': 0};
+      case '创建视频':
+        return const {'title': '测试视频', 'url': '', 'thumbnail': ''};
+      case '删除视频':
+        return const {'id': 0};
+      default:
+        return const {};
+    }
+  }
+
   Map<String, dynamic> getParamsFromControllers() {
     final Map<String, dynamic> params = {};
-    
-    apiParams.forEach((key, value) {
+    state.apiParams.forEach((key, value) {
       if (paramControllers.containsKey(key)) {
         final text = paramControllers[key]!.text;
-        
-        // 尝试转换为数字
         if (value is int) {
           params[key] = int.tryParse(text) ?? value;
         } else if (value is double) {
@@ -193,19 +177,17 @@ class ApiTestController extends GetxController {
         params[key] = value;
       }
     });
-    
     return params;
   }
-  
-  /// 发送API请求
+
   Future<void> sendApiRequest() async {
     try {
-      isLoading.value = true;
-      
+      state = state.copyWith(isLoading: true);
+
       final params = getParamsFromControllers();
-      Response<dynamic> response;
-      
-      switch (selectedApi.value) {
+      AppHttpResponse<dynamic> response;
+
+      switch (state.selectedApi) {
         case '获取用户信息':
           response = await _apiProvider.getUserInfo();
           break;
@@ -216,9 +198,10 @@ class ApiTestController extends GetxController {
           });
           break;
         case '上传用户头像':
-          // 需要文件选择器实现
-          apiResponse.value = '上传头像需要文件选择器，请在应用中测试';
-          isLoading.value = false;
+          state = state.copyWith(
+            apiResponse: AppStrings.tr('api_test_upload_avatar_hint'),
+            isLoading: false,
+          );
           return;
         case '解析视频':
           response = await _apiProvider.parseVideo(params['url']);
@@ -293,7 +276,8 @@ class ApiTestController extends GetxController {
           response = await _apiProvider.getTaskList(
             skip: params['skip'],
             limit: params['limit'],
-            taskType: params['taskType'].isEmpty ? null : params['taskType'],
+            taskType:
+                (params['taskType'] as String).isEmpty ? null : params['taskType'],
           );
           break;
         case '获取任务详情':
@@ -313,43 +297,46 @@ class ApiTestController extends GetxController {
           response = await _apiProvider.deleteVideo(params['id']);
           break;
         default:
-          apiResponse.value = '未知API: ${selectedApi.value}';
-          isLoading.value = false;
+          state = state.copyWith(
+            apiResponse: AppStrings.tr('api_test_unknown_api', params: {'api': state.selectedApi}),
+            isLoading: false,
+          );
           return;
       }
-      
-      // 格式化响应
-      _formatResponse(response);
+
+      state = state.copyWith(apiResponse: _formatResponse(response));
     } catch (e) {
       Logger.e('API测试错误: $e');
-      apiResponse.value = '错误: $e';
+      state = state.copyWith(apiResponse: AppStrings.tr('api_test_error_prefix', params: {'error': '$e'}));
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
-  
-  /// 格式化响应
-  void _formatResponse(Response<dynamic> response) {
+
+  String _formatResponse(AppHttpResponse<dynamic> response) {
     final buffer = StringBuffer();
-    
-    buffer.writeln('状态码: ${response.statusCode}');
-    buffer.writeln('状态文本: ${response.statusText}');
+    buffer.writeln(AppStrings.tr('api_test_status_code', params: {'code': '${response.statusCode}'}));
+    buffer.writeln(AppStrings.tr('api_test_status_text', params: {'text': '${response.statusText}'}));
     buffer.writeln('');
-    
+
     if (response.bodyString != null) {
       try {
         final json = jsonDecode(response.bodyString!);
         final prettyJson = const JsonEncoder.withIndent('  ').convert(json);
-        buffer.writeln('响应体:');
+        buffer.writeln(AppStrings.tr('api_test_body'));
         buffer.writeln(prettyJson);
       } catch (e) {
-        buffer.writeln('响应体:');
+        buffer.writeln(AppStrings.tr('api_test_body'));
         buffer.writeln(response.bodyString);
       }
     } else {
-      buffer.writeln('响应体为空');
+      buffer.writeln(AppStrings.tr('api_test_body_empty'));
     }
-    
-    apiResponse.value = buffer.toString();
+    return buffer.toString();
   }
 }
+
+final apiTestProvider =
+    NotifierProvider.autoDispose<ApiTestNotifier, ApiTestState>(
+  ApiTestNotifier.new,
+);

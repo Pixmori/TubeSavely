@@ -29,8 +29,6 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final color = iconColor ?? context.appTextSecondary;
 
     return Center(
@@ -44,9 +42,7 @@ class EmptyState extends StatelessWidget {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1A1A22)
-                      : const Color(0xFFF4F4F5),
+                  color: context.appInputFill,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: context.appBorder,

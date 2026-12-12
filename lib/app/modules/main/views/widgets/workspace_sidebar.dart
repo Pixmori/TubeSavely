@@ -1,28 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
-import '../../../profile/controllers/profile_controller.dart';
+import '../../../../widgets/user_avatar.dart';
+import '../../../profile/providers/profile_provider.dart';
 import '../../controllers/workspace_controller.dart';
 
 /// 桌面工作台左侧分类导航栏 (Downie + Motrix 风格)
-class WorkspaceSidebar extends StatelessWidget {
+class WorkspaceSidebar extends ConsumerWidget {
   const WorkspaceSidebar({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       width: 220,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+        color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBg,
         border: Border(
           right: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
             width: 1,
           ),
         ),
@@ -38,83 +43,89 @@ class WorkspaceSidebar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               children: [
                 // 1. 传输与队列
-                _buildSectionHeader('传输任务', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_transfers'), isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '全部任务',
-                      icon: Icons.layers_rounded,
-                      section: WorkspaceSection.all,
-                      count: controller.totalCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.all,
-                      onTap: () => controller.setSection(WorkspaceSection.all),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_all_tasks'),
+                  icon: Icons.layers_rounded,
+                  section: WorkspaceSection.all,
+                  count: state.totalCount,
+                  isSelected: state.currentSection == WorkspaceSection.all,
+                  onTap: () => notifier.setSection(WorkspaceSection.all),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '正在下载',
-                      icon: Icons.arrow_downward_rounded,
-                      section: WorkspaceSection.downloading,
-                      count: controller.downloadingCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.downloading,
-                      highlightCount: controller.downloadingCount > 0,
-                      onTap: () => controller.setSection(WorkspaceSection.downloading),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_downloading'),
+                  icon: Icons.arrow_downward_rounded,
+                  section: WorkspaceSection.downloading,
+                  count: state.downloadingCount,
+                  isSelected:
+                      state.currentSection == WorkspaceSection.downloading,
+                  highlightCount: state.downloadingCount > 0,
+                  onTap: () =>
+                      notifier.setSection(WorkspaceSection.downloading),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '已完成',
-                      icon: Icons.check_circle_outline_rounded,
-                      section: WorkspaceSection.completed,
-                      count: controller.completedCount,
-                      isSelected: controller.currentSection.value == WorkspaceSection.completed,
-                      onTap: () => controller.setSection(WorkspaceSection.completed),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_completed'),
+                  icon: Icons.check_circle_outline_rounded,
+                  section: WorkspaceSection.completed,
+                  count: state.completedCount,
+                  isSelected:
+                      state.currentSection == WorkspaceSection.completed,
+                  onTap: () => notifier.setSection(WorkspaceSection.completed),
+                  isDark: isDark,
+                ),
 
                 const SizedBox(height: AppSpacing.md),
                 _buildDivider(isDark),
 
                 // 2. 媒体处理工具箱
-                _buildSectionHeader('媒体工具箱', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_tools'), isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '格式转换',
-                      icon: Icons.transform_rounded,
-                      section: WorkspaceSection.convert,
-                      isSelected: controller.currentSection.value == WorkspaceSection.convert,
-                      onTap: () => controller.setSection(WorkspaceSection.convert),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_convert'),
+                  icon: Icons.transform_rounded,
+                  section: WorkspaceSection.convert,
+                  isSelected:
+                      state.currentSection == WorkspaceSection.convert,
+                  onTap: () => notifier.setSection(WorkspaceSection.convert),
+                  isDark: isDark,
+                ),
                 const SizedBox(height: 2),
-                Obx(() => _buildNavItem(
-                      label: '智能压缩',
-                      icon: Icons.compress_rounded,
-                      section: WorkspaceSection.compress,
-                      isSelected: controller.currentSection.value == WorkspaceSection.compress,
-                      onTap: () => controller.setSection(WorkspaceSection.compress),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_compress'),
+                  icon: Icons.compress_rounded,
+                  section: WorkspaceSection.compress,
+                  isSelected:
+                      state.currentSection == WorkspaceSection.compress,
+                  onTap: () => notifier.setSection(WorkspaceSection.compress),
+                  isDark: isDark,
+                ),
 
                 const SizedBox(height: AppSpacing.md),
                 _buildDivider(isDark),
 
                 // 3. 发现
-                _buildSectionHeader('探索', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_explore'), isDark),
                 const SizedBox(height: 4),
-                Obx(() => _buildNavItem(
-                      label: '热门发现',
-                      icon: Icons.local_fire_department_rounded,
-                      section: WorkspaceSection.trending,
-                      isSelected: controller.currentSection.value == WorkspaceSection.trending,
-                      onTap: () => controller.setSection(WorkspaceSection.trending),
-                      isDark: isDark,
-                    )),
+                _buildNavItem(
+                  label: AppStrings.tr('ws_trending'),
+                  icon: Icons.local_fire_department_rounded,
+                  section: WorkspaceSection.trending,
+                  isSelected:
+                      state.currentSection == WorkspaceSection.trending,
+                  onTap: () => notifier.setSection(WorkspaceSection.trending),
+                  isDark: isDark,
+                ),
               ],
             ),
           ),
 
           // 底部用户简要卡片
-          _buildUserFooter(context, controller, isDark),
+          _buildUserFooter(context, notifier, isDark),
         ],
       ),
     );
@@ -128,7 +139,7 @@ class WorkspaceSidebar extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textSubtle,
           letterSpacing: 0.5,
         ),
       ),
@@ -141,7 +152,7 @@ class WorkspaceSidebar extends StatelessWidget {
       child: Divider(
         height: 1,
         thickness: 1,
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
       ),
     );
   }
@@ -156,9 +167,9 @@ class WorkspaceSidebar extends StatelessWidget {
     int? count,
     bool highlightCount = false,
   }) {
-    final activeBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeBg = (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder;
+    final activeFg = (isDark ? AppColorTokens.dark : AppColorTokens.light).textPrimary;
+    final inactiveFg = (isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted;
 
     return InkWell(
       onTap: onTap,
@@ -172,7 +183,7 @@ class WorkspaceSidebar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
           border: isSelected
               ? Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorderStrong,
                   width: 1,
                 )
               : null,
@@ -201,7 +212,7 @@ class WorkspaceSidebar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: highlightCount
                       ? AppColors.primary.withValues(alpha: 0.15)
-                      : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                      : ((isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder),
                   borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                 ),
                 child: Text(
@@ -209,7 +220,7 @@ class WorkspaceSidebar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: highlightCount ? AppColors.primary : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    color: highlightCount ? AppColors.primary : ((isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted),
                   ),
                 ),
               ),
@@ -220,58 +231,71 @@ class WorkspaceSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildUserFooter(BuildContext context, WorkspaceController controller, bool isDark) {
-    final profileController = Get.find<ProfileController>();
+  Widget _buildUserFooter(
+    BuildContext context,
+    WorkspaceNotifier notifier,
+    bool isDark,
+  ) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final profileState = ref.watch(profileProvider);
+        final isLogged = profileState.isLoggedIn;
+        final user = profileState.user;
+        final name = user?.username ??
+            (isLogged
+                ? AppStrings.tr('ws_logged_in_member')
+                : AppStrings.tr('ws_guest'));
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-        border: Border(
-          top: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
+        return Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelElevated,
+            border: Border(
+              top: BorderSide(
+                color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
+                width: 1,
+              ),
+            ),
           ),
-        ),
-      ),
-      child: Obx(() {
-        final isLogged = profileController.isLoggedIn.value;
-        final user = profileController.user.value;
-        final name = user?.username ?? (isLogged ? '已登录会员' : '未登录访客');
-
-        return InkWell(
-          onTap: () => controller.setSection(WorkspaceSection.profile),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                  child: const Icon(Icons.person_rounded, size: 16, color: AppColors.primary),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+          child: InkWell(
+            onTap: () => notifier.setSection(WorkspaceSection.profile),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Row(
+                children: [
+                  UserAvatar(
+                    avatarUrl: user?.avatar,
+                    username: user?.username,
+                    email: user?.email,
+                    size: 28,
+                    isLoggedIn: isLogged,
+                    loggedOutIcon: Icons.person_rounded,
+                    loggedOutColor: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textPrimary,
                         ),
                       ),
                       Text(
-                        isLogged ? 'VIP 会员' : '点击登录同步',
+                        isLogged
+                            ? AppStrings.tr('ws_vip_member')
+                            : AppStrings.tr('ws_click_to_login'),
                         style: TextStyle(
                           fontSize: 10,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted,
                         ),
                       ),
                     ],
@@ -280,13 +304,14 @@ class WorkspaceSidebar extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textSubtle,
                 ),
               ],
             ),
           ),
+        ),
         );
-      }),
+      },
     );
   }
 }

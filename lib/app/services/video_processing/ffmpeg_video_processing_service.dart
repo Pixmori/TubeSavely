@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/stream_information.dart';
-import 'package:path/path.dart' as path;
 import 'package:tubesavely/app/utils/logger.dart';
 import 'video_processing_service.dart';
 
@@ -71,7 +69,14 @@ class FFmpegVideoProcessingService implements VideoProcessingService {
     Map<String, dynamic>? options,
     VideoProcessingProgressCallback? onProgress,
     VideoProcessingFailureCallback? onFailure,
+    Future<void>? cancellation,
   }) async {
+    var canceled = false;
+    if (cancellation != null) {
+      unawaited(cancellation.then<void>((_) {
+        canceled = true;
+      }));
+    }
     try {
       // 检查源文件是否存在
       final sourceFile = File(sourcePath);
@@ -81,6 +86,7 @@ class FFmpegVideoProcessingService implements VideoProcessingService {
 
       // 获取媒体信息
       final mediaInfo = await getMediaInfo(sourcePath);
+      if (canceled) return null;
       final totalDuration = double.tryParse(mediaInfo?['duration'] ?? '0') ?? 0;
 
       // 构建FFmpeg命令
@@ -108,21 +114,26 @@ class FFmpegVideoProcessingService implements VideoProcessingService {
       final completer = Completer<String?>();
 
       // 执行FFmpeg命令
-      FFmpegKit.executeAsync(
+      final session = await FFmpegKit.executeAsync(
         command,
         (session) async {
-          final returnCode = await session.getReturnCode();
-
-          if (ReturnCode.isSuccess(returnCode)) {
-            Logger.d('FFmpeg convert success: $outputPath');
-            onProgress?.call(VideoProcessingProgressType.convert, 100);
-            completer.complete(outputPath);
-          } else {
-            final failMessage =
-                'FFmpeg convert failed with code: ${returnCode?.getValue()}';
-            Logger.e(failMessage);
-            onFailure?.call(Exception(failMessage));
-            completer.complete(null);
+          try {
+            final returnCode = await session.getReturnCode();
+            if (ReturnCode.isSuccess(returnCode)) {
+              Logger.d('FFmpeg convert success: $outputPath');
+              onProgress?.call(VideoProcessingProgressType.convert, 100);
+              completer.complete(outputPath);
+            } else {
+              if (!ReturnCode.isCancel(returnCode)) {
+                final message =
+                    'FFmpeg convert failed with code: ${returnCode?.getValue()}';
+                Logger.e(message);
+                onFailure?.call(Exception(message));
+              }
+              completer.complete(null);
+            }
+          } catch (error, stack) {
+            completer.completeError(error, stack);
           }
         },
         (log) {
@@ -138,6 +149,16 @@ class FFmpegVideoProcessingService implements VideoProcessingService {
         },
       );
 
+      if (cancellation != null) {
+        unawaited(cancellation.then((_) async {
+          final sessionId = session.getSessionId();
+          if (!completer.isCompleted && sessionId != null) {
+            await FFmpegKit.cancel(sessionId);
+          }
+        }).catchError((Object error) {
+          Logger.e('Error canceling FFmpeg conversion: $error');
+        }));
+      }
       return await completer.future;
     } catch (e) {
       Logger.e('Error converting video: $e');

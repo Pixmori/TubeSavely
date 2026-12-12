@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/navigation/app_navigator.dart';
 import '../services/video_processing/ffmpeg_installer_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 跨平台通用的 FFmpeg 友好安装引导对话框
 class FFmpegInstallDialog extends StatefulWidget {
@@ -12,8 +13,8 @@ class FFmpegInstallDialog extends StatefulWidget {
 
   /// 快速弹出安装引导对话框
   static Future<bool> show() async {
-    final result = await Get.dialog<bool>(
-      const FFmpegInstallDialog(),
+    final result = await AppNavigator.showAppDialog<bool>(
+      builder: (_) => const FFmpegInstallDialog(),
       barrierDismissible: false,
     );
     return result == true;
@@ -44,11 +45,11 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
         if (installed) {
           _status = FFmpegInstallStatus.installed;
           _progress = 1.0;
-          _message = 'ffmpeg_installed_success'.tr;
+          _message = AppStrings.tr('ffmpeg_installed_success');
         } else {
           _status = FFmpegInstallStatus.notInstalled;
           _progress = 0.0;
-          _message = 'ffmpeg_not_found'.tr;
+          _message = AppStrings.tr('ffmpeg_not_found');
         }
       });
     }
@@ -80,7 +81,7 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
 
       if (success) {
         Future.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) Get.back(result: true);
+          if (mounted) Navigator.of(context).pop(true);
         });
       }
     }
@@ -103,7 +104,7 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'ffmpeg_install_title'.tr,
+              AppStrings.tr('ffmpeg_install_title'),
               style: AppTextStyles.titleMedium,
             ),
           ),
@@ -116,12 +117,12 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'ffmpeg_install_desc'.tr,
+              AppStrings.tr('ffmpeg_install_desc'),
               style: AppTextStyles.bodyMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              'ffmpeg_not_found'.tr,
+              AppStrings.tr('ffmpeg_not_found'),
               style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
@@ -135,17 +136,17 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
       actions: [
         if (!_isInstalling)
           TextButton(
-            onPressed: () => Get.back(result: false),
-            child: Text('cancel'.tr),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(AppStrings.tr('cancel')),
           ),
         if (_status == FFmpegInstallStatus.installed)
           ElevatedButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.of(context).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
             ),
-            child: Text('confirm'.tr),
+            child: Text(AppStrings.tr('confirm')),
           ),
       ],
     );
@@ -156,7 +157,7 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'ffmpeg_install_options'.tr,
+          AppStrings.tr('ffmpeg_install_options'),
           style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -173,8 +174,8 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
               backgroundColor: AppColors.primary,
               child: Icon(Icons.flash_on, color: Colors.white, size: 20),
             ),
-            title: Text('ffmpeg_auto_install'.tr, style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold)),
-            subtitle: Text('ffmpeg_auto_install_desc'.tr, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
+            title: Text(AppStrings.tr('ffmpeg_auto_install'), style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold)),
+            subtitle: Text(AppStrings.tr('ffmpeg_auto_install_desc'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
             onTap: _installFFmpeg,
           ),
         ),
@@ -191,8 +192,8 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
               backgroundColor: Colors.grey,
               child: Icon(Icons.open_in_browser, color: Colors.white, size: 20),
             ),
-            title: Text('ffmpeg_manual_install'.tr, style: AppTextStyles.bodyMedium),
-            subtitle: Text('ffmpeg_manual_install_desc'.tr, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
+            title: Text(AppStrings.tr('ffmpeg_manual_install'), style: AppTextStyles.bodyMedium),
+            subtitle: Text(AppStrings.tr('ffmpeg_manual_install_desc'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
             onTap: _openFFmpegWebsite,
           ),
         ),
@@ -251,7 +252,7 @@ class _FFmpegInstallDialogState extends State<FFmpegInstallDialog> {
                 child: ElevatedButton.icon(
                   onPressed: _installFFmpeg,
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: Text('retry'.tr),
+                  label: Text(AppStrings.tr('retry')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,

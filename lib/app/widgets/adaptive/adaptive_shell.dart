@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart' hide ScreenType;
-import '../../services/theme_service.dart';
+import '../../core/i18n/app_strings.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/theme/theme_provider.dart';
+import '../../core/providers/app_services_providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import 'responsive_layout.dart';
@@ -136,7 +138,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   Widget _buildDesktopLayout(BuildContext context, AppScreenType screenType) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     // 平板默认折叠，宽屏桌面默认展开
     final bool isCollapsed =
@@ -146,7 +147,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         : AppSpacing.desktopSidebarWidth;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070A11) : const Color(0xFFF1F5F9),
+      backgroundColor: context.appPanelBg,
       body: Row(
         children: [
           // 左侧现代多态侧边栏 (Sidebar)
@@ -392,7 +393,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 size: 18,
                 color: AppColors.textSecondary,
               ),
-              tooltip: _isSidebarCollapsed ? '展开边栏' : '折叠边栏',
+              tooltip: _isSidebarCollapsed
+                  ? AppStrings.tr('shell_expand_sidebar')
+                  : AppStrings.tr('shell_collapse_sidebar'),
               onPressed: () {
                 setState(() {
                   _isSidebarCollapsed = !_isSidebarCollapsed;
@@ -449,13 +452,13 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
         size: 20,
       ),
-      tooltip: isDark ? '切换浅色模式' : '切换暗黑模式',
+      tooltip: isDark
+          ? AppStrings.tr('shell_light_mode')
+          : AppStrings.tr('shell_dark_mode'),
       onPressed: () {
-        if (Get.isRegistered<ThemeService>()) {
-          Get.find<ThemeService>().switchTheme();
-        } else {
-          Get.changeThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-        }
+        final next = isDark ? ThemeMode.light : ThemeMode.dark;
+        appProviderContainer.read(themeModeProvider.notifier).setThemeMode(next);
+        appProviderContainer.read(storageProvider).saveThemeMode(next);
       },
     );
   }

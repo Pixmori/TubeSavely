@@ -1,39 +1,44 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../controllers/api_test_controller.dart';
-import '../../../theme/app_colors.dart';
+
+import '../../../core/i18n/app_strings.dart';
+import '../../../core/i18n/locale_provider.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/adaptive/adaptive_scaffold.dart';
-
-import 'package:flutter/cupertino.dart';
+import '../controllers/api_test_controller.dart';
 
 /// API测试页面
-class ApiTestView extends GetView<ApiTestController> {
+class ApiTestView extends ConsumerWidget {
   const ApiTestView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final state = ref.watch(apiTestProvider);
+    final notifier = ref.read(apiTestProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
-          'API测试',
+          AppStrings.tr('api_test_title'),
           style: AppTextStyles.titleLarge,
         ),
         centerTitle: true,
         elevation: 0,
       ),
-      cupertinoNavBar: const CupertinoNavigationBar(
-        middle: Text('API测试'),
+      cupertinoNavBar: CupertinoNavigationBar(
+        middle: Text(AppStrings.tr('api_test_title')),
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16.w),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildApiTestSection(),
+            _buildApiTestSection(state, notifier),
             SizedBox(height: 16.h),
-            _buildApiResponseSection(),
+            _buildApiResponseSection(state),
           ],
         ),
       ),
@@ -41,7 +46,7 @@ class ApiTestView extends GetView<ApiTestController> {
   }
 
   /// 构建API测试区域
-  Widget _buildApiTestSection() {
+  Widget _buildApiTestSection(ApiTestState state, ApiTestNotifier notifier) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -53,34 +58,33 @@ class ApiTestView extends GetView<ApiTestController> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'API测试',
+              AppStrings.tr('api_test_title'),
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             SizedBox(height: 16.h),
-            _buildApiSelector(),
+            _buildApiSelector(state, notifier),
             SizedBox(height: 16.h),
-            _buildApiParamsSection(),
+            _buildApiParamsSection(state, notifier),
             SizedBox(height: 16.h),
             SizedBox(
               width: double.infinity,
-              child: Obx(() => ElevatedButton(
-                    onPressed: controller.isLoading.value
-                        ? null
-                        : controller.sendApiRequest,
-                    child: controller.isLoading.value
-                        ? SizedBox(
-                            width: 20.w,
-                            height: 20.w,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.w,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : Text('发送请求'),
-                  )),
+              child: ElevatedButton(
+                onPressed: state.isLoading ? null : notifier.sendApiRequest,
+                child: state.isLoading
+                    ? SizedBox(
+                        width: 20.w,
+                        height: 20.w,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.w,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                    : Text(AppStrings.tr('dev_send_request')),
+              ),
             ),
           ],
         ),
@@ -89,85 +93,88 @@ class ApiTestView extends GetView<ApiTestController> {
   }
 
   /// 构建API选择器
-  Widget _buildApiSelector() {
+  Widget _buildApiSelector(ApiTestState state, ApiTestNotifier notifier) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '选择API',
+          AppStrings.tr('api_test_select'),
           style: AppTextStyles.bodyMedium.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
         SizedBox(height: 8.h),
-        Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedApi.value,
-              decoration: InputDecoration(
-                labelText: 'API接口',
-                border: OutlineInputBorder(),
-              ),
-              items: controller.apiList
-                  .map((api) => DropdownMenuItem(
-                        value: api,
-                        child: Text(api),
-                      ))
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  controller.selectedApi.value = value;
-                  controller.updateParamsForSelectedApi();
-                }
-              },
-            )),
+        DropdownButtonFormField<String>(
+          value: state.selectedApi,
+          decoration: InputDecoration(
+            labelText: AppStrings.tr('api_test_interface'),
+            border: const OutlineInputBorder(),
+          ),
+          items: notifier.apiList
+              .map((api) => DropdownMenuItem(
+                    value: api,
+                    child: Text(api),
+                  ))
+              .toList(),
+          onChanged: (value) {
+            if (value != null) {
+              notifier.setSelectedApi(value);
+            }
+          },
+        ),
       ],
     );
   }
 
   /// 构建API参数区域
-  Widget _buildApiParamsSection() {
-    return Obx(() {
-      final params = controller.apiParams;
-      
-      if (params.isEmpty) {
-        return Text(
-          '该API不需要参数',
-          style: AppTextStyles.bodyMedium,
-        );
-      }
-      
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '参数',
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          ...params.entries.map((entry) => _buildParamField(entry.key, entry.value)),
-        ],
+  Widget _buildApiParamsSection(ApiTestState state, ApiTestNotifier notifier) {
+    final params = state.apiParams;
+
+    if (params.isEmpty) {
+      return Text(
+        AppStrings.tr('api_test_no_params'),
+        style: AppTextStyles.bodyMedium,
       );
-    });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.tr('api_test_params'),
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 8.h),
+        ...params.entries.map(
+          (entry) => _buildParamField(notifier, entry.key, entry.value),
+        ),
+      ],
+    );
   }
-  
+
   /// 构建参数输入字段
-  Widget _buildParamField(String key, dynamic defaultValue) {
+  Widget _buildParamField(
+    ApiTestNotifier notifier,
+    String key,
+    dynamic defaultValue,
+  ) {
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
       child: TextField(
-        controller: controller.getControllerForParam(key),
+        controller: notifier.getControllerForParam(key),
         decoration: InputDecoration(
           labelText: key,
           hintText: defaultValue?.toString() ?? '',
-          border: OutlineInputBorder(),
+          border: const OutlineInputBorder(),
         ),
       ),
     );
   }
 
   /// 构建API响应区域
-  Widget _buildApiResponseSection() {
+  Widget _buildApiResponseSection(ApiTestState state) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -179,7 +186,7 @@ class ApiTestView extends GetView<ApiTestController> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '响应结果',
+              AppStrings.tr('api_test_response'),
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -193,17 +200,13 @@ class ApiTestView extends GetView<ApiTestController> {
                 borderRadius: BorderRadius.circular(8.r),
                 border: Border.all(color: Colors.grey.shade300),
               ),
-              child: Obx(() => Text(
-                    controller.apiResponse.value.isEmpty
-                        ? '请发送请求...'
-                        : controller.apiResponse.value,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontFamily: 'monospace',
-                    ),
-                  )),
               constraints: BoxConstraints(
                 minHeight: 200.h,
                 maxHeight: 400.h,
+              ),
+              child: Text(
+                state.apiResponse.isEmpty ? AppStrings.tr('dev_send_request_hint') : state.apiResponse,
+                style: AppTextStyles.code,
               ),
             ),
           ],

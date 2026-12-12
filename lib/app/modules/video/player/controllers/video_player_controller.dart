@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/navigation/app_navigator.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/repositories/video_player_repository.dart';
-import 'package:tubesavely/app/routes/app_pages.dart';
+import 'package:tubesavely/app/routes/app_routes.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 import 'package:tubesavely/app/utils/logger.dart';
 import 'package:tubesavely/app/utils/utils.dart';
@@ -24,278 +28,235 @@ class SubtitleTrack {
 }
 
 /// 视频播放控制器
-class VideoPlayerController extends GetxController {
-  final VideoPlayerRepository _videoPlayerRepository =
-      Get.find<VideoPlayerRepository>();
+class VideoPlayerController with ChangeNotifier {
+  final VideoPlayerRepository _videoPlayerRepository;
 
-  // 视频控制器
   late final VideoController videoController;
 
-  // 是否显示控制器
-  final RxBool showControls = true.obs;
-
-  // 控制器隐藏计时器
+  bool showControls = true;
   Timer? _hideControlsTimer;
+  Timer? _syncTimer;
+  bool _disposed = false;
 
-  // 是否拖动进度条
-  final RxBool isDraggingProgress = false.obs;
+  bool isDraggingProgress = false;
+  double dragProgress = 0.0;
+  VideoModel? currentVideo;
+  PlayerStatus status = PlayerStatus.idle;
+  double position = 0.0;
+  double duration = 0.0;
+  double volume = 1.0;
+  bool isMuted = false;
+  bool isFullscreen = false;
+  double playbackSpeed = 1.0;
+  SubtitleTrack? currentSubtitle;
+  List<SubtitleTrack> availableSubtitles = const [];
 
-  // 拖动进度值
-  final RxDouble dragProgress = 0.0.obs;
+  VideoPlayerController({
+    Object? initialArguments,
+    VideoPlayerRepository? videoPlayerRepository,
+  }) : _videoPlayerRepository = videoPlayerRepository ??
+            appProviderContainer.read(providers.videoPlayerRepositoryProvider) {
+    _init(initialArguments);
+  }
 
-  // 当前视频
-  final Rx<VideoModel?> currentVideo = Rx<VideoModel?>(null);
-
-  // 播放状态
-  final Rx<PlayerStatus> status = Rx<PlayerStatus>(PlayerStatus.idle);
-
-  // 播放进度
-  final RxDouble position = 0.0.obs;
-
-  // 视频总时长
-  final RxDouble duration = 0.0.obs;
-
-  // 音量
-  final RxDouble volume = 1.0.obs;
-
-  // 是否静音
-  final RxBool isMuted = false.obs;
-
-  // 是否全屏
-  final RxBool isFullscreen = false.obs;
-
-  // 播放速度
-  final RxDouble playbackSpeed = 1.0.obs;
-
-  // 当前字幕
-  final Rx<SubtitleTrack?> currentSubtitle = Rx<SubtitleTrack?>(null);
-
-  // 可用字幕列表
-  final RxList<SubtitleTrack> availableSubtitles = <SubtitleTrack>[].obs;
-
-  @override
-  void onInit() {
-    super.onInit();
-    Logger.d('VideoPlayerController initialized');
-
-    // 创建视频控制器
-    videoController = _videoPlayerRepository.createVideoController();
-
-    // 获取传递的参数
-    if (Get.arguments != null) {
-      if (Get.arguments is VideoModel) {
-        // 如果传递的是视频模型
-        final video = Get.arguments as VideoModel;
-        currentVideo.value = video;
-
-        // 获取最高质量的视频URL
-        String videoUrl = '';
-        if (video.qualities.isNotEmpty) {
-          videoUrl = video.qualities.first.url;
-        } else if (video.formats.isNotEmpty) {
-          videoUrl = video.formats.first.url;
-        } else {
-          videoUrl = video.url;
-        }
-
-        // 播放视频
-        if (videoUrl.isNotEmpty) {
-          playVideo(url: videoUrl, video: video);
-        }
-      } else if (Get.arguments is String) {
-        // 如果传递的是URL字符串
-        final url = Get.arguments as String;
-        if (url.startsWith('http')) {
-          // 网络视频
-          playVideo(url: url);
-        } else {
-          // 本地视频
-          playLocalFile(url);
-        }
-      }
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
     }
+  }
 
-    // 定时更新状态
-    Timer.periodic(const Duration(milliseconds: 500), (_) {
-      // 更新播放状态
-      status.value = _videoPlayerRepository.status;
+  void _init(Object? initialArguments) {
+    Logger.d('VideoPlayerController initialized');
+    videoController = _videoPlayerRepository.createVideoController();
+    handleArguments(initialArguments);
 
-      // 更新播放进度
-      if (!isDraggingProgress.value) {
-        position.value = _videoPlayerRepository.position;
+    _syncTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      status = _videoPlayerRepository.status;
+      if (!isDraggingProgress) {
+        position = _videoPlayerRepository.position;
       }
-
-      // 更新视频总时长
-      duration.value = _videoPlayerRepository.duration;
-
-      // 更新音量
-      volume.value = _videoPlayerRepository.volume;
-
-      // 更新静音状态
-      isMuted.value = _videoPlayerRepository.isMuted;
-
-      // 更新全屏状态
-      isFullscreen.value = _videoPlayerRepository.isFullscreen;
+      duration = _videoPlayerRepository.duration;
+      volume = _videoPlayerRepository.volume;
+      isMuted = _videoPlayerRepository.isMuted;
+      isFullscreen = _videoPlayerRepository.isFullscreen;
+      _notify();
     });
   }
 
-  @override
-  void onClose() {
-    _hideControlsTimer?.cancel();
-    super.onClose();
+  void handleArguments(Object? args) {
+    if (args == null) return;
+    if (args is VideoModel) {
+      currentVideo = args;
+      String videoUrl = '';
+      if (args.qualities.isNotEmpty) {
+        videoUrl = args.qualities.first.url;
+      } else if (args.formats.isNotEmpty) {
+        videoUrl = args.formats.first.url;
+      } else {
+        videoUrl = args.url;
+      }
+      if (videoUrl.isNotEmpty) {
+        playVideo(url: videoUrl, video: args);
+      }
+    } else if (args is String) {
+      if (args.startsWith('http')) {
+        playVideo(url: args);
+      } else {
+        playLocalFile(args);
+      }
+    }
   }
 
-  /// 播放视频
-  ///
-  /// [url] 视频URL
-  /// [video] 视频模型（可选）
+  @override
+  void dispose() {
+    _disposed = true;
+    _hideControlsTimer?.cancel();
+    _syncTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> playVideo({required String url, VideoModel? video}) async {
     try {
       await _videoPlayerRepository.playVideo(url: url, video: video);
       if (video != null) {
-        currentVideo.value = video;
+        currentVideo = video;
+        _notify();
       }
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error playing video: $e');
-      Utils.showSnackbar('错误', '播放视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('detail_play_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 播放本地视频
-  ///
-  /// [filePath] 本地视频文件路径
   Future<void> playLocalFile(String filePath) async {
     try {
       await _videoPlayerRepository.playLocalFile(filePath);
-      currentVideo.value = null;
+      currentVideo = null;
+      _notify();
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error playing local file: $e');
-      Utils.showSnackbar('错误', '播放本地视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_local_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 暂停/继续播放
   void togglePlayPause() {
-    if (status.value == PlayerStatus.playing) {
+    if (status == PlayerStatus.playing) {
       _videoPlayerRepository.pauseVideo();
-    } else if (status.value == PlayerStatus.paused ||
-        status.value == PlayerStatus.completed) {
+    } else if (status == PlayerStatus.paused ||
+        status == PlayerStatus.completed) {
       _videoPlayerRepository.resumeVideo();
     }
     _resetControlsTimer();
   }
 
-  /// 停止播放
   void stopVideo() {
     _videoPlayerRepository.stopVideo();
-    showControls.value = true;
-    if (_hideControlsTimer != null) {
-      _hideControlsTimer!.cancel();
-      _hideControlsTimer = null;
-    }
+    showControls = true;
+    _hideControlsTimer?.cancel();
+    _hideControlsTimer = null;
+    _notify();
   }
 
-  /// 跳转到指定位置
-  ///
-  /// [seconds] 秒数
   Future<void> seekTo(double seconds) async {
     await _videoPlayerRepository.seekTo(seconds);
     _resetControlsTimer();
   }
 
-  /// 设置音量
-  ///
-  /// [value] 音量值，范围 0.0 - 1.0
   Future<void> setVolume(double value) async {
     await _videoPlayerRepository.setVolume(value);
     _resetControlsTimer();
   }
 
-  /// 静音/取消静音
   Future<void> toggleMute() async {
     await _videoPlayerRepository.toggleMute();
     _resetControlsTimer();
   }
 
-  /// 切换全屏状态
   void toggleFullscreen() {
     _videoPlayerRepository.toggleFullscreen();
     _resetControlsTimer();
   }
 
-  /// 显示/隐藏控制器
   void toggleControls() {
-    showControls.value = !showControls.value;
+    showControls = !showControls;
+    _notify();
     _resetControlsTimer();
   }
 
-  /// 开始拖动进度条
   void startDraggingProgress(double value) {
-    isDraggingProgress.value = true;
-    dragProgress.value = value;
+    isDraggingProgress = true;
+    dragProgress = value;
+    _notify();
   }
 
-  /// 更新拖动进度
   void updateDragProgress(double value) {
-    dragProgress.value = value;
+    dragProgress = value;
+    _notify();
   }
 
-  /// 结束拖动进度条
   Future<void> endDraggingProgress() async {
-    isDraggingProgress.value = false;
-    await seekTo(dragProgress.value * duration.value);
+    isDraggingProgress = false;
+    await seekTo(dragProgress * duration);
   }
 
-  /// 获取格式化的当前播放时间
   String getFormattedPosition() {
     return _videoPlayerRepository.getFormattedPosition();
   }
 
-  /// 获取格式化的视频总时长
   String getFormattedDuration() {
     return _videoPlayerRepository.getFormattedDuration();
   }
 
-  /// 重置控制器隐藏计时器
   void _resetControlsTimer() {
     _hideControlsTimer?.cancel();
 
-    // 如果正在播放，则设置计时器自动隐藏控制器
-    if (status.value == PlayerStatus.playing) {
+    if (status == PlayerStatus.playing) {
       _hideControlsTimer = Timer(const Duration(seconds: 3), () {
-        if (status.value == PlayerStatus.playing && !isDraggingProgress.value) {
-          showControls.value = false;
+        if (status == PlayerStatus.playing && !isDraggingProgress) {
+          showControls = false;
+          _notify();
         }
       });
     } else {
-      // 如果不是播放状态，则始终显示控制器
-      showControls.value = true;
+      showControls = true;
+      _notify();
     }
   }
 
-  /// 延迟隐藏控制器
   void hideControlsDelayed() {
     _hideControlsTimer?.cancel();
     _hideControlsTimer = Timer(const Duration(seconds: 1), () {
-      showControls.value = false;
+      showControls = false;
+      _notify();
     });
   }
 
-  /// 设置播放速度
   Future<void> setPlaybackSpeed(double speed) async {
     try {
       await _videoPlayerRepository.setPlaybackSpeed(speed);
-      playbackSpeed.value = speed;
+      playbackSpeed = speed;
+      _notify();
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error setting playback speed: $e');
-      Utils.showSnackbar('错误', '设置播放速度时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_speed_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 设置字幕
   Future<void> setSubtitle(SubtitleTrack? subtitle) async {
     try {
       if (subtitle == null) {
@@ -303,65 +264,73 @@ class VideoPlayerController extends GetxController {
       } else {
         await _videoPlayerRepository.setSubtitle(subtitle.id);
       }
-      currentSubtitle.value = subtitle;
+      currentSubtitle = subtitle;
+      _notify();
       _resetControlsTimer();
     } catch (e) {
       Logger.e('Error setting subtitle: $e');
-      Utils.showSnackbar('错误', '设置字幕时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_subtitle_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 分享视频
   void shareVideo() {
     try {
-      if (currentVideo.value != null) {
-        final video = currentVideo.value!;
-        final String shareText = '${video.title}\n${video.url}';
-        Utils.shareText(shareText);
+      if (currentVideo != null) {
+        final video = currentVideo!;
+        Utils.shareText('${video.title}\n${video.url}');
       }
     } catch (e) {
       Logger.e('Error sharing video: $e');
-      Utils.showSnackbar('错误', '分享视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_share_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 下载视频
   void downloadVideo() {
     try {
-      if (currentVideo.value != null) {
-        final video = currentVideo.value!;
-        Get.toNamed(Routes.VIDEO_DETAIL, arguments: video);
+      if (currentVideo != null) {
+        AppNavigator.toNamed(Routes.VIDEO_DETAIL, arguments: currentVideo);
       }
     } catch (e) {
       Logger.e('Error downloading video: $e');
-      Utils.showSnackbar('错误', '下载视频时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 显示视频信息
   void showVideoInfo() {
     try {
-      if (currentVideo.value != null) {
-        final video = currentVideo.value!;
+      if (currentVideo != null) {
+        final video = currentVideo!;
 
-        Get.dialog(
-          AlertDialog(
-            title: const Text('视频信息'),
+        AppNavigator.showAppDialog<void>(
+          builder: (dialogContext) => AlertDialog(
+            title: Text(AppStrings.tr('player_video_info')),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('标题: ${video.title}'),
+                  Text(AppStrings.tr('player_meta_title', params: {'title': video.title})),
                   const SizedBox(height: 8),
-                  Text('来源: ${video.platform}'),
+                  Text(AppStrings.tr('player_meta_source', params: {'source': video.platform ?? ''})),
                   if (video.author != null) ...[
                     const SizedBox(height: 8),
-                    Text('作者: ${video.author}'),
+                    Text(AppStrings.tr('player_meta_author', params: {'author': video.author!})),
                   ],
                   if (video.duration != null) ...[
                     const SizedBox(height: 8),
-                    Text('时长: ${_formatDuration(video.duration!)}'),
+                    Text(AppStrings.tr('player_meta_duration', params: {'duration': _formatDuration(video.duration!)})),
                   ],
                   const SizedBox(height: 8),
                   Text('URL: ${video.url}'),
@@ -370,8 +339,8 @@ class VideoPlayerController extends GetxController {
             ),
             actions: [
               TextButton(
-                onPressed: () => Get.back(),
-                child: const Text('关闭'),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.tr('common_close')),
               ),
             ],
           ),
@@ -379,14 +348,23 @@ class VideoPlayerController extends GetxController {
       }
     } catch (e) {
       Logger.e('Error showing video info: $e');
-      Utils.showSnackbar('错误', '显示视频信息时出错: $e', isError: true);
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        AppStrings.tr('player_info_error', params: {'error': '$e'}),
+        isError: true,
+      );
     }
   }
 
-  /// 格式化时长
   String _formatDuration(int seconds) {
-    final int minutes = seconds ~/ 60;
-    final int remainingSeconds = seconds % 60;
-    return '$minutes:${remainingSeconds.toString().padLeft(2, '0')}';
+    final Duration duration = Duration(seconds: seconds);
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
+    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
+    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
+    if (duration.inHours > 0) {
+      return '${twoDigits(duration.inHours)}:$twoDigitMinutes:$twoDigitSeconds';
+    } else {
+      return '$twoDigitMinutes:$twoDigitSeconds';
+    }
   }
 }

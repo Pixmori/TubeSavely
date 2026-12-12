@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../core/i18n/app_strings.dart';
 import '../../utils/platform_util.dart';
+
+const String _adaptiveDefaultSentinel = '__tubesavely_default__';
 
 /// 自适应弹框 - 根据平台自动选择 Material 或 Cupertino 风格
 class AdaptiveDialog extends StatelessWidget {
@@ -17,8 +20,8 @@ class AdaptiveDialog extends StatelessWidget {
     Key? key,
     required this.title,
     required this.message,
-    this.confirmButtonText = '确认',
-    this.cancelButtonText = '取消',
+    this.confirmButtonText = _adaptiveDefaultSentinel,
+    this.cancelButtonText = _adaptiveDefaultSentinel,
     this.onConfirm,
     this.onCancel,
     this.isDangerousAction = false,
@@ -36,19 +39,25 @@ class AdaptiveDialog extends StatelessWidget {
 
   /// 构建 Cupertino 风格弹框 (iOS)
   Widget _buildCupertinoDialog(BuildContext context) {
+    final resolvedCancel = cancelButtonText == _adaptiveDefaultSentinel
+        ? AppStrings.tr('cancel')
+        : cancelButtonText;
+    final resolvedConfirm = confirmButtonText == _adaptiveDefaultSentinel
+        ? AppStrings.tr('confirm')
+        : confirmButtonText;
     return CupertinoAlertDialog(
       title: Text(title),
       content: content ?? Text(message),
       actions: [
-        if (cancelButtonText != null)
+        if (resolvedCancel != null)
           CupertinoDialogAction(
             onPressed: () {
               Navigator.of(context).pop();
               onCancel?.call();
             },
-            child: Text(cancelButtonText!),
+            child: Text(resolvedCancel),
           ),
-        if (confirmButtonText != null)
+        if (resolvedConfirm != null)
           CupertinoDialogAction(
             isDefaultAction: !isDangerousAction,
             isDestructiveAction: isDangerousAction,
@@ -56,7 +65,7 @@ class AdaptiveDialog extends StatelessWidget {
               Navigator.of(context).pop();
               onConfirm?.call();
             },
-            child: Text(confirmButtonText!),
+            child: Text(resolvedConfirm),
           ),
       ],
     );
@@ -64,26 +73,32 @@ class AdaptiveDialog extends StatelessWidget {
 
   /// 构建 Material 风格弹框 (Android)
   Widget _buildMaterialDialog(BuildContext context) {
+    final resolvedCancel = cancelButtonText == _adaptiveDefaultSentinel
+        ? AppStrings.tr('cancel')
+        : cancelButtonText;
+    final resolvedConfirm = confirmButtonText == _adaptiveDefaultSentinel
+        ? AppStrings.tr('confirm')
+        : confirmButtonText;
     return AlertDialog(
       title: Text(title),
       content: content ?? Text(message),
       actions: [
-        if (cancelButtonText != null)
+        if (resolvedCancel != null)
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               onCancel?.call();
             },
-            child: Text(cancelButtonText!),
+            child: Text(resolvedCancel),
           ),
-        if (confirmButtonText != null)
+        if (resolvedConfirm != null)
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               onConfirm?.call();
             },
             child: Text(
-              confirmButtonText!,
+              resolvedConfirm,
               style: TextStyle(
                 color: isDangerousAction ? Colors.red : Colors.blue,
               ),
@@ -99,8 +114,8 @@ Future<bool?> showAdaptiveDialog({
   required BuildContext context,
   required String title,
   required String message,
-  String? confirmButtonText = '确认',
-  String? cancelButtonText = '取消',
+  String? confirmButtonText = _adaptiveDefaultSentinel,
+  String? cancelButtonText = _adaptiveDefaultSentinel,
   bool isDangerousAction = false,
   Widget? content,
 }) {

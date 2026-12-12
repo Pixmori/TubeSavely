@@ -1,15 +1,18 @@
 import 'dart:io';
 import 'dart:async';
-import 'package:get/get.dart';
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../utils/utils.dart';
 import 'video_processing/desktop_video_processing_service.dart';
-import 'video_processing/ffmpeg_installer_service.dart';
 import 'video_processing/video_processing_service.dart';
 import 'video_processing/video_processing_factory.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 视频转换任务状态
 enum ConversionStatus {
@@ -134,37 +137,49 @@ class ConversionTask {
 /// 视频转换服务
 ///
 /// 负责管理视频转换任务，包括创建、取消和删除任务
-class VideoConverterService extends GetxService {
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
-
-  // 当前转换任务列表
-  final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;
-
-  // 当前正在执行的任务
-  final Rx<ConversionTask?> currentTask = Rx<ConversionTask?>(null);
-
-  // 是否正在转换
-  final RxBool isConverting = false.obs;
-
-  // 视频处理服务
+class VideoConverterService with ChangeNotifier {
+  final StorageProvider _storageProvider;
+  final Directory? _outputDirectory;
   late final VideoProcessingService _videoProcessingService;
 
-  // 当前转换任务ID
-  String? _currentTaskId;
+  VideoConverterService({
+    StorageProvider? storageProvider,
+    VideoProcessingService? videoProcessingService,
+    Directory? outputDirectory,
+  })
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider),
+        _outputDirectory = outputDirectory {
+    _videoProcessingService =
+        videoProcessingService ?? VideoProcessingFactory.getService();
+    currentTask.addListener(notifyListeners);
+    isConverting.addListener(notifyListeners);
+  }
+
+  // 当前转换任务列表
+  final List<ConversionTask> conversionTasks = <ConversionTask>[];
+
+  // 当前正在执行的任务
+  final ValueNotifier<ConversionTask?> currentTask =
+      ValueNotifier<ConversionTask?>(null);
+
+  // 是否正在转换
+  final ValueNotifier<bool> isConverting = ValueNotifier<bool>(false);
+
+  int _lastTaskId = 0;
+  Completer<void>? _activeCancellation;
+  Completer<void>? _activeCompletion;
 
   /// 初始化服务
   Future<VideoConverterService> init() async {
     Logger.d('VideoConverterService initialized');
-
-    // 初始化视频处理服务
-    _videoProcessingService = VideoProcessingFactory.getService();
 
     // 检查服务是否可用
     final isAvailable = await _videoProcessingService.isAvailable();
     Logger.d('Video processing service available: $isAvailable');
 
     // 加载已有的转换任务
-    _loadTasks();
+    await _loadTasks();
 
     return this;
   }
@@ -193,19 +208,21 @@ class VideoConverterService extends GetxService {
       final isAvailable = await _videoProcessingService.isAvailable();
       if (!isAvailable) {
         if (_videoProcessingService is DesktopVideoProcessingService) {
-          final installed = await (_videoProcessingService as DesktopVideoProcessingService).promptInstallFFmpeg();
+          final installed = await _videoProcessingService.promptInstallFFmpeg();
           if (!installed) {
-            Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+            Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
             return null;
           }
         }
       }
 
       // 创建唯一ID
-      final String taskId = DateTime.now().millisecondsSinceEpoch.toString();
+      final now = DateTime.now().microsecondsSinceEpoch;
+      _lastTaskId = now > _lastTaskId ? now : _lastTaskId + 1;
+      final taskId = _lastTaskId.toString();
 
       // 创建目标文件路径
-      final targetFilePath = await _getTargetFilePath(sourceFilePath, format);
+      final targetFilePath = await _getTargetFilePath(sourceFilePath, format, taskId);
 
       // 创建转换任务
       final ConversionTask task = ConversionTask(
@@ -223,14 +240,12 @@ class VideoConverterService extends GetxService {
       await _addTask(task);
 
       // 如果当前没有正在执行的任务，则开始执行
-      if (!isConverting.value) {
-        _processNextTask();
-      }
+      unawaited(_processNextTask());
 
       return task;
     } catch (e) {
       Logger.e('Error creating conversion task: $e');
-      Utils.showSnackbar('convert_failed'.tr, e.toString(), isError: true);
+      Utils.showSnackbar(AppStrings.tr('convert_failed'), e.toString(), isError: true);
       return null;
     }
   }
@@ -252,18 +267,12 @@ class VideoConverterService extends GetxService {
           return false;
         }
 
-        // 如果是正在转换的任务，取消转换
-        if (task.status == ConversionStatus.converting &&
-            _currentTaskId == taskId) {
-          // 当前没有提供直接取消的方法，但我们可以标记任务为取消状态
-          _currentTaskId = null;
-
-          // 重置状态
-          isConverting.value = false;
-          currentTask.value = null;
-
-          // 处理下一个任务
-          _processNextTask();
+        if (currentTask.value?.id == taskId) {
+          final cancellation = _activeCancellation;
+          if (cancellation == null) return false;
+          if (!cancellation.isCompleted) cancellation.complete();
+          await _activeCompletion!.future;
+          return getTask(taskId)?.status == ConversionStatus.canceled;
         }
 
         // 更新任务状态
@@ -294,15 +303,24 @@ class VideoConverterService extends GetxService {
       final taskIndex = conversionTasks.indexWhere((task) => task.id == taskId);
 
       if (taskIndex != -1) {
-        final task = conversionTasks[taskIndex];
+        var task = conversionTasks[taskIndex];
 
         // 如果是当前正在执行的任务，则先取消
         if (currentTask.value?.id == taskId) {
+          final completion = _activeCompletion!.future;
           await cancelTask(taskId);
+          await completion;
+          final finishedTask = getTask(taskId);
+          if (finishedTask == null) return false;
+          task = finishedTask;
         }
 
         // 如果需要删除文件
-        if (deleteFile && task.targetFilePath.isNotEmpty) {
+        if (deleteFile &&
+            task.status == ConversionStatus.completed &&
+            task.targetFilePath.isNotEmpty &&
+            !conversionTasks.any((other) =>
+                other.id != taskId && other.targetFilePath == task.targetFilePath)) {
           final file = File(task.targetFilePath);
           if (await file.exists()) {
             await file.delete();
@@ -340,10 +358,13 @@ class VideoConverterService extends GetxService {
   }
 
   /// 加载任务列表
-  void _loadTasks() {
+  Future<void> _loadTasks() async {
     try {
       final tasks = _storageProvider.getConversionTasks();
-      conversionTasks.assignAll(tasks);
+      conversionTasks
+        ..clear()
+        ..addAll(tasks);
+      notifyListeners();
 
       // 检查是否有未完成的任务
       final pendingTasks = tasks
@@ -359,11 +380,11 @@ class VideoConverterService extends GetxService {
             status: ConversionStatus.pending,
             updatedAt: DateTime.now(),
           );
-          _updateTask(updatedTask);
+          await _updateTask(updatedTask);
         }
 
         // 开始处理下一个任务
-        _processNextTask();
+        unawaited(_processNextTask());
       }
     } catch (e) {
       Logger.e('Error loading conversion tasks: $e');
@@ -373,6 +394,7 @@ class VideoConverterService extends GetxService {
   /// 添加任务到列表和存储
   Future<void> _addTask(ConversionTask task) async {
     conversionTasks.add(task);
+    notifyListeners();
     await _storageProvider.addConversionTask(task);
   }
 
@@ -381,6 +403,7 @@ class VideoConverterService extends GetxService {
     final index = conversionTasks.indexWhere((t) => t.id == task.id);
     if (index != -1) {
       conversionTasks[index] = task;
+      notifyListeners();
       if (saveToStorage) {
         await _storageProvider.updateConversionTask(task);
       }
@@ -390,292 +413,204 @@ class VideoConverterService extends GetxService {
   /// 从列表和存储中移除任务
   Future<void> _removeTask(String taskId) async {
     conversionTasks.removeWhere((task) => task.id == taskId);
+    notifyListeners();
     await _storageProvider.removeConversionTask(taskId);
   }
 
   /// 获取目标文件路径
   Future<String> _getTargetFilePath(
-      String sourceFilePath, String format) async {
+      String sourceFilePath, String format, String taskId) async {
     final sourceFileNameWithoutExt = p.basenameWithoutExtension(sourceFilePath);
 
     // 获取应用文档目录
-    final appDir = await getApplicationDocumentsDirectory();
-    final convertDir = Directory(p.join(appDir.path, 'converted'));
+    final convertDir = _outputDirectory ??
+        Directory(p.join((await getApplicationDocumentsDirectory()).path, 'converted'));
 
     // 确保目录存在
     if (!await convertDir.exists()) {
       await convertDir.create(recursive: true);
     }
 
-    return p.join(convertDir.path, '${sourceFileNameWithoutExt}_converted.$format');
+    final stem = '${sourceFileNameWithoutExt}_converted_$taskId';
+    var path = p.join(convertDir.path, '$stem.$format');
+    var suffix = 1;
+    while (await FileSystemEntity.type(path) != FileSystemEntityType.notFound ||
+        conversionTasks.any((task) => task.targetFilePath == path)) {
+      path = p.join(convertDir.path, '${stem}_${suffix++}.$format');
+    }
+    return path;
   }
 
   /// 处理下一个任务
   Future<void> _processNextTask() async {
+    if (_activeCompletion != null) return;
+    final task = conversionTasks.firstWhereOrNull(
+      (task) => task.status == ConversionStatus.pending,
+    );
+    if (task == null) return;
+
+    final cancellation = Completer<void>();
+    final completion = Completer<void>();
+    _activeCancellation = cancellation;
+    _activeCompletion = completion;
+    currentTask.value = task;
+    isConverting.value = true;
+
     try {
-      // 检查是否有等待中的任务
-      final pendingTasks = conversionTasks
-          .where((task) => task.status == ConversionStatus.pending)
-          .toList();
-
-      if (pendingTasks.isEmpty) {
-        isConverting.value = false;
-        currentTask.value = null;
-        return;
+      await _convertVideo(task, cancellation);
+      if (cancellation.isCompleted) {
+        await _updateTask(task.copyWith(
+          status: ConversionStatus.canceled,
+          updatedAt: DateTime.now(),
+        ));
       }
-
-      // 获取第一个等待中的任务
-      final task = pendingTasks.first;
-
-      // 更新任务状态
-      final updatedTask = task.copyWith(
-        status: ConversionStatus.converting,
-        updatedAt: DateTime.now(),
-      );
-
-      await _updateTask(updatedTask);
-
-      // 设置当前任务
-      currentTask.value = updatedTask;
-      isConverting.value = true;
-
-      // 开始转换
-      await _convertVideo(updatedTask);
     } catch (e) {
-      Logger.e('Error processing next task: $e');
-      isConverting.value = false;
+      Logger.e('Error processing conversion task ${task.id}: $e');
+    } finally {
+      _activeCancellation = null;
       currentTask.value = null;
+      isConverting.value = false;
+      _activeCompletion = null;
+      completion.complete();
+      unawaited(_processNextTask());
     }
   }
 
   /// 转换视频
-  Future<void> _convertVideo(ConversionTask task) async {
+  Future<void> _convertVideo(
+    ConversionTask task,
+    Completer<void> cancellation,
+  ) async {
+    Directory? temporaryDirectory;
+    String? reservedOutput;
     try {
-      // 检查源文件是否存在
-      final sourceFile = File(task.sourceFilePath);
-      if (!await sourceFile.exists()) {
-        throw Exception('Source file does not exist: ${task.sourceFilePath}');
-      }
-
-      // 检查源文件大小
-      final fileSize = await sourceFile.length();
-      if (fileSize <= 0) {
-        throw Exception('Source file is empty: ${task.sourceFilePath}');
-      }
-
-      // 检查源文件是否可读
-      try {
-        final randomAccessFile = await sourceFile.open(mode: FileMode.read);
-        await randomAccessFile.close();
-      } catch (e) {
-        throw Exception(
-            'Source file is not readable: ${task.sourceFilePath}, Error: $e');
-      }
-
-      // 获取视频信息
-      final mediaInfo =
-          await _videoProcessingService.getMediaInfo(task.sourceFilePath);
-      final duration = mediaInfo != null && mediaInfo.containsKey('duration')
-          ? double.tryParse(mediaInfo['duration'].toString()) ?? 0.0
-          : 0.0;
-
-      if (duration <= 0) {
-        Logger.w('Invalid video duration: $duration, using default value');
-      }
-
-      // 创建目标文件目录
-      final targetFile = File(task.targetFilePath);
-      final targetDir = targetFile.parent;
-      if (!await targetDir.exists()) {
-        await targetDir.create(recursive: true);
-      }
-
-      // 检查目标路径是否可写
-      try {
-        final testFile = File('${targetDir.path}/test_write.tmp');
-        await testFile.writeAsString('test');
-        await testFile.delete();
-      } catch (e) {
-        throw Exception(
-            'Target directory is not writable: ${targetDir.path}, Error: $e');
-      }
-
-      // 更新任务状态为转换中
       var updatedTask = task.copyWith(
         status: ConversionStatus.converting,
         progress: 0.0,
         updatedAt: DateTime.now(),
       );
       await _updateTask(updatedTask);
+      if (cancellation.isCompleted) return;
 
-      // 设置当前任务ID
-      _currentTaskId = task.id;
-
-      // 智能判断是否支持 Stream Copy 极速直通
-      final isCopyStream = _canUseStreamCopy(task, mediaInfo);
-      if (isCopyStream) {
-        Logger.i('Stream Copy remuxing enabled for task ${task.id}');
+      final sourceFile = File(task.sourceFilePath);
+      if (!await sourceFile.exists()) {
+        throw Exception('Source file does not exist: ${task.sourceFilePath}');
+      }
+      if (await sourceFile.length() <= 0) {
+        throw Exception('Source file is empty: ${task.sourceFilePath}');
+      }
+      try {
+        final randomAccessFile = await sourceFile.open(mode: FileMode.read);
+        await randomAccessFile.close();
+      } catch (e) {
+        throw Exception('Source file is not readable: ${task.sourceFilePath}, Error: $e');
       }
 
-      // 准备转换选项
-      final Map<String, dynamic> options = _buildConversionOptions(task, mediaInfo: mediaInfo);
+      final mediaInfo =
+          await _videoProcessingService.getMediaInfo(task.sourceFilePath);
+      final duration = double.tryParse(mediaInfo?['duration'].toString() ?? '') ?? 0.0;
+      if (cancellation.isCompleted) return;
 
-      // 执行视频转换
-      DateTime lastProgressTime = DateTime.now();
+      // 旧任务可能共用输出路径。已有成品始终保留。
+      var targetPath = task.targetFilePath;
+      if (await FileSystemEntity.type(targetPath) != FileSystemEntityType.notFound ||
+          conversionTasks.any((other) =>
+              other.id != task.id && other.targetFilePath == targetPath)) {
+        targetPath = await _getTargetFilePath(task.sourceFilePath, task.format, task.id);
+        updatedTask = updatedTask.copyWith(targetFilePath: targetPath);
+        await _updateTask(updatedTask);
+      }
+      final targetFile = File(targetPath);
+      try {
+        await targetFile.parent.create(recursive: true);
+        temporaryDirectory = await targetFile.parent.createTemp('.tubesavely-');
+      } catch (e) {
+        throw Exception('Target directory is not writable: ${targetFile.parent.path}, Error: $e');
+      }
+      if (cancellation.isCompleted) return;
+
+      final temporaryPath = p.join(temporaryDirectory.path, p.basename(targetPath));
+      final options = _buildConversionOptions(task, mediaInfo: mediaInfo);
+      var lastProgressTime = DateTime.now();
+      Exception? conversionError;
       final outputPath = await _videoProcessingService.convertVideo(
         task.sourceFilePath,
-        task.targetFilePath,
+        temporaryPath,
         options: options,
-        onProgress: (type, progress) async {
-          // 进度回调
-          if (duration > 0) {
-            final clampedProgress = progress.clamp(0.0, 100.0) / 100.0;
-            final now = DateTime.now();
-            // 节流控制：间隔小于 250ms 且非完成状态时跳过，避免高频刷新导致界面闪烁
-            if (now.difference(lastProgressTime).inMilliseconds < 250 && clampedProgress < 1.0) {
-              return;
-            }
-            lastProgressTime = now;
+        cancellation: cancellation.future,
+        onProgress: (type, progress) {
+          if (cancellation.isCompleted || _activeCancellation != cancellation ||
+              duration <= 0) return;
 
-            final progressPct = (clampedProgress * 100).toStringAsFixed(1);
-
-            // 更新任务进度
-            final progressTask = updatedTask.copyWith(
-              progress: clampedProgress,
-              statusMessage: 'convert_converting_status'.trParams({'progress': progressPct}),
-              updatedAt: now,
-            );
-
-            // 更新任务状态（仅更新内存，不频繁写磁盘）
-            updatedTask = progressTask;
-            await _updateTask(progressTask, saveToStorage: false);
-
-            // 打印转换进度
-            Logger.d('Conversion progress: $progressPct% for task ${task.id}');
-          }
-        },
-        onFailure: (error) async {
-          // 如果当前任务已被取消，则不更新状态
-          if (_currentTaskId != task.id) {
-            return;
-          }
-
-          // 转换失败
-          final failedTask = updatedTask.copyWith(
-            status: ConversionStatus.failed,
-            errorMessage: 'Error: ${error.toString()}',
-            updatedAt: DateTime.now(),
+          final clampedProgress = progress.clamp(0.0, 100.0) / 100.0;
+          final now = DateTime.now();
+          if (now.difference(lastProgressTime).inMilliseconds < 250 &&
+              clampedProgress < 1.0) return;
+          lastProgressTime = now;
+          updatedTask = updatedTask.copyWith(
+            progress: clampedProgress,
+            statusMessage: AppStrings.tr('convert_converting_status', params: {
+              'progress': (clampedProgress * 100).toStringAsFixed(1),
+            }),
+            updatedAt: now,
           );
-
-          await _updateTask(failedTask);
-
-          Logger.e('Video conversion error: ${error.toString()}');
-          Utils.showSnackbar('convert_failed'.tr, 'Error: ${error.toString()}', isError: true);
-
-          // 处理下一个任务
-          isConverting.value = false;
-          currentTask.value = null;
-          _currentTaskId = null;
-          _processNextTask();
+          unawaited(_updateTask(updatedTask, saveToStorage: false));
         },
+        onFailure: (error) => conversionError = error,
       );
-
-      // 如果当前任务已被取消，则不更新状态
-      if (_currentTaskId != task.id) {
-        // 任务已被取消
-        final canceledTask = updatedTask.copyWith(
-          status: ConversionStatus.canceled,
-          updatedAt: DateTime.now(),
-        );
-
-        await _updateTask(canceledTask);
-
-        // 删除已生成的文件
-        final outputFile = File(task.targetFilePath);
-        if (await outputFile.exists()) {
-          await outputFile.delete();
-        }
-
-        return;
+      if (cancellation.isCompleted) return;
+      if (outputPath == null) {
+        throw conversionError ?? Exception('Conversion failed with null output path');
       }
-
-      if (outputPath != null) {
-        // 检查输出文件是否存在且大小大于0
-        final outputFile = File(outputPath);
-        if (await outputFile.exists() && await outputFile.length() > 0) {
-          // 更新任务状态为已完成
-          final completedTask = updatedTask.copyWith(
-            status: ConversionStatus.completed,
-            progress: 1.0,
-            completedAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
-
-          await _updateTask(completedTask);
-        } else {
-          // 输出文件不存在或为空
-          final failedTask = updatedTask.copyWith(
-            status: ConversionStatus.failed,
-            errorMessage: 'Output file does not exist or is empty: $outputPath',
-            updatedAt: DateTime.now(),
-          );
-
-          await _updateTask(failedTask);
-
-          Logger.e('Output file does not exist or is empty: $outputPath');
-          Utils.showSnackbar('convert_failed'.tr, 'convert_output_empty'.tr, isError: true);
-        }
-      } else {
-        // 转换失败
-        final failedTask = updatedTask.copyWith(
-          status: ConversionStatus.failed,
-          errorMessage: 'Conversion failed with null output path',
-          updatedAt: DateTime.now(),
-        );
-
-        await _updateTask(failedTask);
-
-        Logger.e('Conversion failed with null output path');
-        Utils.showSnackbar('convert_failed'.tr, 'convert_failed'.tr, isError: true);
+      final outputFile = File(temporaryPath);
+      if (!await outputFile.exists() || await outputFile.length() == 0) {
+        throw Exception('Output file does not exist or is empty: $temporaryPath');
       }
+      if (cancellation.isCompleted) return;
 
-      // 处理下一个任务
-      isConverting.value = false;
-      currentTask.value = null;
-      _currentTaskId = null;
-      _processNextTask();
+      // 提交成品后，删除操作会等待任务完成再处理正式文件。
+      _activeCancellation = null;
+      await targetFile.create(exclusive: true);
+      reservedOutput = targetPath;
+      await outputFile.rename(targetPath);
+      reservedOutput = null;
+      await _updateTask(updatedTask.copyWith(
+        status: ConversionStatus.completed,
+        progress: 1.0,
+        completedAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ));
     } catch (e) {
+      if (cancellation.isCompleted) return;
+      _activeCancellation = null;
       Logger.e('Error converting video: $e');
 
-      // 提供更友好的多语言错误信息
-      String userFriendlyError = 'convert_failed'.tr;
+      var message = AppStrings.tr('convert_failed');
       if (e.toString().contains('Source file does not exist')) {
-        userFriendlyError = 'convert_source_not_found'.tr;
+        message = AppStrings.tr('convert_source_not_found');
       } else if (e.toString().contains('Source file is empty')) {
-        userFriendlyError = 'convert_source_empty'.tr;
+        message = AppStrings.tr('convert_source_empty');
       } else if (e.toString().contains('Source file is not readable')) {
-        userFriendlyError = 'convert_source_unreadable'.tr;
+        message = AppStrings.tr('convert_source_unreadable');
       } else if (e.toString().contains('Target directory is not writable')) {
-        userFriendlyError = 'convert_target_unwritable'.tr;
+        message = AppStrings.tr('convert_target_unwritable');
+      } else if (e.toString().contains('Output file does not exist or is empty')) {
+        message = AppStrings.tr('convert_output_empty');
       }
 
-      // 更新任务状态为失败
-      final failedTask = task.copyWith(
+      await _updateTask((getTask(task.id) ?? task).copyWith(
         status: ConversionStatus.failed,
         errorMessage: 'Error: $e',
         updatedAt: DateTime.now(),
-      );
-
-      await _updateTask(failedTask);
-
-      // 通知用户转换失败
-      Utils.showSnackbar('convert_failed'.tr, userFriendlyError, isError: true);
-
-      // 处理下一个任务
-      isConverting.value = false;
-      currentTask.value = null;
-      _currentTaskId = null;
-      _processNextTask();
+      ));
+      Utils.showSnackbar(AppStrings.tr('convert_failed'), message, isError: true);
+    } finally {
+      try {
+        if (reservedOutput != null) await File(reservedOutput).delete();
+        await temporaryDirectory?.delete(recursive: true);
+      } catch (e) {
+        Logger.w('Could not clean up conversion task ${task.id}: $e');
+      }
     }
   }
 
@@ -861,31 +796,5 @@ class VideoConverterService extends GetxService {
     }
 
     return options;
-  }
-
-  /// 获取视频时长（秒）
-  Future<double> _getVideoDuration(String filePath) async {
-    try {
-      // 使用视频处理服务获取媒体信息
-      final mediaInfo = await _videoProcessingService.getMediaInfo(filePath);
-
-      if (mediaInfo != null && mediaInfo.containsKey('duration')) {
-        final durationStr = mediaInfo['duration'].toString();
-        if (durationStr.isNotEmpty) {
-          try {
-            return double.parse(durationStr);
-          } catch (e) {
-            Logger.e('Error parsing duration string: $durationStr, $e');
-          }
-        }
-      }
-
-      // 如果无法获取时长，返回默认值
-      Logger.w('Could not determine media duration, using default value');
-      return 60.0;
-    } catch (e) {
-      Logger.e('Error getting video duration: $e');
-      return 60.0;
-    }
   }
 }

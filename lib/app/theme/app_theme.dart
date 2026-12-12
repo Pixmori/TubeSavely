@@ -25,6 +25,9 @@ class AppTheme {
         brightness: Brightness.light,
         primaryColor: primaryColor,
         scaffoldBackgroundColor: lightBackground,
+        extensions: const <ThemeExtension<dynamic>>[
+          AppColorTokens.light,
+        ],
         colorScheme: const ColorScheme.light(
           primary: primaryColor,
           onPrimary: Colors.white,
@@ -193,6 +196,9 @@ class AppTheme {
         brightness: Brightness.dark,
         primaryColor: primaryColor,
         scaffoldBackgroundColor: darkBackground,
+        extensions: const <ThemeExtension<dynamic>>[
+          AppColorTokens.dark,
+        ],
         colorScheme: const ColorScheme.dark(
           primary: primaryColor,
           onPrimary: Colors.white,

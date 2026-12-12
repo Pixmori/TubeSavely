@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/video_model.dart';
 import '../providers/api_provider.dart';
 import '../providers/storage_provider.dart';
@@ -9,14 +10,43 @@ import '../../utils/logger.dart';
 import '../../utils/constants.dart';
 
 class VideoRepository {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
-  final VideoParserService _videoParserService = Get.find<VideoParserService>();
+  final ApiProvider _apiProvider;
+  final StorageProvider _storageProvider;
+  final VideoParserService _videoParserService;
+
+  VideoRepository({
+    ApiProvider? apiProvider,
+    StorageProvider? storageProvider,
+    VideoParserService? videoParserService,
+  })  : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider),
+        _videoParserService = videoParserService ??
+            appProviderContainer.read(providers.videoParserServiceProvider);
+
+  bool _isDirectMediaUrl(String candidate) {
+    final uri = Uri.tryParse(candidate);
+    final path = uri?.path.toLowerCase() ?? '';
+    return path.endsWith('.mp4') ||
+        path.endsWith('.mov') ||
+        path.endsWith('.m4v') ||
+        path.endsWith('.webm') ||
+        path.endsWith('.m3u8') ||
+        path.endsWith('.flv') ||
+        path.endsWith('.mkv');
+  }
 
   bool _hasPlayableStream(VideoModel video, String sourceUrl) {
+    if (video.platform == 'DirectLink' &&
+        video.url.startsWith('http') &&
+        _isDirectMediaUrl(video.url)) {
+      return true;
+    }
+
     bool isRealMediaUrl(String candidate) {
       if (candidate.isEmpty || !candidate.startsWith('http')) return false;
-      if (candidate == sourceUrl) return false;
+      if (candidate == sourceUrl && !_isDirectMediaUrl(candidate)) return false;
       final lower = candidate.toLowerCase();
       if (lower.contains('youtube.com/watch') || lower.contains('youtu.be/')) {
         return false;
