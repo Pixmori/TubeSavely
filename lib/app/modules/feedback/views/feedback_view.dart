@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/navigation/app_navigator.dart';
 import 'package:tubesavely/app/theme/app_colors.dart';
 import 'package:tubesavely/app/theme/app_spacing.dart';
@@ -19,7 +20,7 @@ class FeedbackView extends ConsumerWidget {
 
     return AdaptiveScaffold(
       appBar: AppBar(
-        title: const Text('意见反馈'),
+        title: Text(AppStrings.tr('feedback_title')),
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -27,7 +28,7 @@ class FeedbackView extends ConsumerWidget {
         ),
       ),
       cupertinoNavBar: CupertinoNavigationBar(
-        middle: const Text('意见反馈'),
+        middle: Text(AppStrings.tr('feedback_title')),
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: () => AppNavigator.pop(),
@@ -42,7 +43,7 @@ class FeedbackView extends ConsumerWidget {
             children: [
               // 反馈类型
               Text(
-                '反馈类型',
+                AppStrings.tr('feedback_type'),
                 style: AppTextStyles.titleMedium,
               ),
               SizedBox(height: 8.h),
@@ -51,7 +52,7 @@ class FeedbackView extends ConsumerWidget {
 
               // 反馈内容
               Text(
-                '反馈内容',
+                AppStrings.tr('feedback_content'),
                 style: AppTextStyles.titleMedium,
               ),
               SizedBox(height: 8.h),
@@ -60,7 +61,7 @@ class FeedbackView extends ConsumerWidget {
 
               // 姓名
               Text(
-                '姓名（选填）',
+                AppStrings.tr('feedback_name_optional'),
                 style: AppTextStyles.titleMedium,
               ),
               SizedBox(height: 8.h),
@@ -69,7 +70,7 @@ class FeedbackView extends ConsumerWidget {
 
               // 邮箱
               Text(
-                '邮箱（选填）',
+                AppStrings.tr('feedback_email_optional'),
                 style: AppTextStyles.titleMedium,
               ),
               SizedBox(height: 8.h),
@@ -136,7 +137,7 @@ class FeedbackView extends ConsumerWidget {
       maxLines: 5,
       maxLength: 500,
       decoration: InputDecoration(
-        hintText: '请描述您的问题或建议...',
+        hintText: AppStrings.tr('feedback_content_hint'),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.r),
         ),
@@ -151,7 +152,7 @@ class FeedbackView extends ConsumerWidget {
     return TextField(
       controller: notifier.nameController,
       decoration: InputDecoration(
-        hintText: '请输入您的姓名',
+        hintText: AppStrings.tr('feedback_name_hint'),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.r),
         ),
@@ -167,7 +168,7 @@ class FeedbackView extends ConsumerWidget {
       controller: notifier.emailController,
       keyboardType: TextInputType.emailAddress,
       decoration: InputDecoration(
-        hintText: '请输入您的邮箱',
+        hintText: AppStrings.tr('feedback_email_hint'),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.r),
         ),
@@ -200,7 +201,7 @@ class FeedbackView extends ConsumerWidget {
                 ),
               )
             : Text(
-                '提交反馈',
+                AppStrings.tr('feedback_submit'),
                 style: TextStyle(
                   fontSize: 16.sp,
                   fontWeight: FontWeight.bold,

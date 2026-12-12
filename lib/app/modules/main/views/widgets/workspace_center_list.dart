@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -19,10 +20,11 @@ class WorkspaceCenterList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(workspaceProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final section = controller.currentSection;
+    final section = state.currentSection;
 
     // 嵌合子工作流视图
     switch (section) {
@@ -35,34 +37,35 @@ class WorkspaceCenterList extends ConsumerWidget {
       case WorkspaceSection.trending:
         return _buildTrendingWorkspace(context, isDark);
       default:
-        return _buildTaskQueueWorkbench(context, controller, isDark);
+        return _buildTaskQueueWorkbench(context, state, notifier, isDark);
     }
   }
 
   // ==================== 1. 任务队列主工作台 ====================
 
-  Widget _buildTaskQueueWorkbench(
-      BuildContext context, WorkspaceController controller, bool isDark) {
+  Widget _buildTaskQueueWorkbench(BuildContext context, WorkspaceState state,
+      WorkspaceNotifier notifier, bool isDark) {
     return Container(
       color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       child: Column(
         children: [
           // 顶部操作栏 (分类标题、搜索、批量动作、视图切换)
-          _buildCenterToolbar(context, controller, isDark),
+          _buildCenterToolbar(context, state, notifier, isDark),
 
           // 核心任务列表 (卡片视图 vs 紧凑表格视图)
           Expanded(
             child: Builder(builder: (_) {
-              final tasks = controller.filteredTasks;
+              final tasks = state.filteredTasks;
               if (tasks.isEmpty) {
-                return _buildEmptyState(context, controller, isDark);
+                return _buildEmptyState(context, notifier, isDark);
               }
 
-              final isTable = controller.isCompactTableView;
+              final isTable = state.isCompactTableView;
               if (isTable) {
-                return _buildTableView(context, controller, tasks, isDark);
+                return _buildTableView(context, state, notifier, tasks, isDark);
               } else {
-                return _buildCardListView(context, controller, tasks, isDark);
+                return _buildCardListView(
+                    context, state, notifier, tasks, isDark);
               }
             }),
           ),
@@ -71,8 +74,8 @@ class WorkspaceCenterList extends ConsumerWidget {
     );
   }
 
-  Widget _buildCenterToolbar(
-      BuildContext context, WorkspaceController controller, bool isDark) {
+  Widget _buildCenterToolbar(BuildContext context, WorkspaceState state,
+      WorkspaceNotifier notifier, bool isDark) {
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -89,13 +92,13 @@ class WorkspaceCenterList extends ConsumerWidget {
         children: [
           // 区域标题
           Builder(builder: (_) {
-            String title = '全部传输任务';
-            if (controller.currentSection == WorkspaceSection.downloading) {
-              title = '正在下载';
-            } else if (controller.currentSection == WorkspaceSection.completed) {
-              title = '已完成记录';
+            String title = AppStrings.tr('ws_all_transfer_tasks');
+            if (state.currentSection == WorkspaceSection.downloading) {
+              title = AppStrings.tr('ws_downloading');
+            } else if (state.currentSection == WorkspaceSection.completed) {
+              title = AppStrings.tr('ws_completed_records');
             }
-            final count = controller.filteredTasks.length;
+            final count = state.filteredTasks.length;
 
             return Row(
               mainAxisSize: MainAxisSize.min,
@@ -151,13 +154,13 @@ class WorkspaceCenterList extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: TextField(
-                      onChanged: controller.setSearchKeyword,
+                      onChanged: notifier.setSearchKeyword,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                       decoration: InputDecoration(
-                        hintText: '筛选文件名/格式...',
+                        hintText: AppStrings.tr('ws_filter_hint'),
                         hintStyle: TextStyle(
                           fontSize: 11,
                           color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
@@ -175,30 +178,39 @@ class WorkspaceCenterList extends ConsumerWidget {
           const Spacer(),
 
           // 批量控制按钮群 (Motrix 风格)
-          if (controller.downloadingCount > 0)
+          if (state.downloadingCount > 0)
             TextButton.icon(
-              onPressed: controller.pauseAll,
+              onPressed: notifier.pauseAll,
               icon: const Icon(Icons.pause_circle_outline_rounded, size: 15),
-              label: const Text('全部暂停', style: TextStyle(fontSize: 11.5)),
+              label: Text(
+                AppStrings.tr('ws_pause_all'),
+                style: const TextStyle(fontSize: 11.5),
+              ),
               style: TextButton.styleFrom(
                 foregroundColor: const Color(0xFFF59E0B),
                 visualDensity: VisualDensity.compact,
               ),
             ),
           TextButton.icon(
-            onPressed: controller.resumeAll,
+            onPressed: notifier.resumeAll,
             icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
-            label: const Text('全部恢复', style: TextStyle(fontSize: 11.5)),
+            label: Text(
+              AppStrings.tr('ws_resume_all'),
+              style: const TextStyle(fontSize: 11.5),
+            ),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.primary,
               visualDensity: VisualDensity.compact,
             ),
           ),
-          if (controller.completedCount > 0)
+          if (state.completedCount > 0)
             TextButton.icon(
-              onPressed: controller.clearCompleted,
+              onPressed: notifier.clearCompleted,
               icon: const Icon(Icons.cleaning_services_outlined, size: 15),
-              label: const Text('清空完成', style: TextStyle(fontSize: 11.5)),
+              label: Text(
+                AppStrings.tr('ws_clear_completed'),
+                style: const TextStyle(fontSize: 11.5),
+              ),
               style: TextButton.styleFrom(
                 foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 visualDensity: VisualDensity.compact,
@@ -208,15 +220,17 @@ class WorkspaceCenterList extends ConsumerWidget {
 
           // 视图切换按钮 (卡片 vs 紧凑表格)
           Builder(builder: (_) {
-            final isTable = controller.isCompactTableView;
+            final isTable = state.isCompactTableView;
             return IconButton(
-              tooltip: isTable ? '切换为大图卡片视图' : '切换为紧凑表格视图',
+              tooltip: isTable
+                  ? AppStrings.tr('ws_switch_card_view')
+                  : AppStrings.tr('ws_switch_table_view'),
               icon: Icon(
                 isTable ? Icons.view_headline_rounded : Icons.view_agenda_outlined,
                 size: 17,
                 color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
-              onPressed: controller.toggleTableView,
+              onPressed: notifier.toggleTableView,
               visualDensity: VisualDensity.compact,
             );
           }),
@@ -227,22 +241,22 @@ class WorkspaceCenterList extends ConsumerWidget {
 
   // ==================== 卡片视图 (Downie 风格) ====================
 
-  Widget _buildCardListView(
-      BuildContext context, WorkspaceController controller, List<DownloadTaskModel> tasks, bool isDark) {
+  Widget _buildCardListView(BuildContext context, WorkspaceState state,
+      WorkspaceNotifier notifier, List<DownloadTaskModel> tasks, bool isDark) {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.md),
       itemCount: tasks.length,
       separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {
         final task = tasks[index];
-        return _buildTaskCard(context, controller, task, isDark);
+        return _buildTaskCard(context, state, notifier, task, isDark);
       },
     );
   }
 
-  Widget _buildTaskCard(
-      BuildContext context, WorkspaceController controller, DownloadTaskModel task, bool isDark) {
-    final isSelected = controller.activeTask?.id == task.id;
+  Widget _buildTaskCard(BuildContext context, WorkspaceState state,
+      WorkspaceNotifier notifier, DownloadTaskModel task, bool isDark) {
+    final isSelected = state.activeTask?.id == task.id;
     final isCompleted = task.status == DownloadStatus.completed;
     final isDownloading = task.status == DownloadStatus.downloading;
     final isPaused = task.status == DownloadStatus.paused;
@@ -255,7 +269,7 @@ class WorkspaceCenterList extends ConsumerWidget {
     }
 
     return InkWell(
-      onTap: () => controller.selectTask(task),
+      onTap: () => notifier.selectTask(task),
       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
@@ -396,7 +410,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                       ),
                       if (isDownloading)
                         Text(
-                          '${controller.globalSpeedMBs.toStringAsFixed(1)} MB/s',
+                          '${state.globalSpeedMBs.toStringAsFixed(1)} MB/s',
                           style: AppTextStyles.dataSmall.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -421,14 +435,14 @@ class WorkspaceCenterList extends ConsumerWidget {
                       size: 18,
                       color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
                     ),
-                    onPressed: () => controller.togglePauseResume(task),
+                    onPressed: () => notifier.togglePauseResume(task),
                     visualDensity: VisualDensity.compact,
                   )
                 else ...[
                   IconButton(
                     tooltip: '播放/打开文件',
                     icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: AppColors.primary),
-                    onPressed: () => controller.openTaskFile(task),
+                    onPressed: () => notifier.openTaskFile(task),
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
@@ -438,7 +452,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                       size: 18,
                       color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                     ),
-                    onPressed: () => controller.openTaskFolder(task),
+                    onPressed: () => notifier.openTaskFolder(task),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -449,7 +463,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     size: 18,
                     color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
                   ),
-                  onPressed: () => controller.deleteTask(task.id),
+                  onPressed: () => notifier.deleteTask(task.id),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
@@ -462,8 +476,8 @@ class WorkspaceCenterList extends ConsumerWidget {
 
   // ==================== 紧凑表格视图 (Motrix 风格) ====================
 
-  Widget _buildTableView(
-      BuildContext context, WorkspaceController controller, List<DownloadTaskModel> tasks, bool isDark) {
+  Widget _buildTableView(BuildContext context, WorkspaceState state,
+      WorkspaceNotifier notifier, List<DownloadTaskModel> tasks, bool isDark) {
     return Column(
       children: [
         // 表头
@@ -473,11 +487,47 @@ class WorkspaceCenterList extends ConsumerWidget {
           color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
           child: Row(
             children: [
-              const SizedBox(width: 32, child: Text('状态', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+              SizedBox(
+                width: 32,
+                child: Text(
+                  AppStrings.tr('ws_col_status'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
               const SizedBox(width: 12),
-              const Expanded(flex: 4, child: Text('任务名称', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
-              const Expanded(flex: 2, child: Text('大小', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
-              const Expanded(flex: 3, child: Text('进度 / 速度', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+              Expanded(
+                flex: 4,
+                child: Text(
+                  AppStrings.tr('ws_col_name'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  AppStrings.tr('ws_col_size'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  AppStrings.tr('ws_col_progress'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
               const SizedBox(width: 90, child: Text('操作', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
             ],
           ),
@@ -487,11 +537,11 @@ class WorkspaceCenterList extends ConsumerWidget {
             itemCount: tasks.length,
             itemBuilder: (context, index) {
               final task = tasks[index];
-              final isSelected = controller.activeTask?.id == task.id;
+              final isSelected = state.activeTask?.id == task.id;
               final isCompleted = task.status == DownloadStatus.completed;
 
               return InkWell(
-                onTap: () => controller.selectTask(task),
+                onTap: () => notifier.selectTask(task),
                 child: Container(
                   height: 42,
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -579,7 +629,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                               child: Text(
                                 isCompleted
                                     ? '100%'
-                                    : '${controller.globalSpeedMBs.toStringAsFixed(1)}M/s',
+                                    : '${state.globalSpeedMBs.toStringAsFixed(1)}M/s',
                                 style: AppTextStyles.dataSmall.copyWith(fontSize: 10),
                               ),
                             ),
@@ -594,7 +644,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                           children: [
                             if (isCompleted)
                               InkWell(
-                                onTap: () => controller.openTaskFile(task),
+                                onTap: () => notifier.openTaskFile(task),
                                 child: const Padding(
                                   padding: EdgeInsets.all(4),
                                   child: Icon(Icons.play_arrow_rounded, size: 16, color: AppColors.primary),
@@ -602,7 +652,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                               )
                             else
                               InkWell(
-                                onTap: () => controller.togglePauseResume(task),
+                                onTap: () => notifier.togglePauseResume(task),
                                 child: Padding(
                                   padding: const EdgeInsets.all(4),
                                   child: Icon(
@@ -612,14 +662,14 @@ class WorkspaceCenterList extends ConsumerWidget {
                                 ),
                               ),
                             InkWell(
-                              onTap: () => controller.openTaskFolder(task),
+                              onTap: () => notifier.openTaskFolder(task),
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
                                 child: Icon(Icons.folder_open_rounded, size: 16),
                               ),
                             ),
                             InkWell(
-                              onTap: () => controller.deleteTask(task.id),
+                              onTap: () => notifier.deleteTask(task.id),
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
                                 child: Icon(Icons.delete_outline_rounded, size: 16),
@@ -642,7 +692,7 @@ class WorkspaceCenterList extends ConsumerWidget {
   // ==================== 空状态占位 ====================
 
   Widget _buildEmptyState(
-      BuildContext context, WorkspaceController controller, bool isDark) {
+      BuildContext context, WorkspaceNotifier notifier, bool isDark) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -679,7 +729,7 @@ class WorkspaceCenterList extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           ElevatedButton.icon(
-            onPressed: controller.pasteFromClipboard,
+            onPressed: notifier.pasteFromClipboard,
             icon: const Icon(Icons.content_paste_rounded, size: 15),
             label: const Text('从剪贴板粘贴链接', style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(

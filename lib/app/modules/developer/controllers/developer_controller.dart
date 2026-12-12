@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/navigation/app_navigator.dart';
-import '../../../core/providers/app_provider_container.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
 import '../../../data/providers/api_provider.dart';
@@ -14,102 +13,143 @@ import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 
-/// 开发者测试页面控制器
-class DeveloperController extends ChangeNotifier {
-  final UserService _userService;
-  final ApiProvider _apiProvider;
+class DeveloperState {
+  final String apiResponse;
+  final bool isApiLoading;
+  final String selectedMethod;
+  final bool isLoginLoading;
+  final int mockUserLevel;
+  final int mockUserCredits;
+  final DateTime? mockMembershipExpiry;
+  final bool isPremiumUser;
+  final bool isProUser;
+  final UserModel? currentUser;
+  final bool isLoggedIn;
 
-  DeveloperController({
-    UserService? userService,
-    ApiProvider? apiProvider,
-  })  : _userService = userService ??
-            appProviderContainer.read(providers.userServiceProvider),
-        _apiProvider =
-            apiProvider ?? appProviderContainer.read(providers.apiProvider) {
-    Logger.d('DeveloperController initialized');
-    apiUrlController.text = '/parse';
-    apiParamsController.text =
-        '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}';
+  const DeveloperState({
+    this.apiResponse = '',
+    this.isApiLoading = false,
+    this.selectedMethod = 'GET',
+    this.isLoginLoading = false,
+    this.mockUserLevel = 0,
+    this.mockUserCredits = 100,
+    this.mockMembershipExpiry,
+    this.isPremiumUser = false,
+    this.isProUser = false,
+    this.currentUser,
+    this.isLoggedIn = false,
+  });
 
-    mockNameController.text = 'Test User';
-    mockEmailController.text = 'test@example.com';
-    mockIdController.text = 'test123';
-    mockUserLevel = 0;
-    mockUserCredits = 100;
-    mockMembershipExpiry = DateTime.now().add(const Duration(days: 30));
-
-    _userService.addListener(_onUserServiceChanged);
-    _syncFromUserService(fetchIfNeeded: false);
+  DeveloperState copyWith({
+    String? apiResponse,
+    bool? isApiLoading,
+    String? selectedMethod,
+    bool? isLoginLoading,
+    int? mockUserLevel,
+    int? mockUserCredits,
+    DateTime? mockMembershipExpiry,
+    bool? isPremiumUser,
+    bool? isProUser,
+    UserModel? currentUser,
+    bool clearCurrentUser = false,
+    bool? isLoggedIn,
+  }) {
+    return DeveloperState(
+      apiResponse: apiResponse ?? this.apiResponse,
+      isApiLoading: isApiLoading ?? this.isApiLoading,
+      selectedMethod: selectedMethod ?? this.selectedMethod,
+      isLoginLoading: isLoginLoading ?? this.isLoginLoading,
+      mockUserLevel: mockUserLevel ?? this.mockUserLevel,
+      mockUserCredits: mockUserCredits ?? this.mockUserCredits,
+      mockMembershipExpiry: mockMembershipExpiry ?? this.mockMembershipExpiry,
+      isPremiumUser: isPremiumUser ?? this.isPremiumUser,
+      isProUser: isProUser ?? this.isProUser,
+      currentUser: clearCurrentUser ? null : (currentUser ?? this.currentUser),
+      isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+    );
   }
+}
 
-  final TextEditingController apiUrlController = TextEditingController();
-  final TextEditingController apiParamsController = TextEditingController();
-  String apiResponse = '';
-  bool isApiLoading = false;
-  String selectedMethod = 'GET';
-  final List<String> httpMethods = ['GET', 'POST', 'PUT', 'DELETE'];
+/// 开发者测试页面 Notifier
+class DeveloperNotifier extends Notifier<DeveloperState> {
+  UserService get _userService => ref.read(providers.userServiceProvider);
+  ApiProvider get _apiProvider => ref.read(providers.apiProvider);
 
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  bool isLoginLoading = false;
+  late final TextEditingController apiUrlController;
+  late final TextEditingController apiParamsController;
+  late final TextEditingController emailController;
+  late final TextEditingController passwordController;
+  late final TextEditingController mockNameController;
+  late final TextEditingController mockEmailController;
+  late final TextEditingController mockIdController;
 
-  final TextEditingController mockNameController = TextEditingController();
-  final TextEditingController mockEmailController = TextEditingController();
-  final TextEditingController mockIdController = TextEditingController();
-  int mockUserLevel = 0;
-  int mockUserCredits = 0;
-  DateTime? mockMembershipExpiry;
-
-  bool isPremiumUser = false;
-  bool isProUser = false;
-
-  UserModel? currentUser;
-  bool isLoggedIn = false;
-
-  void _onUserServiceChanged() {
-    _syncFromUserService(fetchIfNeeded: true);
-  }
-
-  void _syncFromUserService({required bool fetchIfNeeded}) {
-    final wasLoggedIn = isLoggedIn;
-    isLoggedIn = _userService.isLoggedIn.value;
-    currentUser = _userService.currentUser.value;
-    if (currentUser != null) {
-      isPremiumUser = currentUser!.isPremium;
-      isProUser = currentUser!.isPro;
-    }
-    if (fetchIfNeeded && isLoggedIn && !wasLoggedIn) {
-      _loadUserInfo();
-    }
-    notifyListeners();
-  }
+  final List<String> httpMethods = const ['GET', 'POST', 'PUT', 'DELETE'];
 
   @override
-  void dispose() {
-    _userService.removeListener(_onUserServiceChanged);
-    apiUrlController.dispose();
-    apiParamsController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    mockNameController.dispose();
-    mockEmailController.dispose();
-    mockIdController.dispose();
-    super.dispose();
+  DeveloperState build() {
+    Logger.d('DeveloperNotifier initialized');
+    apiUrlController = TextEditingController(text: '/parse');
+    apiParamsController = TextEditingController(
+      text: '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}',
+    );
+    emailController = TextEditingController();
+    passwordController = TextEditingController();
+    mockNameController = TextEditingController(text: 'Test User');
+    mockEmailController = TextEditingController(text: 'test@example.com');
+    mockIdController = TextEditingController(text: 'test123');
+
+    final userService = _userService;
+
+    void onUserServiceChanged() {
+      final wasLoggedIn = state.isLoggedIn;
+      final loggedIn = userService.isLoggedIn.value;
+      final user = userService.currentUser.value;
+      state = state.copyWith(
+        isLoggedIn: loggedIn,
+        currentUser: user,
+        clearCurrentUser: user == null,
+        isPremiumUser: user?.isPremium ?? state.isPremiumUser,
+        isProUser: user?.isPro ?? state.isProUser,
+      );
+      if (loggedIn && !wasLoggedIn) {
+        _loadUserInfo();
+      }
+    }
+
+    userService.addListener(onUserServiceChanged);
+    ref.onDispose(() {
+      userService.removeListener(onUserServiceChanged);
+      apiUrlController.dispose();
+      apiParamsController.dispose();
+      emailController.dispose();
+      passwordController.dispose();
+      mockNameController.dispose();
+      mockEmailController.dispose();
+      mockIdController.dispose();
+    });
+
+    final initialUser = userService.currentUser.value;
+    return DeveloperState(
+      mockUserLevel: 0,
+      mockUserCredits: 100,
+      mockMembershipExpiry: DateTime.now().add(const Duration(days: 30)),
+      isLoggedIn: userService.isLoggedIn.value,
+      currentUser: initialUser,
+      isPremiumUser: initialUser?.isPremium ?? false,
+      isProUser: initialUser?.isPro ?? false,
+    );
   }
 
   void setSelectedMethod(String method) {
-    selectedMethod = method;
-    notifyListeners();
+    state = state.copyWith(selectedMethod: method);
   }
 
   void setMockUserLevel(int level) {
-    mockUserLevel = level;
-    notifyListeners();
+    state = state.copyWith(mockUserLevel: level);
   }
 
   void setMockUserCredits(int credits) {
-    mockUserCredits = credits;
-    notifyListeners();
+    state = state.copyWith(mockUserCredits: credits);
   }
 
   Future<void> _loadUserInfo() async {
@@ -122,9 +162,7 @@ class DeveloperController extends ChangeNotifier {
 
   Future<void> sendApiRequest() async {
     try {
-      isApiLoading = true;
-      apiResponse = '';
-      notifyListeners();
+      state = state.copyWith(isApiLoading: true, apiResponse: '');
 
       final url = apiUrlController.text.trim();
       if (url.isEmpty) {
@@ -143,7 +181,7 @@ class DeveloperController extends ChangeNotifier {
       }
 
       AppHttpResponse<dynamic> response;
-      switch (selectedMethod) {
+      switch (state.selectedMethod) {
         case 'GET':
           response = await _apiProvider.get(url, query: params);
           break;
@@ -160,13 +198,12 @@ class DeveloperController extends ChangeNotifier {
           response = await _apiProvider.get(url, query: params);
       }
 
-      apiResponse = _formatResponse(response);
+      state = state.copyWith(apiResponse: _formatResponse(response));
     } catch (e) {
       Logger.e('API request error: $e');
-      apiResponse = 'Error: $e';
+      state = state.copyWith(apiResponse: 'Error: $e');
     } finally {
-      isApiLoading = false;
-      notifyListeners();
+      state = state.copyWith(isApiLoading: false);
     }
   }
 
@@ -179,7 +216,7 @@ class DeveloperController extends ChangeNotifier {
 
       if (response.body != null) {
         if (response.body is Map || response.body is List) {
-          final encoder = const JsonEncoder.withIndent('  ');
+          const encoder = JsonEncoder.withIndent('  ');
           buffer.writeln(encoder.convert(response.body));
         } else {
           buffer.writeln(response.body.toString());
@@ -196,8 +233,7 @@ class DeveloperController extends ChangeNotifier {
 
   Future<void> apiLogin() async {
     try {
-      isLoginLoading = true;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -222,15 +258,13 @@ class DeveloperController extends ChangeNotifier {
       Logger.e('API login error: $e');
       Utils.showSnackbar('错误', 'API登录时出错: $e', isError: true);
     } finally {
-      isLoginLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
   Future<void> apiRegister() async {
     try {
-      isLoginLoading = true;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -256,15 +290,13 @@ class DeveloperController extends ChangeNotifier {
       Logger.e('API register error: $e');
       Utils.showSnackbar('错误', 'API注册时出错: $e', isError: true);
     } finally {
-      isLoginLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
   Future<void> apiResetPassword() async {
     try {
-      isLoginLoading = true;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
 
@@ -288,21 +320,19 @@ class DeveloperController extends ChangeNotifier {
       Logger.e('API reset password error: $e');
       Utils.showSnackbar('错误', 'API重置密码时出错: $e', isError: true);
     } finally {
-      isLoginLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
   Future<void> apiGetUserInfo() async {
     try {
-      isLoginLoading = true;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: true);
 
       final user = await _userService.getUserInfo();
 
       if (user != null) {
         Utils.showSnackbar('成功', 'API获取用户信息成功');
-        apiResponse = json.encode(user.toJson());
+        state = state.copyWith(apiResponse: json.encode(user.toJson()));
       } else {
         Utils.showSnackbar('错误', 'API获取用户信息失败', isError: true);
       }
@@ -310,8 +340,7 @@ class DeveloperController extends ChangeNotifier {
       Logger.e('API get user info error: $e');
       Utils.showSnackbar('错误', 'API获取用户信息时出错: $e', isError: true);
     } finally {
-      isLoginLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
@@ -322,9 +351,9 @@ class DeveloperController extends ChangeNotifier {
         userId: 'user_${DateTime.now().millisecondsSinceEpoch}',
         username: mockNameController.text.trim(),
         email: mockEmailController.text.trim(),
-        level: mockUserLevel,
-        credits: mockUserCredits,
-        membershipExpiry: mockMembershipExpiry,
+        level: state.mockUserLevel,
+        credits: state.mockUserCredits,
+        membershipExpiry: state.mockMembershipExpiry,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
@@ -349,20 +378,20 @@ class DeveloperController extends ChangeNotifier {
   }
 
   void togglePremiumUser() {
-    if (!isLoggedIn || currentUser == null) {
+    if (!state.isLoggedIn || state.currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser!;
-      final newLevel = isPremiumUser ? 0 : 1;
+      final user = state.currentUser!;
+      final nextPremium = !state.isPremiumUser;
+      final newLevel = nextPremium ? 1 : 0;
       final updatedUser = user.copyWith(level: newLevel);
       _userService.mockUpdateUser(updatedUser);
 
-      isPremiumUser = !isPremiumUser;
-      notifyListeners();
-      Utils.showSnackbar('成功', isPremiumUser ? '已切换为高级用户' : '已切换为普通用户');
+      state = state.copyWith(isPremiumUser: nextPremium);
+      Utils.showSnackbar('成功', nextPremium ? '已切换为高级用户' : '已切换为普通用户');
     } catch (e) {
       Logger.e('Toggle premium user error: $e');
       Utils.showSnackbar('错误', '切换高级用户状态时出错: $e', isError: true);
@@ -370,20 +399,20 @@ class DeveloperController extends ChangeNotifier {
   }
 
   void toggleProUser() {
-    if (!isLoggedIn || currentUser == null) {
+    if (!state.isLoggedIn || state.currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser!;
-      final newLevel = isProUser ? 1 : 2;
+      final user = state.currentUser!;
+      final nextPro = !state.isProUser;
+      final newLevel = nextPro ? 2 : 1;
       final updatedUser = user.copyWith(level: newLevel);
       _userService.mockUpdateUser(updatedUser);
 
-      isProUser = !isProUser;
-      notifyListeners();
-      Utils.showSnackbar('成功', isProUser ? '已切换为专业用户' : '已切换为高级用户');
+      state = state.copyWith(isProUser: nextPro);
+      Utils.showSnackbar('成功', nextPro ? '已切换为专业用户' : '已切换为高级用户');
     } catch (e) {
       Logger.e('Toggle pro user error: $e');
       Utils.showSnackbar('错误', '切换专业用户状态时出错: $e', isError: true);
@@ -392,9 +421,6 @@ class DeveloperController extends ChangeNotifier {
 }
 
 final developerProvider =
-    ChangeNotifierProvider.autoDispose<DeveloperController>(
-  (ref) => DeveloperController(
-    userService: ref.read(providers.userServiceProvider),
-    apiProvider: ref.read(providers.apiProvider),
-  ),
+    NotifierProvider.autoDispose<DeveloperNotifier, DeveloperState>(
+  DeveloperNotifier.new,
 );

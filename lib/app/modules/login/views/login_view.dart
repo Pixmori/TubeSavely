@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
@@ -59,14 +60,16 @@ class LoginView extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isRegister ? '创建 TubeSavely 账号' : '欢迎回来',
+                            isRegister
+                                ? AppStrings.tr('login_create_account')
+                                : AppStrings.tr('login_welcome_back'),
                             style: AppTextStyles.titleLarge.copyWith(
                               color: context.appTextPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            '登录后即可解锁全平台高速解析下载',
+                            AppStrings.tr('login_subtitle'),
                             style: AppTextStyles.bodySmall.copyWith(
                               color: context.appTextSecondary,
                             ),
@@ -82,9 +85,9 @@ class LoginView extends ConsumerWidget {
                         if (isRegister) ...[
                           TextField(
                             controller: notifier.nameController,
-                            decoration: const InputDecoration(
-                              labelText: '昵称',
-                              prefixIcon: Icon(Icons.person_outline_rounded),
+                            decoration: InputDecoration(
+                              labelText: AppStrings.tr('login_nickname'),
+                              prefixIcon: const Icon(Icons.person_outline_rounded),
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -92,9 +95,9 @@ class LoginView extends ConsumerWidget {
                         TextField(
                           controller: notifier.emailController,
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: '邮箱',
-                            prefixIcon: Icon(Icons.mail_outline_rounded),
+                          decoration: InputDecoration(
+                            labelText: AppStrings.tr('login_email'),
+                            prefixIcon: const Icon(Icons.mail_outline_rounded),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
@@ -102,7 +105,7 @@ class LoginView extends ConsumerWidget {
                           controller: notifier.passwordController,
                           obscureText: state.obscurePassword,
                           decoration: InputDecoration(
-                            labelText: '密码',
+                            labelText: AppStrings.tr('login_password'),
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -119,14 +122,16 @@ class LoginView extends ConsumerWidget {
                             alignment: Alignment.centerRight,
                             child: TextButton(
                               onPressed: notifier.forgotPassword,
-                              child: const Text('忘记密码？'),
+                              child: Text(AppStrings.tr('login_forgot_password')),
                             ),
                           ),
                         const SizedBox(height: AppSpacing.md),
                         SizedBox(
                           width: double.infinity,
                           child: StudioPrimaryButton(
-                            label: isRegister ? '注册账号' : '立即登录',
+                            label: isRegister
+                                ? AppStrings.tr('login_register_submit')
+                                : AppStrings.tr('login_submit'),
                             isLoading: state.isLoading,
                             onPressed:
                                 isRegister ? notifier.register : notifier.login,
@@ -140,14 +145,20 @@ class LoginView extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        isRegister ? '已有账号？' : '还没有账号？',
+                        isRegister
+                            ? AppStrings.tr('login_has_account')
+                            : AppStrings.tr('login_no_account'),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: context.appTextSecondary,
                         ),
                       ),
                       TextButton(
                         onPressed: notifier.toggleMode,
-                        child: Text(isRegister ? '立即登录' : '免费注册'),
+                        child: Text(
+                          isRegister
+                              ? AppStrings.tr('login_submit')
+                              : AppStrings.tr('login_register_free'),
+                        ),
                       ),
                     ],
                   ),
@@ -158,7 +169,7 @@ class LoginView extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          '快捷登录',
+                          AppStrings.tr('login_quick_login'),
                           style: AppTextStyles.labelSmall.copyWith(
                             color: context.appTextSecondary,
                           ),

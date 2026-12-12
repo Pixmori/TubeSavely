@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tubesavely/app/routes/app_routes.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -21,11 +22,11 @@ class MoreView extends ConsumerWidget {
 
     return AdaptiveScaffold(
       appBar: AppBar(
-        title: Text('更多', style: AppTextStyles.titleLarge),
+        title: Text(AppStrings.tr('more_title'), style: AppTextStyles.titleLarge),
         centerTitle: true,
       ),
-      cupertinoNavBar: const CupertinoNavigationBar(
-        middle: Text('更多'),
+      cupertinoNavBar: CupertinoNavigationBar(
+        middle: Text(AppStrings.tr('more_title')),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -35,16 +36,16 @@ class MoreView extends ConsumerWidget {
             children: [
               _buildAppInfo(state),
               SizedBox(height: 24.h),
-              _buildSectionTitle('应用'),
+              _buildSectionTitle(AppStrings.tr('more_section_app')),
               _buildAppSection(notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('关于'),
+              _buildSectionTitle(AppStrings.tr('more_section_about')),
               _buildAboutSection(state, notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('联系我们'),
+              _buildSectionTitle(AppStrings.tr('more_section_contact')),
               _buildContactSection(notifier),
               SizedBox(height: 24.h),
-              _buildSectionTitle('法律'),
+              _buildSectionTitle(AppStrings.tr('more_section_legal')),
               _buildLegalSection(state, notifier),
               SizedBox(height: 32.h),
               _buildVersionInfo(),
@@ -80,7 +81,10 @@ class MoreView extends ConsumerWidget {
           ),
           SizedBox(height: 8.h),
           Text(
-            '版本 ${state.version} (${state.buildNumber})',
+            AppStrings.tr(
+              'common_version',
+              params: {'version': '${state.version} (${state.buildNumber})'},
+            ),
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -131,19 +135,19 @@ class MoreView extends ConsumerWidget {
         children: [
           _buildListTile(
             icon: Icons.star_outline,
-            title: '评分应用',
+            title: AppStrings.tr('more_rate_app'),
             onTap: notifier.rateApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.share_outlined,
-            title: '分享应用',
+            title: AppStrings.tr('more_share_app'),
             onTap: notifier.shareApp,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.language_outlined,
-            title: '访问网站',
+            title: AppStrings.tr('more_visit_website'),
             onTap: () => notifier.launchUrl(notifier.websiteUrl),
           ),
         ],
@@ -163,20 +167,22 @@ class MoreView extends ConsumerWidget {
         children: [
           _buildListTile(
             icon: Icons.info_outline,
-            title: '关于 TubeSavely',
+            title: AppStrings.tr('settings_about_app'),
             onTap: () => _showAboutDialog(),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.update,
-            title: '检查更新',
-            subtitle: state.isCheckingUpdate ? '正在检查...' : null,
+            title: AppStrings.tr('more_check_update'),
+            subtitle: state.isCheckingUpdate
+                ? AppStrings.tr('more_checking_update')
+                : null,
             onTap: notifier.checkForUpdates,
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.history,
-            title: '更新日志',
+            title: AppStrings.tr('more_changelog'),
             onTap: () => _showChangelogDialog(notifier),
           ),
         ],
@@ -196,13 +202,13 @@ class MoreView extends ConsumerWidget {
         children: [
           _buildListTile(
             icon: Icons.feedback_outlined,
-            title: '意见反馈',
+            title: AppStrings.tr('feedback_title'),
             onTap: () => AppNavigator.toNamed(Routes.FEEDBACK),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.email_outlined,
-            title: '发送邮件',
+            title: AppStrings.tr('more_send_email'),
             subtitle: notifier.developerEmail,
             onTap: notifier.sendEmail,
           ),
@@ -229,19 +235,19 @@ class MoreView extends ConsumerWidget {
         children: [
           _buildListTile(
             icon: Icons.privacy_tip_outlined,
-            title: '隐私政策',
+            title: AppStrings.tr('privacy_policy'),
             onTap: () => notifier.launchUrl(notifier.privacyPolicyUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.gavel_outlined,
-            title: '服务条款',
+            title: AppStrings.tr('terms_of_service'),
             onTap: () => notifier.launchUrl(notifier.termsOfServiceUrl),
           ),
           _buildDivider(),
           _buildListTile(
             icon: Icons.verified_user_outlined,
-            title: '开源许可',
+            title: AppStrings.tr('about_licenses'),
             onTap: () => _showLicensesDialog(state),
           ),
         ],
@@ -319,7 +325,10 @@ class MoreView extends ConsumerWidget {
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('更新日志', style: AppTextStyles.titleMedium),
+                Text(
+                  AppStrings.tr('more_changelog'),
+                  style: AppTextStyles.titleMedium,
+                ),
                 if (state.isLoadingChangelog)
                   SizedBox(
                     width: 14.w,
@@ -353,11 +362,11 @@ class MoreView extends ConsumerWidget {
                   Navigator.of(dialogContext).pop();
                   notifier.launchUrl(notifier.releasesUrl);
                 },
-                child: const Text('查看全部'),
+                child: Text(AppStrings.tr('common_view_all')),
               ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('关闭'),
+                child: Text(AppStrings.tr('common_close')),
               ),
             ],
           );

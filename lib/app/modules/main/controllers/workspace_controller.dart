@@ -3,11 +3,10 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../core/providers/app_provider_container.dart';
 import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
@@ -29,61 +28,27 @@ enum WorkspaceSection {
   profile, // 个人与设置
 }
 
-/// 现代一体化工作台主控制器 (Downie + Motrix 风格)
-class WorkspaceController extends ChangeNotifier {
-  final DownloadService _downloadService;
-  final DownloadRepository _downloadRepository;
+class WorkspaceState {
+  final WorkspaceSection currentSection;
+  final DownloadTaskModel? activeTask;
+  final bool isInspectorOpen;
+  final bool isCompactTableView;
+  final String searchKeyword;
+  final bool isGlobalParsing;
+  final List<DownloadTaskModel> tasks;
 
-  WorkspaceController({
-    DownloadService? downloadService,
-    DownloadRepository? downloadRepository,
-  })  : _downloadService = downloadService ??
-            appProviderContainer.read(providers.downloadServiceProvider),
-        _downloadRepository = downloadRepository ??
-            appProviderContainer.read(providers.downloadRepositoryProvider) {
-    _downloadService.addListener(_onTasksChanged);
-    if (_downloadService.tasks.isNotEmpty) {
-      activeTask = _downloadService.tasks.first;
-    }
-  }
-
-  WorkspaceSection currentSection = WorkspaceSection.all;
-  DownloadTaskModel? activeTask;
-  bool isInspectorOpen = true;
-  bool isCompactTableView = false;
-  String searchKeyword = '';
-  bool isGlobalParsing = false;
-
-  final TextEditingController globalUrlController = TextEditingController();
-
-  void _onTasksChanged() {
-    final tasks = _downloadService.tasks;
-    if (tasks.isNotEmpty) {
-      if (activeTask == null) {
-        activeTask = tasks.first;
-      } else {
-        final updated = tasks.firstWhereOrNull((t) => t.id == activeTask!.id);
-        if (updated != null) {
-          activeTask = updated;
-        }
-      }
-    } else {
-      activeTask = null;
-    }
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _downloadService.removeListener(_onTasksChanged);
-    globalUrlController.dispose();
-    super.dispose();
-  }
-
-  // ==================== 任务过滤与统计计算 ====================
+  const WorkspaceState({
+    this.currentSection = WorkspaceSection.all,
+    this.activeTask,
+    this.isInspectorOpen = true,
+    this.isCompactTableView = false,
+    this.searchKeyword = '',
+    this.isGlobalParsing = false,
+    this.tasks = const [],
+  });
 
   List<DownloadTaskModel> get filteredTasks {
-    var list = List<DownloadTaskModel>.from(_downloadService.tasks);
+    var list = List<DownloadTaskModel>.from(tasks);
 
     switch (currentSection) {
       case WorkspaceSection.downloading:
@@ -122,17 +87,16 @@ class WorkspaceController extends ChangeNotifier {
     return list;
   }
 
-  int get totalCount => _downloadService.tasks.length;
+  int get totalCount => tasks.length;
 
-  int get downloadingCount => _downloadService.tasks
+  int get downloadingCount => tasks
       .where((t) =>
           t.status == DownloadStatus.downloading ||
           t.status == DownloadStatus.pending)
       .length;
 
-  int get completedCount => _downloadService.tasks
-      .where((t) => t.status == DownloadStatus.completed)
-      .length;
+  int get completedCount =>
+      tasks.where((t) => t.status == DownloadStatus.completed).length;
 
   double get globalSpeedMBs {
     final activeCount = downloadingCount;
@@ -140,31 +104,98 @@ class WorkspaceController extends ChangeNotifier {
     return activeCount * 4.8;
   }
 
+  WorkspaceState copyWith({
+    WorkspaceSection? currentSection,
+    DownloadTaskModel? activeTask,
+    bool clearActiveTask = false,
+    bool? isInspectorOpen,
+    bool? isCompactTableView,
+    String? searchKeyword,
+    bool? isGlobalParsing,
+    List<DownloadTaskModel>? tasks,
+  }) {
+    return WorkspaceState(
+      currentSection: currentSection ?? this.currentSection,
+      activeTask: clearActiveTask ? null : (activeTask ?? this.activeTask),
+      isInspectorOpen: isInspectorOpen ?? this.isInspectorOpen,
+      isCompactTableView: isCompactTableView ?? this.isCompactTableView,
+      searchKeyword: searchKeyword ?? this.searchKeyword,
+      isGlobalParsing: isGlobalParsing ?? this.isGlobalParsing,
+      tasks: tasks ?? this.tasks,
+    );
+  }
+}
+
+/// 现代一体化工作台主 Notifier (Downie + Motrix 风格)
+class WorkspaceNotifier extends Notifier<WorkspaceState> {
+  DownloadService get _downloadService =>
+      ref.read(providers.downloadServiceProvider);
+  DownloadRepository get _downloadRepository =>
+      ref.read(providers.downloadRepositoryProvider);
+
+  late final TextEditingController globalUrlController;
+
+  @override
+  WorkspaceState build() {
+    globalUrlController = TextEditingController();
+    final downloadService = _downloadService;
+
+    void onTasksChanged() {
+      final currentTasks = List<DownloadTaskModel>.from(downloadService.tasks);
+      DownloadTaskModel? nextActive = state.activeTask;
+      if (currentTasks.isNotEmpty) {
+        if (nextActive == null) {
+          nextActive = currentTasks.first;
+        } else {
+          final updated =
+              currentTasks.firstWhereOrNull((t) => t.id == nextActive!.id);
+          if (updated != null) {
+            nextActive = updated;
+          }
+        }
+      } else {
+        nextActive = null;
+      }
+      state = state.copyWith(
+        tasks: currentTasks,
+        activeTask: nextActive,
+        clearActiveTask: nextActive == null,
+      );
+    }
+
+    downloadService.addListener(onTasksChanged);
+    ref.onDispose(() {
+      downloadService.removeListener(onTasksChanged);
+      globalUrlController.dispose();
+    });
+
+    final initialTasks = List<DownloadTaskModel>.from(downloadService.tasks);
+    return WorkspaceState(
+      tasks: initialTasks,
+      activeTask: initialTasks.isNotEmpty ? initialTasks.first : null,
+    );
+  }
+
   // ==================== 交互与视图动作 ====================
 
   void setSection(WorkspaceSection section) {
-    currentSection = section;
-    notifyListeners();
+    state = state.copyWith(currentSection: section);
   }
 
   void selectTask(DownloadTaskModel task) {
-    activeTask = task;
-    notifyListeners();
+    state = state.copyWith(activeTask: task);
   }
 
   void toggleInspector() {
-    isInspectorOpen = !isInspectorOpen;
-    notifyListeners();
+    state = state.copyWith(isInspectorOpen: !state.isInspectorOpen);
   }
 
   void toggleTableView() {
-    isCompactTableView = !isCompactTableView;
-    notifyListeners();
+    state = state.copyWith(isCompactTableView: !state.isCompactTableView);
   }
 
   void setSearchKeyword(String value) {
-    searchKeyword = value;
-    notifyListeners();
+    state = state.copyWith(searchKeyword: value);
   }
 
   // ==================== 顶部常驻全局快速解析 ====================
@@ -187,20 +218,18 @@ class WorkspaceController extends ChangeNotifier {
     }
 
     try {
-      isGlobalParsing = true;
-      notifyListeners();
+      state = state.copyWith(isGlobalParsing: true);
 
-      await appProviderContainer.read(homeProvider.notifier).parseVideo(url);
+      await ref.read(homeProvider.notifier).parseVideo(url);
 
       globalUrlController.clear();
-      if (appProviderContainer.read(homeProvider).currentVideo != null) {
-        currentSection = WorkspaceSection.all;
+      if (ref.read(homeProvider).currentVideo != null) {
+        state = state.copyWith(currentSection: WorkspaceSection.all);
       }
     } catch (e) {
       Logger.e('全局解析失败: $e');
     } finally {
-      isGlobalParsing = false;
-      notifyListeners();
+      state = state.copyWith(isGlobalParsing: false);
     }
   }
 
@@ -247,9 +276,12 @@ class WorkspaceController extends ChangeNotifier {
 
   Future<void> deleteTask(String taskId) async {
     await _downloadRepository.deleteDownloadTask(taskId);
-    if (activeTask?.id == taskId) {
-      activeTask = filteredTasks.isNotEmpty ? filteredTasks.first : null;
-      notifyListeners();
+    if (state.activeTask?.id == taskId) {
+      final filtered = state.filteredTasks;
+      state = state.copyWith(
+        activeTask: filtered.isNotEmpty ? filtered.first : null,
+        clearActiveTask: filtered.isEmpty,
+      );
     }
   }
 
@@ -291,12 +323,8 @@ class WorkspaceController extends ChangeNotifier {
     }
 
     try {
-      appProviderContainer
-          .read(convertProvider.notifier)
-          .addDownloadedFile(task.savePath!);
-
-      currentSection = WorkspaceSection.convert;
-      notifyListeners();
+      ref.read(convertProvider.notifier).addDownloadedFile(task.savePath!);
+      state = state.copyWith(currentSection: WorkspaceSection.convert);
       Utils.showSnackbar('已导入', '视频已载入格式转换工作台');
     } catch (e) {
       Logger.e('导入转换失败: $e');
@@ -310,11 +338,8 @@ class WorkspaceController extends ChangeNotifier {
     }
 
     try {
-      await appProviderContainer
-          .read(compressProvider.notifier)
-          .addVideoFiles([task.savePath!]);
-      currentSection = WorkspaceSection.compress;
-      notifyListeners();
+      await ref.read(compressProvider.notifier).addVideoFiles([task.savePath!]);
+      state = state.copyWith(currentSection: WorkspaceSection.compress);
       Utils.showSnackbar('已导入', '视频已载入智能压缩工作台');
     } catch (e) {
       Logger.e('导入压缩失败: $e');
@@ -322,9 +347,7 @@ class WorkspaceController extends ChangeNotifier {
   }
 }
 
-final workspaceProvider = ChangeNotifierProvider<WorkspaceController>((ref) {
-  return WorkspaceController(
-    downloadService: ref.read(providers.downloadServiceProvider),
-    downloadRepository: ref.read(providers.downloadRepositoryProvider),
-  );
-});
+final workspaceProvider =
+    NotifierProvider<WorkspaceNotifier, WorkspaceState>(
+  WorkspaceNotifier.new,
+);

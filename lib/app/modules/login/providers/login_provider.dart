@@ -10,6 +10,7 @@ import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../core/utils/app_validators.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/user_service.dart';
+import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 
@@ -352,9 +353,9 @@ class LoginNotifier extends Notifier<LoginState> {
         ],
         webAuthenticationOptions: Platform.isAndroid
             ? WebAuthenticationOptions(
-                clientId: 'com.xhx.tubesavely.service',
+                clientId: Constants.APPLE_SIGNIN_CLIENT_ID,
                 redirectUri: Uri.parse(
-                  'https://tubesavely-app.firebaseapp.com/__/auth/handler',
+                  Constants.APPLE_SIGNIN_REDIRECT_URL,
                 ),
               )
             : null,

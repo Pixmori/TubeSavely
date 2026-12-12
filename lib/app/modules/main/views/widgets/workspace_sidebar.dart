@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../profile/providers/profile_provider.dart';
@@ -12,7 +13,8 @@ class WorkspaceSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(workspaceProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -38,39 +40,39 @@ class WorkspaceSidebar extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               children: [
                 // 1. 传输与队列
-                _buildSectionHeader('传输任务', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_transfers'), isDark),
                 const SizedBox(height: 4),
                 _buildNavItem(
-                  label: '全部任务',
+                  label: AppStrings.tr('ws_all_tasks'),
                   icon: Icons.layers_rounded,
                   section: WorkspaceSection.all,
-                  count: controller.totalCount,
-                  isSelected: controller.currentSection == WorkspaceSection.all,
-                  onTap: () => controller.setSection(WorkspaceSection.all),
+                  count: state.totalCount,
+                  isSelected: state.currentSection == WorkspaceSection.all,
+                  onTap: () => notifier.setSection(WorkspaceSection.all),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 2),
                 _buildNavItem(
-                  label: '正在下载',
+                  label: AppStrings.tr('ws_downloading'),
                   icon: Icons.arrow_downward_rounded,
                   section: WorkspaceSection.downloading,
-                  count: controller.downloadingCount,
+                  count: state.downloadingCount,
                   isSelected:
-                      controller.currentSection == WorkspaceSection.downloading,
-                  highlightCount: controller.downloadingCount > 0,
+                      state.currentSection == WorkspaceSection.downloading,
+                  highlightCount: state.downloadingCount > 0,
                   onTap: () =>
-                      controller.setSection(WorkspaceSection.downloading),
+                      notifier.setSection(WorkspaceSection.downloading),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 2),
                 _buildNavItem(
-                  label: '已完成',
+                  label: AppStrings.tr('ws_completed'),
                   icon: Icons.check_circle_outline_rounded,
                   section: WorkspaceSection.completed,
-                  count: controller.completedCount,
+                  count: state.completedCount,
                   isSelected:
-                      controller.currentSection == WorkspaceSection.completed,
-                  onTap: () => controller.setSection(WorkspaceSection.completed),
+                      state.currentSection == WorkspaceSection.completed,
+                  onTap: () => notifier.setSection(WorkspaceSection.completed),
                   isDark: isDark,
                 ),
 
@@ -78,25 +80,25 @@ class WorkspaceSidebar extends ConsumerWidget {
                 _buildDivider(isDark),
 
                 // 2. 媒体处理工具箱
-                _buildSectionHeader('媒体工具箱', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_tools'), isDark),
                 const SizedBox(height: 4),
                 _buildNavItem(
-                  label: '格式转换',
+                  label: AppStrings.tr('ws_convert'),
                   icon: Icons.transform_rounded,
                   section: WorkspaceSection.convert,
                   isSelected:
-                      controller.currentSection == WorkspaceSection.convert,
-                  onTap: () => controller.setSection(WorkspaceSection.convert),
+                      state.currentSection == WorkspaceSection.convert,
+                  onTap: () => notifier.setSection(WorkspaceSection.convert),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 2),
                 _buildNavItem(
-                  label: '智能压缩',
+                  label: AppStrings.tr('ws_compress'),
                   icon: Icons.compress_rounded,
                   section: WorkspaceSection.compress,
                   isSelected:
-                      controller.currentSection == WorkspaceSection.compress,
-                  onTap: () => controller.setSection(WorkspaceSection.compress),
+                      state.currentSection == WorkspaceSection.compress,
+                  onTap: () => notifier.setSection(WorkspaceSection.compress),
                   isDark: isDark,
                 ),
 
@@ -104,15 +106,15 @@ class WorkspaceSidebar extends ConsumerWidget {
                 _buildDivider(isDark),
 
                 // 3. 发现
-                _buildSectionHeader('探索', isDark),
+                _buildSectionHeader(AppStrings.tr('ws_section_explore'), isDark),
                 const SizedBox(height: 4),
                 _buildNavItem(
-                  label: '热门发现',
+                  label: AppStrings.tr('ws_trending'),
                   icon: Icons.local_fire_department_rounded,
                   section: WorkspaceSection.trending,
                   isSelected:
-                      controller.currentSection == WorkspaceSection.trending,
-                  onTap: () => controller.setSection(WorkspaceSection.trending),
+                      state.currentSection == WorkspaceSection.trending,
+                  onTap: () => notifier.setSection(WorkspaceSection.trending),
                   isDark: isDark,
                 ),
               ],
@@ -120,7 +122,7 @@ class WorkspaceSidebar extends ConsumerWidget {
           ),
 
           // 底部用户简要卡片
-          _buildUserFooter(context, controller, isDark),
+          _buildUserFooter(context, notifier, isDark),
         ],
       ),
     );
@@ -226,13 +228,20 @@ class WorkspaceSidebar extends ConsumerWidget {
     );
   }
 
-  Widget _buildUserFooter(BuildContext context, WorkspaceController controller, bool isDark) {
+  Widget _buildUserFooter(
+    BuildContext context,
+    WorkspaceNotifier notifier,
+    bool isDark,
+  ) {
     return Consumer(
       builder: (context, ref, _) {
         final profileState = ref.watch(profileProvider);
         final isLogged = profileState.isLoggedIn;
         final user = profileState.user;
-        final name = user?.username ?? (isLogged ? '已登录会员' : '未登录访客');
+        final name = user?.username ??
+            (isLogged
+                ? AppStrings.tr('ws_logged_in_member')
+                : AppStrings.tr('ws_guest'));
 
         return Container(
           padding: const EdgeInsets.all(AppSpacing.sm),
@@ -246,7 +255,7 @@ class WorkspaceSidebar extends ConsumerWidget {
             ),
           ),
           child: InkWell(
-            onTap: () => controller.setSection(WorkspaceSection.profile),
+            onTap: () => notifier.setSection(WorkspaceSection.profile),
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -274,7 +283,9 @@ class WorkspaceSidebar extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        isLogged ? 'VIP 会员' : '点击登录同步',
+                        isLogged
+                            ? AppStrings.tr('ws_vip_member')
+                            : AppStrings.tr('ws_click_to_login'),
                         style: TextStyle(
                           fontSize: 10,
                           color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),

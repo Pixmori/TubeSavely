@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../data/models/download_task_model.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -18,10 +19,11 @@ class WorkspaceInspector extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(workspaceProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final task = controller.activeTask;
+    final task = state.activeTask;
 
     return Container(
       width: 330,
@@ -37,13 +39,13 @@ class WorkspaceInspector extends ConsumerWidget {
         child: Column(
           children: [
             // 检视器头部栏
-            _buildInspectorHeader(context, controller, task, isDark),
+            _buildInspectorHeader(context, notifier, task, isDark),
 
             // 检视器主体内容
             Expanded(
               child: task == null
                   ? _buildEmptyInspector(context, isDark)
-                  : _buildTaskDetailBody(context, controller, task, isDark),
+                  : _buildTaskDetailBody(context, state, notifier, task, isDark),
             ),
           ],
         ),
@@ -52,7 +54,7 @@ class WorkspaceInspector extends ConsumerWidget {
 
   // ==================== 顶部标题与状态 ====================
 
-  Widget _buildInspectorHeader(BuildContext context, WorkspaceController controller,
+  Widget _buildInspectorHeader(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel? task, bool isDark) {
     return Container(
       height: 48,
@@ -87,7 +89,7 @@ class WorkspaceInspector extends ConsumerWidget {
           IconButton(
             tooltip: '收起检视器',
             icon: const Icon(Icons.close_rounded, size: 16),
-            onPressed: controller.toggleInspector,
+            onPressed: notifier.toggleInspector,
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -133,8 +135,13 @@ class WorkspaceInspector extends ConsumerWidget {
 
   // ==================== 检视详情主体 ====================
 
-  Widget _buildTaskDetailBody(BuildContext context, WorkspaceController controller,
-      DownloadTaskModel task, bool isDark) {
+  Widget _buildTaskDetailBody(
+    BuildContext context,
+    WorkspaceState state,
+    WorkspaceNotifier notifier,
+    DownloadTaskModel task,
+    bool isDark,
+  ) {
     final isCompleted = task.status == DownloadStatus.completed;
     final isDownloading = task.status == DownloadStatus.downloading;
 
@@ -142,7 +149,7 @@ class WorkspaceInspector extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         // 1. 16:9 媒体预览 / 封面与播放启动
-        _buildMediaPreview(context, controller, task, isDark),
+        _buildMediaPreview(context, notifier, task, isDark),
         const SizedBox(height: AppSpacing.md),
 
         // 2. 视频标题与原链接
@@ -187,21 +194,21 @@ class WorkspaceInspector extends ConsumerWidget {
 
         // 3. 实时进度与速率指示 (如果处于下载中)
         if (isDownloading) ...[
-          _buildLiveMetricsCard(context, controller, task, isDark),
+          _buildLiveMetricsCard(context, state, task, isDark),
           const SizedBox(height: AppSpacing.lg),
         ],
 
         // 4. 深度媒体元数据参数卡片
-        _buildMetadataSection(context, controller, task, isDark),
+        _buildMetadataSection(context, task, isDark),
         const SizedBox(height: AppSpacing.lg),
 
         // 5. 跨工具链即时协同动作 (Workflow Handoff)
-        _buildWorkflowHandoff(context, controller, task, isDark, isCompleted),
+        _buildWorkflowHandoff(context, notifier, task, isDark, isCompleted),
       ],
     );
   }
 
-  Widget _buildMediaPreview(BuildContext context, WorkspaceController controller,
+  Widget _buildMediaPreview(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel task, bool isDark) {
     final isCompleted = task.status == DownloadStatus.completed;
 
@@ -248,7 +255,7 @@ class WorkspaceInspector extends ConsumerWidget {
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => controller.openTaskFile(task),
+                    onTap: () => notifier.openTaskFile(task),
                     borderRadius: BorderRadius.circular(32),
                     child: Container(
                       width: 52,
@@ -321,7 +328,7 @@ class WorkspaceInspector extends ConsumerWidget {
     );
   }
 
-  Widget _buildLiveMetricsCard(BuildContext context, WorkspaceController controller,
+  Widget _buildLiveMetricsCard(BuildContext context, WorkspaceState state,
       DownloadTaskModel task, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -347,7 +354,7 @@ class WorkspaceInspector extends ConsumerWidget {
                 ),
               ),
               Text(
-                '${controller.globalSpeedMBs.toStringAsFixed(1)} MB/s',
+                '${state.globalSpeedMBs.toStringAsFixed(1)} MB/s',
                 style: AppTextStyles.dataLarge.copyWith(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -391,7 +398,7 @@ class WorkspaceInspector extends ConsumerWidget {
     );
   }
 
-  Widget _buildMetadataSection(BuildContext context, WorkspaceController controller,
+  Widget _buildMetadataSection(BuildContext context,
       DownloadTaskModel task, bool isDark) {
     return Container(
       decoration: BoxDecoration(
@@ -508,13 +515,13 @@ class WorkspaceInspector extends ConsumerWidget {
 
   // ==================== 即时协同流 (Handoff) ====================
 
-  Widget _buildWorkflowHandoff(BuildContext context, WorkspaceController controller,
+  Widget _buildWorkflowHandoff(BuildContext context, WorkspaceNotifier notifier,
       DownloadTaskModel task, bool isDark, bool isCompleted) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '工作流即时协同',
+          AppStrings.tr('ws_workflow_handoff'),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -527,7 +534,7 @@ class WorkspaceInspector extends ConsumerWidget {
         // 1. 打开文件 (仅已完成可用)
         if (isCompleted) ...[
           ElevatedButton.icon(
-            onPressed: () => controller.openTaskFile(task),
+            onPressed: () => notifier.openTaskFile(task),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: const Text('播放 / 打开本地文件', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
@@ -541,7 +548,7 @@ class WorkspaceInspector extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           OutlinedButton.icon(
-            onPressed: () => controller.openTaskFolder(task),
+            onPressed: () => notifier.openTaskFolder(task),
             icon: const Icon(Icons.folder_open_rounded, size: 16),
             label: const Text('在系统文件夹中定位', style: TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
@@ -563,7 +570,7 @@ class WorkspaceInspector extends ConsumerWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => controller.sendToConvert(task),
+                onPressed: () => notifier.sendToConvert(task),
                 icon: const Icon(Icons.transform_rounded, size: 14, color: Color(0xFF3B82F6)),
                 label: const Text('转到格式转换', style: TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
@@ -577,7 +584,7 @@ class WorkspaceInspector extends ConsumerWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => controller.sendToCompress(task),
+                onPressed: () => notifier.sendToCompress(task),
                 icon: const Icon(Icons.compress_rounded, size: 14, color: AppColors.success),
                 label: const Text('转到智能压缩', style: TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(

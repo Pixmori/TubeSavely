@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../data/models/video_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -44,7 +45,7 @@ class HistoryView extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('历史记录'),
+        title: Text(AppStrings.tr('history_title')),
         actions: [
           IconButton(
             icon: Icon(
@@ -76,7 +77,10 @@ class HistoryView extends ConsumerWidget {
             TextButton.icon(
               onPressed: notifier.selectAll,
               icon: const Icon(Icons.select_all_rounded, size: 17),
-              label: const Text('全选', style: TextStyle(fontSize: 13)),
+              label: Text(
+                AppStrings.tr('common_select_all'),
+                style: const TextStyle(fontSize: 13),
+              ),
             ),
             const Spacer(),
             TextButton.icon(
@@ -89,7 +93,10 @@ class HistoryView extends ConsumerWidget {
                     : context.appTextSecondary,
               ),
               label: Text(
-                '删除 ($selectedCount)',
+                AppStrings.tr(
+                  'common_delete_count',
+                  params: {'count': '$selectedCount'},
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   color: selectedCount > 0
@@ -116,7 +123,7 @@ class HistoryView extends ConsumerWidget {
           color: context.appTextPrimary,
         ),
         decoration: InputDecoration(
-          hintText: '搜索历史标题或来源平台...',
+          hintText: AppStrings.tr('history_search_hint'),
           hintStyle: AppTextStyles.bodySmall.copyWith(
             color: context.appTextSecondary,
           ),
@@ -142,10 +149,10 @@ class HistoryView extends ConsumerWidget {
   ) {
     final list = state.historyList;
     if (list.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.history_rounded,
-        title: '暂无解析/下载历史',
-        subtitle: '已解析或下载过的视频会保存在这里，方便随时回看',
+        title: AppStrings.tr('history_empty_title'),
+        subtitle: AppStrings.tr('history_empty_sub'),
       );
     }
 
@@ -264,7 +271,7 @@ class HistoryView extends ConsumerWidget {
                     ],
                     Expanded(
                       child: Text(
-                        video.author ?? '未知创作者',
+                        video.author ?? AppStrings.tr('history_unknown_author'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.labelSmall.copyWith(

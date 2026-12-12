@@ -14,7 +14,8 @@ class ApiTestView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(apiTestProvider);
+    final state = ref.watch(apiTestProvider);
+    final notifier = ref.read(apiTestProvider.notifier);
 
     return AdaptiveScaffold(
       appBar: AppBar(
@@ -33,9 +34,9 @@ class ApiTestView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildApiTestSection(controller),
+            _buildApiTestSection(state, notifier),
             SizedBox(height: 16.h),
-            _buildApiResponseSection(controller),
+            _buildApiResponseSection(state),
           ],
         ),
       ),
@@ -43,7 +44,7 @@ class ApiTestView extends ConsumerWidget {
   }
 
   /// 构建API测试区域
-  Widget _buildApiTestSection(ApiTestController controller) {
+  Widget _buildApiTestSection(ApiTestState state, ApiTestNotifier notifier) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -61,17 +62,15 @@ class ApiTestView extends ConsumerWidget {
               ),
             ),
             SizedBox(height: 16.h),
-            _buildApiSelector(controller),
+            _buildApiSelector(state, notifier),
             SizedBox(height: 16.h),
-            _buildApiParamsSection(controller),
+            _buildApiParamsSection(state, notifier),
             SizedBox(height: 16.h),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: controller.isLoading
-                    ? null
-                    : controller.sendApiRequest,
-                child: controller.isLoading
+                onPressed: state.isLoading ? null : notifier.sendApiRequest,
+                child: state.isLoading
                     ? SizedBox(
                         width: 20.w,
                         height: 20.w,
@@ -92,7 +91,7 @@ class ApiTestView extends ConsumerWidget {
   }
 
   /// 构建API选择器
-  Widget _buildApiSelector(ApiTestController controller) {
+  Widget _buildApiSelector(ApiTestState state, ApiTestNotifier notifier) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -104,12 +103,12 @@ class ApiTestView extends ConsumerWidget {
         ),
         SizedBox(height: 8.h),
         DropdownButtonFormField<String>(
-          value: controller.selectedApi,
+          value: state.selectedApi,
           decoration: const InputDecoration(
             labelText: 'API接口',
             border: OutlineInputBorder(),
           ),
-          items: controller.apiList
+          items: notifier.apiList
               .map((api) => DropdownMenuItem(
                     value: api,
                     child: Text(api),
@@ -117,7 +116,7 @@ class ApiTestView extends ConsumerWidget {
               .toList(),
           onChanged: (value) {
             if (value != null) {
-              controller.setSelectedApi(value);
+              notifier.setSelectedApi(value);
             }
           },
         ),
@@ -126,8 +125,8 @@ class ApiTestView extends ConsumerWidget {
   }
 
   /// 构建API参数区域
-  Widget _buildApiParamsSection(ApiTestController controller) {
-    final params = controller.apiParams;
+  Widget _buildApiParamsSection(ApiTestState state, ApiTestNotifier notifier) {
+    final params = state.apiParams;
 
     if (params.isEmpty) {
       return Text(
@@ -147,7 +146,7 @@ class ApiTestView extends ConsumerWidget {
         ),
         SizedBox(height: 8.h),
         ...params.entries.map(
-          (entry) => _buildParamField(controller, entry.key, entry.value),
+          (entry) => _buildParamField(notifier, entry.key, entry.value),
         ),
       ],
     );
@@ -155,14 +154,14 @@ class ApiTestView extends ConsumerWidget {
 
   /// 构建参数输入字段
   Widget _buildParamField(
-    ApiTestController controller,
+    ApiTestNotifier notifier,
     String key,
     dynamic defaultValue,
   ) {
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
       child: TextField(
-        controller: controller.getControllerForParam(key),
+        controller: notifier.getControllerForParam(key),
         decoration: InputDecoration(
           labelText: key,
           hintText: defaultValue?.toString() ?? '',
@@ -173,7 +172,7 @@ class ApiTestView extends ConsumerWidget {
   }
 
   /// 构建API响应区域
-  Widget _buildApiResponseSection(ApiTestController controller) {
+  Widget _buildApiResponseSection(ApiTestState state) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -204,9 +203,7 @@ class ApiTestView extends ConsumerWidget {
                 maxHeight: 400.h,
               ),
               child: Text(
-                controller.apiResponse.isEmpty
-                    ? '请发送请求...'
-                    : controller.apiResponse,
+                state.apiResponse.isEmpty ? '请发送请求...' : state.apiResponse,
                 style: AppTextStyles.bodySmall.copyWith(
                   fontFamily: 'monospace',
                 ),

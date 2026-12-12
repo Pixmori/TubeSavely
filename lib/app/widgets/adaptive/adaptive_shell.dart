@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/i18n/app_strings.dart';
 import '../../core/providers/app_provider_container.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/providers/storage_provider.dart';
@@ -394,7 +395,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 size: 18,
                 color: AppColors.textSecondary,
               ),
-              tooltip: _isSidebarCollapsed ? '展开边栏' : '折叠边栏',
+              tooltip: _isSidebarCollapsed
+                  ? AppStrings.tr('shell_expand_sidebar')
+                  : AppStrings.tr('shell_collapse_sidebar'),
               onPressed: () {
                 setState(() {
                   _isSidebarCollapsed = !_isSidebarCollapsed;
@@ -451,7 +454,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
         size: 20,
       ),
-      tooltip: isDark ? '切换浅色模式' : '切换暗黑模式',
+      tooltip: isDark
+          ? AppStrings.tr('shell_light_mode')
+          : AppStrings.tr('shell_dark_mode'),
       onPressed: () {
         final next = isDark ? ThemeMode.light : ThemeMode.dark;
         appProviderContainer.read(themeModeProvider.notifier).setThemeMode(next);

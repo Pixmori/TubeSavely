@@ -30,7 +30,8 @@ class MainView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final workspaceController = ref.watch(workspaceProvider);
+    final workspaceState = ref.watch(workspaceProvider);
+    final workspaceNotifier = ref.read(workspaceProvider.notifier);
     final isDesktopPlatform = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
     return LayoutBuilder(
@@ -58,7 +59,7 @@ class MainView extends ConsumerWidget {
                       ),
 
                       // 右侧任务检视器 (~330px，支持折叠展开)
-                      if (workspaceController.isInspectorOpen)
+                      if (workspaceState.isInspectorOpen)
                         const WorkspaceInspector(),
                     ],
                   ),
@@ -73,38 +74,38 @@ class MainView extends ConsumerWidget {
               bindings: <ShortcutActivator, VoidCallback>{
                 // 切换分类
                 const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.all),
+                    workspaceNotifier.setSection(WorkspaceSection.all),
                 const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.downloading),
+                    workspaceNotifier.setSection(WorkspaceSection.downloading),
                 const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.completed),
+                    workspaceNotifier.setSection(WorkspaceSection.completed),
                 const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.convert),
+                    workspaceNotifier.setSection(WorkspaceSection.convert),
                 const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.compress),
+                    workspaceNotifier.setSection(WorkspaceSection.compress),
 
                 const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.all),
+                    workspaceNotifier.setSection(WorkspaceSection.all),
                 const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.downloading),
+                    workspaceNotifier.setSection(WorkspaceSection.downloading),
                 const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.completed),
+                    workspaceNotifier.setSection(WorkspaceSection.completed),
                 const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.convert),
+                    workspaceNotifier.setSection(WorkspaceSection.convert),
                 const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.compress),
+                    workspaceNotifier.setSection(WorkspaceSection.compress),
 
                 // 检视器开关 (Ctrl/Cmd + I)
                 const SingleActivator(LogicalKeyboardKey.keyI, control: true):
-                    workspaceController.toggleInspector,
+                    workspaceNotifier.toggleInspector,
                 const SingleActivator(LogicalKeyboardKey.keyI, meta: true):
-                    workspaceController.toggleInspector,
+                    workspaceNotifier.toggleInspector,
 
                 // 视图模式切换 (Ctrl/Cmd + T)
                 const SingleActivator(LogicalKeyboardKey.keyT, control: true):
-                    workspaceController.toggleTableView,
+                    workspaceNotifier.toggleTableView,
                 const SingleActivator(LogicalKeyboardKey.keyT, meta: true):
-                    workspaceController.toggleTableView,
+                    workspaceNotifier.toggleTableView,
 
                 // 打开偏好设置 (Ctrl/Cmd + ,)
                 const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>

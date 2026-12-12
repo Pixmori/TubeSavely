@@ -68,18 +68,16 @@ class MoreState {
 }
 
 class MoreNotifier extends Notifier<MoreState> {
-  final String developerName = 'TubeSavely Team';
-  final String developerEmail = 'support@tubesavely.com';
+  final String developerName = Constants.DEVELOPER_NAME;
+  final String developerEmail = Constants.SUPPORT_EMAIL;
   final String websiteUrl = Constants.WEB_URL;
   final String privacyPolicyUrl = Constants.PRIVACY_URL;
   final String termsOfServiceUrl = Constants.TERMS_URL;
 
-  final String githubUrl = 'https://github.com/Pixmori/TubeSavely';
-  final String releasesUrl = 'https://github.com/Pixmori/TubeSavely/releases';
-  static const String _releasesApiUrl =
-      'https://api.github.com/repos/Pixmori/TubeSavely/releases';
-  static const String _releasesAtomUrl =
-      'https://github.com/Pixmori/TubeSavely/releases.atom';
+  final String githubUrl = Constants.GITHUB_URL;
+  final String releasesUrl = Constants.GITHUB_RELEASES_URL;
+  static const String _releasesApiUrl = Constants.GITHUB_RELEASES_API_URL;
+  static const String _releasesAtomUrl = Constants.GITHUB_RELEASES_ATOM_URL;
 
   static const List<ReleaseEntry> fallbackChangelogs = [
     ReleaseEntry(

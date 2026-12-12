@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../services/theme_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
@@ -14,7 +15,8 @@ class WorkspaceTopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(workspaceProvider);
+    final state = ref.watch(workspaceProvider);
+    final notifier = ref.read(workspaceProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -41,14 +43,14 @@ class WorkspaceTopBar extends ConsumerWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 580),
-                child: _buildQuickParseBar(context, controller, isDark),
+                child: _buildQuickParseBar(context, state, notifier, isDark),
               ),
             ),
           ),
           const SizedBox(width: AppSpacing.lg),
 
           // 右侧：实时网速指示器 + 工具按钮群
-          _buildTrailingActions(context, controller, isDark),
+          _buildTrailingActions(context, state, notifier, isDark),
         ],
       ),
     );
@@ -110,7 +112,12 @@ class WorkspaceTopBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildQuickParseBar(BuildContext context, WorkspaceController controller, bool isDark) {
+  Widget _buildQuickParseBar(
+    BuildContext context,
+    WorkspaceState state,
+    WorkspaceNotifier notifier,
+    bool isDark,
+  ) {
     return Container(
       height: 38,
       decoration: BoxDecoration(
@@ -132,14 +139,14 @@ class WorkspaceTopBar extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
-              controller: controller.globalUrlController,
-              onSubmitted: (_) => controller.triggerGlobalParse(),
+              controller: notifier.globalUrlController,
+              onSubmitted: (_) => notifier.triggerGlobalParse(),
               style: TextStyle(
                 fontSize: 12.5,
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
               ),
               decoration: InputDecoration(
-                hintText: '粘贴视频/图文链接，按回车快速解析下载...',
+                hintText: AppStrings.tr('ws_parse_hint'),
                 hintStyle: TextStyle(
                   fontSize: 12,
                   color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
@@ -152,9 +159,9 @@ class WorkspaceTopBar extends ConsumerWidget {
           ),
           // 粘贴快捷动作
           Tooltip(
-            message: '从剪贴板粘贴并解析',
+            message: AppStrings.tr('ws_paste_tooltip'),
             child: InkWell(
-              onTap: controller.pasteFromClipboard,
+              onTap: notifier.pasteFromClipboard,
               borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -168,7 +175,7 @@ class WorkspaceTopBar extends ConsumerWidget {
                     ),
                     const SizedBox(width: 3),
                     Text(
-                      '粘贴',
+                      AppStrings.tr('ws_paste'),
                       style: TextStyle(
                         fontSize: 11,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -182,12 +189,12 @@ class WorkspaceTopBar extends ConsumerWidget {
           const SizedBox(width: 4),
           // 解析触发主按钮
           Builder(builder: (_) {
-            final isLoading = controller.isGlobalParsing;
+            final isLoading = state.isGlobalParsing;
             return Container(
               height: 30,
               margin: const EdgeInsets.only(right: 4),
               child: ElevatedButton(
-                onPressed: isLoading ? null : controller.triggerGlobalParse,
+                onPressed: isLoading ? null : notifier.triggerGlobalParse,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -206,14 +213,17 @@ class WorkspaceTopBar extends ConsumerWidget {
                           valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                         ),
                       )
-                    : const Row(
+                    : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.download_rounded, size: 14),
-                          SizedBox(width: 4),
+                          const Icon(Icons.download_rounded, size: 14),
+                          const SizedBox(width: 4),
                           Text(
-                            '解析',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                            AppStrings.tr('ws_parse'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -226,14 +236,18 @@ class WorkspaceTopBar extends ConsumerWidget {
   }
 
   Widget _buildTrailingActions(
-      BuildContext context, WorkspaceController controller, bool isDark) {
+    BuildContext context,
+    WorkspaceState state,
+    WorkspaceNotifier notifier,
+    bool isDark,
+  ) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         // 实时下载速率徽章 (Tabular 数字防止抖动)
         Builder(builder: (_) {
-          final speed = controller.globalSpeedMBs;
-          final isDownloading = controller.downloadingCount > 0;
+          final speed = state.globalSpeedMBs;
+          final isDownloading = state.downloadingCount > 0;
 
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -258,7 +272,9 @@ class WorkspaceTopBar extends ConsumerWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  isDownloading ? '${speed.toStringAsFixed(1)} MB/s' : '就绪',
+                  isDownloading
+                      ? '${speed.toStringAsFixed(1)} MB/s'
+                      : AppStrings.tr('ws_ready'),
                   style: AppTextStyles.dataSmall.copyWith(
                     color: isDownloading ? AppColors.success : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                     fontWeight: FontWeight.w600,
@@ -272,7 +288,7 @@ class WorkspaceTopBar extends ConsumerWidget {
 
         // 主题切换按钮
         IconButton(
-          tooltip: '切换颜色主题',
+          tooltip: AppStrings.tr('ws_toggle_theme'),
           icon: Icon(
             isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             size: 18,
@@ -283,7 +299,7 @@ class WorkspaceTopBar extends ConsumerWidget {
 
         // 设置入口按钮
         IconButton(
-          tooltip: '系统与工作台偏好设置 (Ctrl+,)',
+          tooltip: AppStrings.tr('ws_prefs_tooltip'),
           icon: const Icon(Icons.tune_rounded, size: 18),
           onPressed: () => DesktopSettingDialog.show(context),
           visualDensity: VisualDensity.compact,
@@ -291,15 +307,17 @@ class WorkspaceTopBar extends ConsumerWidget {
 
         // 检视器开关控制按钮
         Builder(builder: (_) {
-          final isOpen = controller.isInspectorOpen;
+          final isOpen = state.isInspectorOpen;
           return IconButton(
-            tooltip: isOpen ? '收起右侧检视器' : '展开右侧检视器',
+            tooltip: isOpen
+                ? AppStrings.tr('ws_collapse_inspector')
+                : AppStrings.tr('ws_expand_inspector'),
             icon: Icon(
               isOpen ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
               size: 18,
               color: isOpen ? AppColors.primary : null,
             ),
-            onPressed: controller.toggleInspector,
+            onPressed: notifier.toggleInspector,
             visualDensity: VisualDensity.compact,
           );
         }),
