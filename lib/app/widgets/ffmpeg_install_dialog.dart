@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/navigation/app_navigator.dart';
 import '../services/video_processing/ffmpeg_installer_service.dart';

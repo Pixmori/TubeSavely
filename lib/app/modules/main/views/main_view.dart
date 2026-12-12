@@ -1,12 +1,17 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
 import '../../../widgets/adaptive/adaptive_shell.dart';
 import '../../desktop/views/desktop_setting_dialog.dart';
-import '../controllers/main_controller.dart';
+import '../../home/views/home_view.dart';
+import '../../profile/views/profile_view.dart';
+import '../../tasks/views/transfers_view.dart';
+import '../../video/convert/views/convert_view.dart';
 import '../controllers/workspace_controller.dart';
+import '../providers/main_provider.dart';
 import 'widgets/workspace_center_list.dart';
 import 'widgets/workspace_inspector.dart';
 import 'widgets/workspace_sidebar.dart';
@@ -14,11 +19,18 @@ import 'widgets/workspace_top_bar.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 应用主入口视图 - Option A: 桌面一体化工作台 (Downie + Motrix) 与移动端极简传输中心双引擎架构
-class MainView extends GetView<MainController> {
+class MainView extends ConsumerWidget {
   const MainView({super.key});
 
+  static const List<Widget> _pages = [
+    HomeView(),
+    TransfersView(),
+    ConvertView(),
+    ProfileView(),
+  ];
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final workspaceController = Get.find<WorkspaceController>();
     final isDesktopPlatform = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
@@ -116,44 +128,43 @@ class MainView extends GetView<MainController> {
         }
 
         // 移动端 / 紧凑窄屏布局 (AdaptiveShell 底部导航体验)
-        return Obx(() {
-          final currentIndex = controller.currentIndex.value;
+        final currentIndex = ref.watch(mainProvider).currentIndex;
 
-          return AdaptiveShell(
-            currentIndex: currentIndex,
-            onDestinationSelected: controller.changePage,
-            destinations: [
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded),
-                label: AppStrings.tr('nav_home'),
-                tooltip: AppStrings.tr('nav_home'),
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.swap_vert_rounded),
-                selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
-                label: AppStrings.tr('nav_transfers'),
-                tooltip: AppStrings.tr('nav_transfers'),
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.transform_outlined),
-                selectedIcon: const Icon(Icons.transform_rounded),
-                label: AppStrings.tr('nav_convert'),
-                tooltip: AppStrings.tr('nav_convert'),
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.person_outline_rounded),
-                selectedIcon: const Icon(Icons.person_rounded),
-                label: AppStrings.tr('nav_profile'),
-                tooltip: AppStrings.tr('nav_profile'),
-              ),
-            ],
-            body: IndexedStack(
-              index: currentIndex,
-              children: controller.pages,
+        return AdaptiveShell(
+          currentIndex: currentIndex,
+          onDestinationSelected: (idx) =>
+              ref.read(mainProvider.notifier).changePage(idx),
+          destinations: [
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: AppStrings.tr('nav_home'),
+              tooltip: AppStrings.tr('nav_home'),
             ),
-          );
-        });
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.swap_vert_rounded),
+              selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
+              label: AppStrings.tr('nav_transfers'),
+              tooltip: AppStrings.tr('nav_transfers'),
+            ),
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.transform_outlined),
+              selectedIcon: const Icon(Icons.transform_rounded),
+              label: AppStrings.tr('nav_convert'),
+              tooltip: AppStrings.tr('nav_convert'),
+            ),
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: AppStrings.tr('nav_profile'),
+              tooltip: AppStrings.tr('nav_profile'),
+            ),
+          ],
+          body: IndexedStack(
+            index: currentIndex,
+            children: _pages,
+          ),
+        );
       },
     );
   }

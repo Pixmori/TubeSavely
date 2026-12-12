@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
@@ -15,14 +16,16 @@ import '../utils/logger.dart';
 import '../utils/utils.dart';
 import 'media_download_request.dart';
 
-class DownloadService {
+class DownloadService with ChangeNotifier {
   final StorageProvider _storageProvider;
   final RxList<DownloadTaskModel> tasks = <DownloadTaskModel>[].obs;
   final Map<String, Task> _taskCache = {};
 
   DownloadService({StorageProvider? storageProvider})
       : _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider);
+            appProviderContainer.read(providers.storageProvider) {
+    tasks.listen((_) => notifyListeners());
+  }
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();

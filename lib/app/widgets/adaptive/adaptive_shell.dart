@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart' hide ScreenType;
 import '../../core/providers/app_provider_container.dart';
 import '../../core/theme/theme_provider.dart';
-import '../../services/theme_service.dart';
+import '../../data/providers/storage_provider.dart';
+import '../../core/providers/app_services_providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import 'responsive_layout.dart';
@@ -453,13 +453,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       ),
       tooltip: isDark ? '切换浅色模式' : '切换暗黑模式',
       onPressed: () {
-        if (Get.isRegistered<ThemeService>()) {
-          Get.find<ThemeService>().switchTheme();
-        } else {
-          appProviderContainer
-              .read(themeModeProvider.notifier)
-              .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-        }
+        final next = isDark ? ThemeMode.light : ThemeMode.dark;
+        appProviderContainer.read(themeModeProvider.notifier).setThemeMode(next);
+        appProviderContainer.read(storageProvider).saveThemeMode(next);
       },
     );
   }

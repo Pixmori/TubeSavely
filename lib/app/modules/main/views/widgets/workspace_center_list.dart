@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
 import '../../../../data/models/download_task_model.dart';
@@ -7,7 +8,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
 import '../../../../utils/utils.dart';
-import '../../../home/controllers/home_controller.dart';
+import '../../../home/providers/home_provider.dart';
 import '../../../profile/views/profile_view.dart';
 import '../../../video/compress/views/compress_view.dart';
 import '../../../video/convert/views/convert_view.dart';
@@ -724,40 +725,40 @@ class WorkspaceCenterList extends StatelessWidget {
   // ==================== 热门发现流 ====================
 
   Widget _buildTrendingWorkspace(BuildContext context, bool isDark) {
-    final homeController = Get.find<HomeController>();
+    return Consumer(
+      builder: (context, ref, _) {
+        final list = ref.watch(homeProvider).trendingVideos;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('热门发现与推荐', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            onPressed: homeController.refreshTrendingVideos,
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: const Text('热门发现与推荐', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                onPressed: () =>
+                    ref.read(homeProvider.notifier).refreshTrendingVideos(),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: Obx(() {
-        final list = homeController.trendingVideos;
-        if (list.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        return GridView.builder(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 260,
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisSpacing: AppSpacing.md,
-            childAspectRatio: 1.25,
-          ),
-          itemCount: list.length,
-          itemBuilder: (context, index) {
-            final video = list[index];
-            return InkWell(
-              onTap: () => homeController.openVideoDetail(video),
+          body: list.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : GridView.builder(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 260,
+                    crossAxisSpacing: AppSpacing.md,
+                    mainAxisSpacing: AppSpacing.md,
+                    childAspectRatio: 1.25,
+                  ),
+                  itemCount: list.length,
+                  itemBuilder: (context, index) {
+                    final video = list[index];
+                    return InkWell(
+                      onTap: () =>
+                          ref.read(homeProvider.notifier).openVideoDetail(video),
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
               child: Container(
                 decoration: BoxDecoration(
@@ -807,8 +808,9 @@ class WorkspaceCenterList extends StatelessWidget {
               ),
             );
           },
+        ),
         );
-      }),
+      },
     );
   }
 }

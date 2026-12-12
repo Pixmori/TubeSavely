@@ -1,37 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
+import '../../../core/providers/app_services_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../history/controllers/history_controller.dart';
 import '../../history/views/history_view.dart';
-import '../../main/controllers/main_controller.dart';
-import '../controllers/tasks_controller.dart';
+import '../../main/providers/main_provider.dart';
+import '../providers/tasks_provider.dart';
 import 'tasks_view.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 移动端统一传输中心视图 (进行中任务 + 已完成历史)
-class TransfersView extends StatefulWidget {
+class TransfersView extends ConsumerStatefulWidget {
   const TransfersView({super.key});
 
   @override
-  State<TransfersView> createState() => _TransfersViewState();
+  ConsumerState<TransfersView> createState() => _TransfersViewState();
 }
 
-class _TransfersViewState extends State<TransfersView>
+class _TransfersViewState extends ConsumerState<TransfersView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final TasksController _tasksController = Get.find<TasksController>();
   final HistoryController _historyController = Get.find<HistoryController>();
-  final MainController _mainController = Get.find<MainController>();
-  Worker? _tabWorker;
   int _currentTab = 0;
 
   @override
   void initState() {
     super.initState();
-    _currentTab = _mainController.transfersTabIndex.value.clamp(0, 1);
+    _currentTab = ref.read(mainProvider).transfersTabIndex.clamp(0, 1);
     _tabController = TabController(
       length: 2,
       vsync: this,
@@ -42,28 +41,32 @@ class _TransfersViewState extends State<TransfersView>
         setState(() {
           _currentTab = _tabController.index;
         });
-        _mainController.transfersTabIndex.value = _currentTab;
-      }
-    });
-    _tabWorker = ever(_mainController.transfersTabIndex, (int index) {
-      final target = index.clamp(0, 1);
-      if (mounted && _tabController.index != target) {
-        _tabController.animateTo(target);
+        ref.read(mainProvider.notifier).setTransfersTabIndex(_currentTab);
       }
     });
   }
 
   @override
   void dispose() {
-    _tabWorker?.dispose();
     _tabController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(
+      mainProvider.select((s) => s.transfersTabIndex),
+      (_, index) {
+        final target = index.clamp(0, 1);
+        if (mounted && _tabController.index != target) {
+          _tabController.animateTo(target);
+        }
+      },
+    );
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final tasksEditing = ref.watch(tasksProvider).isEditing;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -73,7 +76,7 @@ class _TransfersViewState extends State<TransfersView>
         actions: [
           Obx(() {
             final isEditing = _currentTab == 0
-                ? _tasksController.isEditing.value
+                ? tasksEditing
                 : _historyController.isEditing.value;
             return IconButton(
               tooltip: isEditing ? '完成管理' : '批量管理',
@@ -84,7 +87,7 @@ class _TransfersViewState extends State<TransfersView>
               ),
               onPressed: () {
                 if (_currentTab == 0) {
-                  _tasksController.toggleEditMode();
+                  ref.read(tasksProvider.notifier).toggleEditMode();
                 } else {
                   _historyController.toggleEditMode();
                 }
@@ -104,6 +107,8 @@ class _TransfersViewState extends State<TransfersView>
   }
 
   Widget _buildSegmentedHeader(BuildContext context, bool isDark) {
+    final downloadService = ref.read(downloadServiceProvider);
+
     return Container(
       width: 220,
       height: 36,
@@ -131,11 +136,14 @@ class _TransfersViewState extends State<TransfersView>
         ),
         unselectedLabelStyle: AppTextStyles.labelMedium,
         tabs: [
-          Obx(() {
-            final count = _tasksController.activeTasksCount;
-            final label = AppStrings.tr('transfers_in_progress');
-            return Tab(text: count > 0 ? '$label ($count)' : label);
-          }),
+          ListenableBuilder(
+            listenable: downloadService,
+            builder: (context, _) {
+              final count = ref.read(tasksProvider.notifier).activeTasksCount;
+              final label = AppStrings.tr('transfers_in_progress');
+              return Tab(text: count > 0 ? '$label ($count)' : label);
+            },
+          ),
           Tab(text: AppStrings.tr('transfers_completed')),
         ],
       ),

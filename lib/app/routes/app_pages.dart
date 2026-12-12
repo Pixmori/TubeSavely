@@ -6,11 +6,9 @@ import '../modules/developer/bindings/developer_binding.dart';
 import '../modules/developer/views/developer_view.dart';
 import '../modules/feedback/bindings/feedback_binding.dart';
 import '../modules/feedback/views/feedback_view.dart';
-import '../modules/task/bindings/task_binding.dart';
 import '../modules/task/views/task_view.dart';
 import '../modules/history/bindings/history_binding.dart';
 import '../modules/history/views/history_view.dart';
-import '../modules/home/bindings/home_binding.dart';
 import '../modules/home/views/home_view.dart';
 import '../modules/login/bindings/login_binding.dart';
 import '../modules/login/views/login_view.dart';
@@ -23,12 +21,10 @@ import '../modules/profile/views/profile_view.dart';
 import '../modules/settings/bindings/settings_binding.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/views/splash_view.dart';
-import '../modules/tasks/bindings/tasks_binding.dart';
 import '../modules/tasks/views/tasks_view.dart';
 import '../modules/video/convert/bindings/convert_binding.dart';
 import '../modules/video/convert/views/convert_view.dart';
 import '../modules/video/compress/views/compress_view.dart';
-import '../modules/video/detail/bindings/video_detail_binding.dart';
 import '../modules/video/detail/views/video_detail_view.dart';
 import '../modules/video/player/bindings/video_player_binding.dart';
 import '../modules/video/player/views/video_player_view.dart';
@@ -57,7 +53,6 @@ class AppPages {
     GetPage(
       name: _Paths.HOME,
       page: () => const HomeView(),
-      binding: HomeBinding(),
     ),
     GetPage(
       name: _Paths.SPLASH,
@@ -66,7 +61,6 @@ class AppPages {
     GetPage(
       name: _Paths.VIDEO_DETAIL,
       page: () => const VideoDetailView(),
-      binding: VideoDetailBinding(),
     ),
     GetPage(
       name: _Paths.SETTINGS,
@@ -81,7 +75,6 @@ class AppPages {
     GetPage(
       name: _Paths.TASKS,
       page: () => const TasksView(),
-      binding: TasksBinding(),
     ),
     GetPage(
       name: _Paths.VIDEO_PLAYER,
@@ -121,7 +114,6 @@ class AppPages {
     GetPage(
       name: _Paths.TASK,
       page: () => const TaskView(),
-      binding: TaskBinding(),
     ),
     GetPage(
       name: _Paths.COMPRESS,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -20,7 +21,18 @@ enum PlayerStatus {
 /// 视频播放服务
 ///
 /// 负责管理视频播放，包括播放、暂停、停止等操作
-class VideoPlayerService {
+class VideoPlayerService with ChangeNotifier {
+  VideoPlayerService() {
+    status.listen((_) => notifyListeners());
+    errorMessage.listen((_) => notifyListeners());
+    currentVideo.listen((_) => notifyListeners());
+    currentUrl.listen((_) => notifyListeners());
+    position.listen((_) => notifyListeners());
+    duration.listen((_) => notifyListeners());
+    volume.listen((_) => notifyListeners());
+    isMuted.listen((_) => notifyListeners());
+    isFullscreen.listen((_) => notifyListeners());
+  }
   // 播放器实例
   Player? _player;
   VideoController? _videoController;

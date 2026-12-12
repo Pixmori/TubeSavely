@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../controllers/task_controller.dart';
+import '../providers/task_provider.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/task_model.dart';
 import '../../../theme/app_colors.dart';
@@ -12,11 +12,14 @@ import '../../../widgets/adaptive/adaptive_scaffold.dart';
 import 'package:flutter/cupertino.dart';
 
 /// 任务视图
-class TaskView extends GetView<TaskController> {
-  const TaskView({Key? key}) : super(key: key);
+class TaskView extends ConsumerWidget {
+  const TaskView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final taskState = ref.watch(taskProvider);
+    final notifier = ref.read(taskProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
@@ -27,8 +30,8 @@ class TaskView extends GetView<TaskController> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: Icon(Icons.filter_list),
-            onPressed: _showFilterDialog,
+            icon: const Icon(Icons.filter_list),
+            onPressed: () => _showFilterDialog(notifier),
           ),
         ],
       ),
@@ -36,78 +39,75 @@ class TaskView extends GetView<TaskController> {
         middle: const Text('我的任务'),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
-          onPressed: _showFilterDialog,
+          onPressed: () => _showFilterDialog(notifier),
           child: const Icon(CupertinoIcons.slider_horizontal_3, size: 22),
         ),
       ),
-      body: _buildBody(),
+      body: _buildBody(taskState, notifier),
     );
   }
 
   /// 构建主体
-  Widget _buildBody() {
-    return Obx(() {
-      if (controller.isLoading.value && controller.tasks.isEmpty) {
-        return Center(
-          child: CircularProgressIndicator(),
-        );
-      }
+  Widget _buildBody(TaskState taskState, TaskNotifier notifier) {
+    if (taskState.isLoading && taskState.tasks.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
 
-      if (controller.tasks.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.assignment_outlined,
-                size: 64.w,
+    if (taskState.tasks.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.assignment_outlined,
+              size: 64.w,
+              color: AppColors.textSecondary,
+            ),
+            SizedBox(height: 16.h),
+            Text(
+              '暂无任务',
+              style: AppTextStyles.titleMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
-              SizedBox(height: 16.h),
-              Text(
-                '暂无任务',
-                style: AppTextStyles.titleMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              '您还没有创建任何任务',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textSecondary,
               ),
-              SizedBox(height: 8.h),
-              Text(
-                '您还没有创建任何任务',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: controller.refreshTasks,
-        child: ListView.builder(
-          padding: EdgeInsets.all(16.w),
-          itemCount:
-              controller.tasks.length + (controller.hasMore.value ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index == controller.tasks.length) {
-              return _buildLoadMoreItem();
-            }
-            return _buildTaskItem(controller.tasks[index]);
-          },
+            ),
+          ],
         ),
       );
-    });
+    }
+
+    return RefreshIndicator(
+      onRefresh: notifier.refreshTasks,
+      child: ListView.builder(
+        padding: EdgeInsets.all(16.w),
+        itemCount: taskState.tasks.length + (taskState.hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == taskState.tasks.length) {
+            return _buildLoadMoreItem(taskState, notifier);
+          }
+          return _buildTaskItem(taskState.tasks[index], notifier);
+        },
+      ),
+    );
   }
 
   /// 构建任务项
-  Widget _buildTaskItem(TaskModel task) {
+  Widget _buildTaskItem(TaskModel task, TaskNotifier notifier) {
     return Card(
       margin: EdgeInsets.only(bottom: 16.h),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12.r),
       ),
       child: InkWell(
-        onTap: () => _showTaskDetail(task),
+        onTap: () => _showTaskDetail(task, notifier),
         borderRadius: BorderRadius.circular(12.r),
         child: Padding(
           padding: EdgeInsets.all(16.w),
@@ -203,7 +203,7 @@ class TaskView extends GetView<TaskController> {
                   ),
                   if (task.canCancel)
                     TextButton(
-                      onPressed: () => _cancelTask(task),
+                      onPressed: () => _cancelTask(task, notifier),
                       child: Text('取消任务'),
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.error,
@@ -225,29 +225,27 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 构建加载更多项
-  Widget _buildLoadMoreItem() {
-    return Obx(() {
-      if (controller.isLoading.value) {
-        return Container(
-          padding: EdgeInsets.symmetric(vertical: 16.h),
-          alignment: Alignment.center,
-          child: CircularProgressIndicator(),
-        );
-      }
-
+  Widget _buildLoadMoreItem(TaskState taskState, TaskNotifier notifier) {
+    if (taskState.isLoading) {
       return Container(
         padding: EdgeInsets.symmetric(vertical: 16.h),
         alignment: Alignment.center,
-        child: TextButton(
-          onPressed: controller.loadMoreTasks,
-          child: Text('加载更多'),
-        ),
+        child: const CircularProgressIndicator(),
       );
-    });
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 16.h),
+      alignment: Alignment.center,
+      child: TextButton(
+        onPressed: notifier.loadMoreTasks,
+        child: const Text('加载更多'),
+      ),
+    );
   }
 
   /// 显示任务详情
-  void _showTaskDetail(TaskModel task) {
+  void _showTaskDetail(TaskModel task, TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
         title: const Text('任务详情'),
@@ -280,7 +278,7 @@ class TaskView extends GetView<TaskController> {
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
-                _cancelTask(task);
+                _cancelTask(task, notifier);
               },
               child: const Text('取消任务'),
               style: TextButton.styleFrom(
@@ -293,7 +291,7 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 取消任务
-  void _cancelTask(TaskModel task) {
+  void _cancelTask(TaskModel task, TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
         title: const Text('取消任务'),
@@ -306,7 +304,7 @@ class TaskView extends GetView<TaskController> {
           TextButton(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
-              final success = await controller.cancelTask(task.id!);
+              final success = await notifier.cancelTask(task.id!);
               if (success) {
                 Utils.showSnackbar('成功', '任务已取消');
               } else {
@@ -324,7 +322,7 @@ class TaskView extends GetView<TaskController> {
   }
 
   /// 显示筛选对话框
-  void _showFilterDialog() {
+  void _showFilterDialog(TaskNotifier notifier) {
     AppNavigator.showAppDialog<void>(
       builder: (dialogContext) => AlertDialog(
         title: const Text('筛选任务'),
@@ -334,21 +332,21 @@ class TaskView extends GetView<TaskController> {
             ListTile(
               title: const Text('全部任务'),
               onTap: () {
-                controller.filterByTaskType(null);
+                notifier.filterByTaskType(null);
                 Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
               title: const Text('转换任务'),
               onTap: () {
-                controller.filterByTaskType(TaskType.convert);
+                notifier.filterByTaskType(TaskType.convert);
                 Navigator.of(dialogContext).pop();
               },
             ),
             ListTile(
               title: const Text('生成任务'),
               onTap: () {
-                controller.filterByTaskType(TaskType.generate);
+                notifier.filterByTaskType(TaskType.generate);
                 Navigator.of(dialogContext).pop();
               },
             ),

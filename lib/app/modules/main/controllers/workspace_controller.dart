@@ -10,7 +10,8 @@ import '../../../data/repositories/download_repository.dart';
 import '../../../services/download_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import '../../home/controllers/home_controller.dart';
+import '../../../core/providers/app_provider_container.dart';
+import '../../home/providers/home_provider.dart';
 import '../../../core/providers/app_provider_container.dart';
 import '../../video/compress/providers/compress_provider.dart';
 import '../../video/convert/controllers/convert_controller.dart';
@@ -183,14 +184,11 @@ class WorkspaceController extends GetxController {
     try {
       isGlobalParsing.value = true;
 
-      // 同步给 HomeController 进行深度解析并拉起规格弹窗/界面
-      final homeController = Get.find<HomeController>();
-      homeController.urlController.text = url;
-      await homeController.parseVideo();
+      await appProviderContainer.read(homeProvider.notifier).parseVideo(url);
 
       globalUrlController.clear();
       // 如果解析成功产生视频，自动切回下载/首页查看
-      if (homeController.currentVideo.value != null) {
+      if (appProviderContainer.read(homeProvider).currentVideo != null) {
         currentSection.value = WorkspaceSection.all;
       }
     } catch (e) {

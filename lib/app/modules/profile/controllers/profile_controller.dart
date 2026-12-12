@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../core/providers/app_provider_container.dart';
 import '../../../core/navigation/app_navigator.dart';
 import '../../../data/models/user_model.dart';
 import '../../../routes/app_pages.dart';
@@ -7,7 +10,7 @@ import '../../../services/user_service.dart';
 import '../../../utils/dev_utils.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import '../../main/controllers/main_controller.dart';
+import '../../main/providers/main_provider.dart';
 
 /// 用户信息页面控制器
 class ProfileController extends GetxController {
@@ -161,8 +164,7 @@ class ProfileController extends GetxController {
       }
 
       // 切换到传输中心 -> 已完成历史标签页
-      final mainController = Get.find<MainController>();
-      mainController.openTransfers(tabIndex: 1);
+      appProviderContainer.read(mainProvider.notifier).openTransfers(tabIndex: 1);
     } catch (e) {
       Logger.e('Navigation error: $e');
       try {
@@ -183,8 +185,7 @@ class ProfileController extends GetxController {
       }
 
       // 切换到传输中心 -> 进行中任务标签页
-      final mainController = Get.find<MainController>();
-      mainController.openTransfers(tabIndex: 0);
+      appProviderContainer.read(mainProvider.notifier).openTransfers(tabIndex: 0);
     } catch (e) {
       Logger.e('Navigation error: $e');
       try {
