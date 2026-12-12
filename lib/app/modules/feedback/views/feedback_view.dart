@@ -110,9 +110,7 @@ class FeedbackView extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)
-                  : (isDark
-                      ? const Color(0xFF1A1A22)
-                      : const Color(0xFFF4F4F5)),
+                  : context.appInputFill,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected ? AppColors.primary : context.appBorder,

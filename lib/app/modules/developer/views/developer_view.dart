@@ -415,9 +415,7 @@ class DeveloperView extends ConsumerWidget {
               ),
               child: Text(
                 state.apiResponse.isEmpty ? '请发送请求...' : state.apiResponse,
-                style: AppTextStyles.bodySmall.copyWith(
-                  fontFamily: 'monospace',
-                ),
+                style: AppTextStyles.code,
               ),
             ),
           ],

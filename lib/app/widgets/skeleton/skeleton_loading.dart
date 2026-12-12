@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../theme/app_spacing.dart';
@@ -18,15 +19,9 @@ class SkeletonShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final defaultBaseColor = isDark
-        ? const Color(0xFF1E293B) // Slate-800
-        : const Color(0xFFE2E8F0); // Slate-200
-
-    final defaultHighlightColor = isDark
-        ? const Color(0xFF334155) // Slate-700
-        : const Color(0xFFF8FAFC); // Slate-50
+    final colors = context.appColors;
+    final defaultBaseColor = colors.shimmerBase;
+    final defaultHighlightColor = colors.shimmerHighlight;
 
     return Shimmer.fromColors(
       baseColor: baseColor ?? defaultBaseColor,
@@ -82,7 +77,7 @@ class VideoParseSkeletonCard extends StatelessWidget {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
         ),
         boxShadow: AppSpacing.shadowSm,
       ),
@@ -188,7 +183,7 @@ class TaskCardSkeleton extends StatelessWidget {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
         ),
       ),
       child: SkeletonShimmer(

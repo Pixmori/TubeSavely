@@ -182,10 +182,10 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
           child: Container(
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              color: context.appPanelElevated,
               borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
               border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color: context.appPanelBorder,
               ),
             ),
             child: Row(
@@ -228,10 +228,10 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              color: context.appPanelCanvas,
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color: context.appPanelBorder,
               ),
             ),
             child: Row(
@@ -418,7 +418,7 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
       child: Divider(
         height: 1,
         thickness: 1,
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        color: context.appPanelBorder,
       ),
     );
   }
@@ -488,10 +488,10 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appPanelCanvas,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
         ),
       ),
       child: DropdownButtonHideUnderline(

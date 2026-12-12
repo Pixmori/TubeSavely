@@ -83,17 +83,17 @@ class _SplashViewState extends State<SplashView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF09090B),
+      backgroundColor: AppColorTokens.dark.background,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment(0, -0.15),
+            center: const Alignment(0, -0.15),
             radius: 0.9,
             colors: [
-              Color(0x26F32B2B),
-              Color(0xFF09090B),
+              AppColors.primary.withValues(alpha: 0.15),
+              AppColorTokens.dark.background,
             ],
           ),
         ),
@@ -132,7 +132,7 @@ class _SplashViewState extends State<SplashView>
                 child: Text(
                   'TubeSavely',
                   style: AppTextStyles.headlineMedium.copyWith(
-                    color: const Color(0xFFFAFAFA),
+                    color: AppColorTokens.dark.textPrimary,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.5,
                   ),
@@ -144,7 +144,7 @@ class _SplashViewState extends State<SplashView>
                 child: Text(
                   '媒体解析与下载工作台',
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: const Color(0xFFA1A1AA),
+                    color: AppColorTokens.dark.textSecondary,
                   ),
                 ),
               ),

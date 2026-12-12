@@ -48,7 +48,7 @@ class WorkspaceCenterList extends ConsumerWidget {
   Widget _buildTaskQueueWorkbench(BuildContext context, WorkspaceState state,
       WorkspaceNotifier notifier, bool isDark) {
     return Container(
-      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      color: context.appColors.panelCanvas,
       child: Column(
         children: [
           // 顶部操作栏 (分类标题、搜索、批量动作、视图切换)
@@ -82,10 +82,10 @@ class WorkspaceCenterList extends ConsumerWidget {
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0B0F19) : Colors.white,
+        color: context.appColors.panelBg,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
             width: 1,
           ),
         ),
@@ -116,7 +116,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                    color: context.appColors.panelBorder,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                   ),
                   child: Text(
@@ -124,7 +124,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: context.appColors.textMuted,
                     ),
                   ),
                 ),
@@ -139,10 +139,10 @@ class WorkspaceCenterList extends ConsumerWidget {
             child: Container(
               height: 30,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                color: context.appColors.panelElevated,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: context.appColors.panelBorderStrong,
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -151,7 +151,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                   Icon(
                     Icons.search_rounded,
                     size: 15,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: context.appColors.textSubtle,
                   ),
                   const SizedBox(width: 4),
                   Expanded(
@@ -159,13 +159,13 @@ class WorkspaceCenterList extends ConsumerWidget {
                       onChanged: notifier.setSearchKeyword,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: context.appColors.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: AppStrings.tr('ws_filter_hint'),
                         hintStyle: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                          color: context.appColors.textSubtle,
                         ),
                         isDense: true,
                         border: InputBorder.none,
@@ -189,7 +189,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                 style: const TextStyle(fontSize: 11.5),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFF59E0B),
+                foregroundColor: AppColors.warning,
                 visualDensity: VisualDensity.compact,
               ),
             ),
@@ -214,7 +214,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                 style: const TextStyle(fontSize: 11.5),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                foregroundColor: context.appColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
             ),
@@ -230,7 +230,7 @@ class WorkspaceCenterList extends ConsumerWidget {
               icon: Icon(
                 isTable ? Icons.view_headline_rounded : Icons.view_agenda_outlined,
                 size: 17,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: context.appColors.textMuted,
               ),
               onPressed: notifier.toggleTableView,
               visualDensity: VisualDensity.compact,
@@ -267,7 +267,7 @@ class WorkspaceCenterList extends ConsumerWidget {
     if (isCompleted) {
       statusColor = AppColors.success;
     } else if (isPaused) {
-      statusColor = const Color(0xFFF59E0B);
+      statusColor = AppColors.warning;
     }
 
     return InkWell(
@@ -278,13 +278,13 @@ class WorkspaceCenterList extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
           color: isDark
-              ? (isSelected ? const Color(0xFF1E293B) : const Color(0xFF131B2A))
-              : (isSelected ? Colors.white : const Color(0xFFFFFFFF)),
+              ? (isSelected ? context.appColors.panelSelected : context.appColors.panelCard)
+              : (context.appColors.panelCard),
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           border: Border.all(
             color: isSelected
                 ? AppColors.primary
-                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                : (context.appColors.panelBorder),
             width: isSelected ? 1.5 : 1,
           ),
           boxShadow: isSelected
@@ -356,7 +356,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: context.appColors.textPrimary,
                           ),
                         ),
                       ),
@@ -365,7 +365,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                          color: context.appColors.panelBorderStrong,
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
@@ -373,7 +373,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                            color: context.appColors.textMuted,
                           ),
                         ),
                       ),
@@ -387,7 +387,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     child: LinearProgressIndicator(
                       value: isCompleted ? 1.0 : task.progress.clamp(0.0, 1.0),
                       minHeight: 4,
-                      backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      backgroundColor: context.appColors.panelBorderStrong,
                       valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                     ),
                   ),
@@ -407,7 +407,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                                     : '等待中...',
                         style: AppTextStyles.dataSmall.copyWith(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: context.appColors.textMuted,
                         ),
                       ),
                       if (isDownloading)
@@ -435,7 +435,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     icon: Icon(
                       isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                       size: 18,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                      color: context.appColors.textMuted,
                     ),
                     onPressed: () => notifier.togglePauseResume(task),
                     visualDensity: VisualDensity.compact,
@@ -452,7 +452,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     icon: Icon(
                       Icons.folder_open_rounded,
                       size: 18,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: context.appColors.textMuted,
                     ),
                     onPressed: () => notifier.openTaskFolder(task),
                     visualDensity: VisualDensity.compact,
@@ -463,7 +463,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                   icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 18,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: context.appColors.textSubtle,
                   ),
                   onPressed: () => notifier.deleteTask(task.id),
                   visualDensity: VisualDensity.compact,
@@ -486,7 +486,7 @@ class WorkspaceCenterList extends ConsumerWidget {
         Container(
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
+          color: context.appColors.panelBg,
           child: Row(
             children: [
               SizedBox(
@@ -549,13 +549,13 @@ class WorkspaceCenterList extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))
+                        ? (context.appColors.panelBorder)
                         : (index % 2 == 0
                             ? Colors.transparent
                             : (isDark ? Colors.white.withValues(alpha: 0.02) : Colors.black.withValues(alpha: 0.02))),
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                        color: context.appColors.panelBorder,
                         width: 0.5,
                       ),
                     ),
@@ -579,7 +579,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                               : task.status == DownloadStatus.failed
                                   ? AppColors.error
                                   : task.status == DownloadStatus.paused
-                                      ? const Color(0xFFF59E0B)
+                                      ? AppColors.warning
                                       : AppColors.primary,
                         ),
                       ),
@@ -703,13 +703,13 @@ class WorkspaceCenterList extends ConsumerWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              color: context.appColors.panelElevated,
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.cloud_download_outlined,
               size: 32,
-              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+              color: context.appColors.textSubtle,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -718,7 +718,7 @@ class WorkspaceCenterList extends ConsumerWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: context.appColors.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -726,7 +726,7 @@ class WorkspaceCenterList extends ConsumerWidget {
             '在顶部工具栏粘贴任意视频链接，按回车立即极速解析',
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              color: context.appColors.textMuted,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -749,13 +749,14 @@ class WorkspaceCenterList extends ConsumerWidget {
   }
 
   Widget _buildPlaceholderThumb(bool isDark) {
+    final colors = isDark ? AppColorTokens.dark : AppColorTokens.light;
     return Container(
-      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+      color: colors.panelBorder,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 24,
-          color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+          color: colors.textSubtle,
         ),
       ),
     );
@@ -801,10 +802,10 @@ class WorkspaceCenterList extends ConsumerWidget {
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  color: context.appColors.panelCard,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: context.appColors.panelBorderStrong,
                   ),
                 ),
                 child: Column(
@@ -836,7 +837,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                             video.author ?? '知名创作者',
                             style: TextStyle(
                               fontSize: 10,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: context.appColors.textMuted,
                             ),
                           ),
                         ],

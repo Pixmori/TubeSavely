@@ -280,9 +280,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           // 极简输入容器
           Container(
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF1A1A22)
-                  : const Color(0xFFF4F4F5),
+              color: context.appInputFill,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: context.appBorder, width: 1),
             ),

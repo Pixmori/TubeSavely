@@ -111,7 +111,7 @@ class _TransfersViewState extends ConsumerState<TransfersView>
       height: 36,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5),
+        color: context.appInputFill,
         borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
         border: Border.all(
           color: context.appBorder,

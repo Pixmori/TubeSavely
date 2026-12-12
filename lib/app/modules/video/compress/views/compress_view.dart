@@ -143,7 +143,7 @@ class CompressView extends ConsumerWidget {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
@@ -252,7 +252,7 @@ class CompressView extends ConsumerWidget {
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
         ),
       ),
       child: Column(

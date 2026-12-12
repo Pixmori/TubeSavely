@@ -148,7 +148,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         : AppSpacing.desktopSidebarWidth;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070A11) : const Color(0xFFF1F5F9),
+      backgroundColor: context.appPanelBg,
       body: Row(
         children: [
           // 左侧现代多态侧边栏 (Sidebar)

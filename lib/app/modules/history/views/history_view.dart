@@ -115,7 +115,7 @@ class HistoryView extends ConsumerWidget {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5),
+        color: context.appInputFill,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: context.appBorder, width: 1),
       ),

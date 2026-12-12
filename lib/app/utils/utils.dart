@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/navigation/app_navigator.dart';
 import '../core/platform/app_platform.dart';
+import '../theme/app_color_tokens.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class Utils {
@@ -52,9 +53,12 @@ class Utils {
       autoCloseDuration: const Duration(milliseconds: 1800),
       animationDuration: const Duration(milliseconds: 200),
       borderRadius: BorderRadius.circular(12),
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      foregroundColor:
-          isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+      backgroundColor: isDark
+          ? AppColorTokens.dark.panelElevated
+          : AppColorTokens.light.surface,
+      foregroundColor: isDark
+          ? AppColorTokens.dark.textPrimary
+          : AppColorTokens.light.textPrimary,
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),

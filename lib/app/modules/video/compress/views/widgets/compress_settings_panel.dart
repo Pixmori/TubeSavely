@@ -41,7 +41,7 @@ class _CompressSettingsPanelState
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
           width: 1,
         ),
         boxShadow: AppSpacing.shadowSm,
@@ -324,9 +324,7 @@ class _CompressSettingsPanelState
             decoration: BoxDecoration(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)
-                  : (isDark
-                      ? const Color(0xFF1A1A22)
-                      : const Color(0xFFF4F4F5)),
+                  : context.appInputFill,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected ? AppColors.primary : context.appBorder,

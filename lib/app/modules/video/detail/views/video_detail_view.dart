@@ -241,7 +241,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                   imageUrl: video.thumbnail ?? '',
                   fit: BoxFit.cover,
                   errorWidget: (_, __, ___) => Container(
-                    color: const Color(0xFF121216),
+                    color: AppColorTokens.dark.surface,
                     child: const Icon(
                       Icons.movie_outlined,
                       color: Colors.white54,
@@ -469,7 +469,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primary.withValues(alpha: 0.14)
-              : (isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5)),
+              : context.appInputFill,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? AppColors.primary : context.appBorder,

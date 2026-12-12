@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
 
+/// 应用全局字体族常量，便于后续统一替换或扩展自定义字体主题。
+class AppFonts {
+  AppFonts._();
+
+  /// 默认无衬线字体（null 表示跟随系统原生字体）
+  static const String? sans = null;
+
+  /// 等宽数据/代码字体
+  static const String mono = 'monospace';
+}
+
 /// 应用文本样式定义（固定逻辑像素，桌面/移动通用，不依赖 ScreenUtil）
 class AppTextStyles {
   AppTextStyles._();
@@ -115,7 +126,7 @@ class AppTextStyles {
   static const TextStyle dataLarge = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
-    fontFamily: 'monospace',
+    fontFamily: AppFonts.mono,
     fontFeatures: [FontFeature.tabularFigures()],
     letterSpacing: -0.5,
     height: 1.2,
@@ -124,7 +135,7 @@ class AppTextStyles {
   static const TextStyle dataMedium = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
-    fontFamily: 'monospace',
+    fontFamily: AppFonts.mono,
     fontFeatures: [FontFeature.tabularFigures()],
     letterSpacing: 0,
     height: 1.3,
@@ -133,10 +144,18 @@ class AppTextStyles {
   static const TextStyle dataSmall = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
-    fontFamily: 'monospace',
+    fontFamily: AppFonts.mono,
     fontFeatures: [FontFeature.tabularFigures()],
     letterSpacing: 0,
     height: 1.2,
+  );
+
+  // 等宽代码/日志文本
+  static const TextStyle code = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    fontFamily: AppFonts.mono,
+    height: 1.4,
   );
 
   // 胶囊徽章文本 (如 4K, 60FPS, HDR, MP4, 320kbps)
@@ -145,5 +164,26 @@ class AppTextStyles {
     fontWeight: FontWeight.w700,
     letterSpacing: 0.5,
     height: 1.1,
+  );
+
+  // 紧凑表头 / 分组小标题（桌面工作台通用）
+  static const TextStyle tableHeader = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+
+  // 紧凑正文 / 次要信息（桌面工作台通用）
+  static const TextStyle caption = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w500,
+    height: 1.3,
+  );
+
+  // 超小辅助标签（如角标、副标题）
+  static const TextStyle micro = TextStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
   );
 }

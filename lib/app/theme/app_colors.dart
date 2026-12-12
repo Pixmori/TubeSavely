@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/providers/app_provider_container.dart';
 import '../core/theme/theme_provider.dart';
+import 'app_color_tokens.dart';
+
+export 'app_color_tokens.dart';
 
 /// 应用语义化设计色彩系统 (Design Tokens)
 /// 遵循 UI/UX Pro Max 规范：Modern Precision Slate 风格
@@ -145,52 +148,41 @@ class AppColors {
   static Color get divider => _isDark ? _darkDivider : _lightDivider;
 }
 
-/// BuildContext 快捷扩展，优先从本地 Theme 读取（性能与自适应度优于全局状态）
+/// BuildContext 快捷扩展，统一从 ThemeExtension<AppColorTokens> 读取（支持多主题皮肤与平滑插值）
 extension BuildContextAppColorsExtension on BuildContext {
   bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
   ColorScheme get colorScheme => Theme.of(this).colorScheme;
+  AppColorTokens get appColors =>
+      Theme.of(this).extension<AppColorTokens>() ??
+      (isDarkMode ? AppColorTokens.dark : AppColorTokens.light);
 
   Color get appPrimary => colorScheme.primary;
-  Color get appBackground =>
-      isDarkMode ? AppColors._darkBackground : AppColors._lightBackground;
-  Color get appSurface =>
-      isDarkMode ? AppColors._darkSurface : AppColors._lightSurface;
-  Color get appSurfaceContainerLow => isDarkMode
-      ? AppColors._darkSurfaceContainerLow
-      : AppColors._lightSurfaceContainerLow;
-  Color get appSurfaceContainer => isDarkMode
-      ? AppColors._darkSurfaceContainer
-      : AppColors._lightSurfaceContainer;
-  Color get appSurfaceContainerHigh => isDarkMode
-      ? AppColors._darkSurfaceContainerHigh
-      : AppColors._lightSurfaceContainerHigh;
-  Color get appSurfaceVariant => isDarkMode
-      ? AppColors._darkSurfaceVariant
-      : AppColors._lightSurfaceVariant;
-  Color get appPrimaryContainer =>
-      isDarkMode ? AppColors.darkPrimaryContainer : AppColors.lightPrimaryContainer;
-  Color get appOnPrimaryContainer => isDarkMode
-      ? AppColors.darkOnPrimaryContainer
-      : AppColors.lightOnPrimaryContainer;
-  Color get appOnPrimary =>
-      isDarkMode ? AppColors._darkOnPrimary : AppColors._lightOnPrimary;
-  Color get appOnBackground =>
-      isDarkMode ? AppColors._darkOnBackground : AppColors._lightOnBackground;
-  Color get appOnSurface =>
-      isDarkMode ? AppColors._darkOnSurface : AppColors._lightOnSurface;
-  Color get appOnSurfaceVariant => isDarkMode
-      ? AppColors._darkOnSurfaceVariant
-      : AppColors._lightOnSurfaceVariant;
-  Color get appTextPrimary =>
-      isDarkMode ? AppColors._darkTextPrimary : AppColors._lightTextPrimary;
-  Color get appTextSecondary =>
-      isDarkMode ? AppColors._darkTextSecondary : AppColors._lightTextSecondary;
-  Color get appTextTertiary =>
-      isDarkMode ? AppColors._darkTextTertiary : AppColors._lightTextTertiary;
-  Color get appBorder =>
-      isDarkMode ? AppColors._darkBorder : AppColors._lightBorder;
-  Color get appBorderSubtle =>
-      isDarkMode ? AppColors._darkBorderSubtle : AppColors._lightBorderSubtle;
-  Color get appDivider =>
-      isDarkMode ? AppColors._darkDivider : AppColors._lightDivider;
+  Color get appBackground => appColors.background;
+  Color get appSurface => appColors.surface;
+  Color get appSurfaceContainerLow => appColors.surfaceContainerLow;
+  Color get appSurfaceContainer => appColors.surfaceContainer;
+  Color get appSurfaceContainerHigh => appColors.surfaceContainerHigh;
+  Color get appSurfaceVariant => appColors.surfaceVariant;
+  Color get appPrimaryContainer => appColors.primaryContainer;
+  Color get appOnPrimaryContainer => appColors.onPrimaryContainer;
+  Color get appOnPrimary => appColors.onPrimary;
+  Color get appOnBackground => appColors.onBackground;
+  Color get appOnSurface => appColors.onSurface;
+  Color get appOnSurfaceVariant => appColors.onSurfaceVariant;
+  Color get appTextPrimary => appColors.textPrimary;
+  Color get appTextSecondary => appColors.textSecondary;
+  Color get appTextTertiary => appColors.textTertiary;
+  Color get appTextMuted => appColors.textMuted;
+  Color get appTextSubtle => appColors.textSubtle;
+  Color get appBorder => appColors.border;
+  Color get appBorderSubtle => appColors.borderSubtle;
+  Color get appDivider => appColors.divider;
+  Color get appInputFill => appColors.inputFill;
+  Color get appPanelBg => appColors.panelBg;
+  Color get appPanelCanvas => appColors.panelCanvas;
+  Color get appPanelCard => appColors.panelCard;
+  Color get appPanelElevated => appColors.panelElevated;
+  Color get appPanelSelected => appColors.panelSelected;
+  Color get appPanelBorder => appColors.panelBorder;
+  Color get appPanelBorderStrong => appColors.panelBorderStrong;
 }

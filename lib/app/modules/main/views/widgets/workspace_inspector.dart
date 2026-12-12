@@ -29,10 +29,10 @@ class WorkspaceInspector extends ConsumerWidget {
     return Container(
       width: 330,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0B0F19) : Colors.white,
+        color: context.appColors.panelBg,
         border: Border(
           left: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
             width: 1,
             ),
           ),
@@ -61,10 +61,10 @@ class WorkspaceInspector extends ConsumerWidget {
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appColors.panelCanvas,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
             width: 1,
           ),
         ),
@@ -74,7 +74,7 @@ class WorkspaceInspector extends ConsumerWidget {
           Icon(
             Icons.tune_rounded,
             size: 16,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            color: context.appColors.textMuted,
           ),
           const SizedBox(width: 8),
           const Text(
@@ -108,8 +108,8 @@ class WorkspaceInspector extends ConsumerWidget {
       fg = AppColors.success;
       label = '已完成';
     } else if (task.status == DownloadStatus.paused) {
-      bg = const Color(0xFFF59E0B).withValues(alpha: 0.15);
-      fg = const Color(0xFFF59E0B);
+      bg = AppColors.warning.withValues(alpha: 0.15);
+      fg = AppColors.warning;
       label = '已暂停';
     } else if (task.status == DownloadStatus.failed) {
       bg = AppColors.error.withValues(alpha: 0.15);
@@ -173,7 +173,7 @@ class WorkspaceInspector extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: context.appColors.textSubtle,
                   ),
                 ),
               ),
@@ -217,10 +217,10 @@ class WorkspaceInspector extends ConsumerWidget {
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+            color: context.appColors.panelBorderStrong,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -334,10 +334,10 @@ class WorkspaceInspector extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131B2A) : const Color(0xFFF1F5F9),
+        color: context.appColors.panelElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
         ),
       ),
       child: Column(
@@ -351,7 +351,7 @@ class WorkspaceInspector extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
               Text(
@@ -370,7 +370,7 @@ class WorkspaceInspector extends ConsumerWidget {
             child: LinearProgressIndicator(
               value: task.progress.clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+              backgroundColor: context.appColors.panelBorderStrong,
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ),
@@ -382,14 +382,14 @@ class WorkspaceInspector extends ConsumerWidget {
                 '已下载: ${task.formattedDownloadedBytes}',
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
               Text(
                 '总计: ${task.formattedTotalBytes} (${task.progressText})',
                 style: AppTextStyles.dataSmall.copyWith(
                   fontSize: 10.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
               ),
             ],
@@ -403,10 +403,10 @@ class WorkspaceInspector extends ConsumerWidget {
       DownloadTaskModel task, bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appColors.panelCanvas,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appColors.panelBorder,
         ),
       ),
       child: Column(
@@ -419,7 +419,7 @@ class WorkspaceInspector extends ConsumerWidget {
                 Icon(
                   Icons.data_object_rounded,
                   size: 14,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: context.appColors.textMuted,
                 ),
                 const SizedBox(width: 6),
                 const Text(
@@ -435,7 +435,7 @@ class WorkspaceInspector extends ConsumerWidget {
           Divider(
             height: 1,
             thickness: 1,
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
           ),
           _buildMetaRow('封装格式', (task.format ?? 'MP4').toUpperCase(), isDark),
           _buildMetaRow('目标规格', task.quality ?? '1080P Full HD', isDark),
@@ -454,7 +454,7 @@ class WorkspaceInspector extends ConsumerWidget {
                         '本地路径',
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: context.appColors.textMuted,
                         ),
                       ),
                       InkWell(
@@ -476,7 +476,7 @@ class WorkspaceInspector extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      color: context.appColors.textMuted,
                     ),
                   ),
                 ],
@@ -489,6 +489,7 @@ class WorkspaceInspector extends ConsumerWidget {
   }
 
   Widget _buildMetaRow(String label, String value, bool isDark) {
+    final colors = isDark ? AppColorTokens.dark : AppColorTokens.light;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Row(
@@ -496,17 +497,15 @@ class WorkspaceInspector extends ConsumerWidget {
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            style: AppTextStyles.labelSmall.copyWith(
+              color: colors.textMuted,
             ),
           ),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTextStyles.labelSmall.copyWith(
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: colors.textPrimary,
             ),
           ),
         ],
@@ -526,7 +525,7 @@ class WorkspaceInspector extends ConsumerWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            color: context.appColors.textMuted,
             letterSpacing: 0.5,
           ),
         ),
@@ -553,9 +552,9 @@ class WorkspaceInspector extends ConsumerWidget {
             icon: const Icon(Icons.folder_open_rounded, size: 16),
             label: const Text('在系统文件夹中定位', style: TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
-              foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+              foregroundColor: context.appColors.textPrimary,
               side: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                color: context.appColors.panelBorderStrong,
               ),
               padding: const EdgeInsets.symmetric(vertical: 9),
               shape: RoundedRectangleBorder(
@@ -572,7 +571,7 @@ class WorkspaceInspector extends ConsumerWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => notifier.sendToConvert(task),
-                icon: const Icon(Icons.transform_rounded, size: 14, color: Color(0xFF3B82F6)),
+                icon: const Icon(Icons.transform_rounded, size: 14, color: AppColors.info),
                 label: const Text('转到格式转换', style: TextStyle(fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 9),
@@ -612,7 +611,7 @@ class WorkspaceInspector extends ConsumerWidget {
             Icon(
               Icons.touch_app_outlined,
               size: 36,
-              color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+              color: context.appColors.panelBorderStrong,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -620,7 +619,7 @@ class WorkspaceInspector extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: context.appColors.textMuted,
               ),
             ),
             const SizedBox(height: 4),
@@ -629,7 +628,7 @@ class WorkspaceInspector extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color: context.appColors.textSubtle,
               ),
             ),
           ],
@@ -639,13 +638,14 @@ class WorkspaceInspector extends ConsumerWidget {
   }
 
   Widget _buildPlaceholderThumb(bool isDark) {
+    final colors = isDark ? AppColorTokens.dark : AppColorTokens.light;
     return Container(
-      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+      color: colors.panelBorder,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 28,
-          color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+          color: colors.textSubtle,
         ),
       ),
     );

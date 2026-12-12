@@ -23,10 +23,10 @@ class WorkspaceSidebar extends ConsumerWidget {
     return Container(
       width: 220,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+        color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBg,
         border: Border(
           right: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
             width: 1,
           ),
         ),
@@ -138,7 +138,7 @@ class WorkspaceSidebar extends ConsumerWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textSubtle,
           letterSpacing: 0.5,
         ),
       ),
@@ -151,7 +151,7 @@ class WorkspaceSidebar extends ConsumerWidget {
       child: Divider(
         height: 1,
         thickness: 1,
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
       ),
     );
   }
@@ -166,9 +166,9 @@ class WorkspaceSidebar extends ConsumerWidget {
     int? count,
     bool highlightCount = false,
   }) {
-    final activeBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeBg = (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder;
+    final activeFg = (isDark ? AppColorTokens.dark : AppColorTokens.light).textPrimary;
+    final inactiveFg = (isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted;
 
     return InkWell(
       onTap: onTap,
@@ -182,7 +182,7 @@ class WorkspaceSidebar extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
           border: isSelected
               ? Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorderStrong,
                   width: 1,
                 )
               : null,
@@ -211,7 +211,7 @@ class WorkspaceSidebar extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: highlightCount
                       ? AppColors.primary.withValues(alpha: 0.15)
-                      : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                      : ((isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder),
                   borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                 ),
                 child: Text(
@@ -219,7 +219,7 @@ class WorkspaceSidebar extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: highlightCount ? AppColors.primary : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    color: highlightCount ? AppColors.primary : ((isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted),
                   ),
                 ),
               ),
@@ -248,10 +248,10 @@ class WorkspaceSidebar extends ConsumerWidget {
         return Container(
           padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelElevated,
             border: Border(
               top: BorderSide(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color: (isDark ? AppColorTokens.dark : AppColorTokens.light).panelBorder,
                 width: 1,
               ),
             ),
@@ -281,7 +281,7 @@ class WorkspaceSidebar extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textPrimary,
                         ),
                       ),
                       Text(
@@ -290,7 +290,7 @@ class WorkspaceSidebar extends ConsumerWidget {
                             : AppStrings.tr('ws_click_to_login'),
                         style: TextStyle(
                           fontSize: 10,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textMuted,
                         ),
                       ),
                     ],
@@ -299,7 +299,7 @@ class WorkspaceSidebar extends ConsumerWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: (isDark ? AppColorTokens.dark : AppColorTokens.light).textSubtle,
                 ),
               ],
             ),

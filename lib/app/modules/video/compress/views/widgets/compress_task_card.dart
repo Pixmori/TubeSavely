@@ -29,7 +29,7 @@ class CompressTaskCard extends ConsumerWidget {
         border: Border.all(
           color: isCompressing
               ? AppColors.primary
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              : context.appPanelBorder,
           width: isCompressing ? 1.5 : 1,
         ),
         boxShadow: isCompressing ? AppSpacing.shadowPrimaryGlow : AppSpacing.shadowSm,
@@ -257,11 +257,11 @@ class CompressTaskCard extends ConsumerWidget {
 
     switch (task.status) {
       case CompressTaskStatus.pending:
-        color = const Color(0xFF3B82F6);
+        color = AppColors.info;
         text = '等待中';
         break;
       case CompressTaskStatus.analyzing:
-        color = const Color(0xFFF59E0B);
+        color = AppColors.warning;
         text = '分析中';
         break;
       case CompressTaskStatus.compressing:

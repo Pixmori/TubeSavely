@@ -26,10 +26,10 @@ class WorkspaceTopBar extends ConsumerWidget {
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        color: context.appColors.panelCard,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: context.appColors.panelBorder,
             width: 1,
           ),
         ),
@@ -67,14 +67,14 @@ class WorkspaceTopBar extends ConsumerWidget {
           height: 32,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFF32B2B), Color(0xFFC91C1C)],
+              colors: [AppColors.primary, AppColors.primaryDark],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFF32B2B).withValues(alpha: 0.3),
+                color: AppColors.primary.withValues(alpha: 0.3),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -123,10 +123,10 @@ class WorkspaceTopBar extends ConsumerWidget {
     return Container(
       height: 38,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        color: context.appColors.panelElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+          color: context.appColors.panelBorderStrong,
           width: 1,
         ),
       ),
@@ -136,7 +136,7 @@ class WorkspaceTopBar extends ConsumerWidget {
           Icon(
             Icons.link_rounded,
             size: 18,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            color: context.appColors.textMuted,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -145,13 +145,13 @@ class WorkspaceTopBar extends ConsumerWidget {
               onSubmitted: (_) => notifier.triggerGlobalParse(),
               style: TextStyle(
                 fontSize: 12.5,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: context.appColors.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: AppStrings.tr('ws_parse_hint'),
                 hintStyle: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: context.appColors.textSubtle,
                 ),
                 isDense: true,
                 border: InputBorder.none,
@@ -173,14 +173,14 @@ class WorkspaceTopBar extends ConsumerWidget {
                     Icon(
                       Icons.content_paste_rounded,
                       size: 14,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: context.appColors.textMuted,
                     ),
                     const SizedBox(width: 3),
                     Text(
                       AppStrings.tr('ws_paste'),
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: context.appColors.textMuted,
                       ),
                     ),
                   ],
@@ -256,12 +256,12 @@ class WorkspaceTopBar extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDownloading
                   ? AppColors.success.withValues(alpha: 0.12)
-                  : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                  : (context.appColors.panelElevated),
               borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
               border: Border.all(
                 color: isDownloading
                     ? AppColors.success.withValues(alpha: 0.3)
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (context.appColors.panelBorderStrong),
               ),
             ),
             child: Row(
@@ -270,7 +270,7 @@ class WorkspaceTopBar extends ConsumerWidget {
                 Icon(
                   isDownloading ? Icons.arrow_downward_rounded : Icons.sensors_off_rounded,
                   size: 13,
-                  color: isDownloading ? AppColors.success : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                  color: isDownloading ? AppColors.success : (context.appColors.textSubtle),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -278,7 +278,7 @@ class WorkspaceTopBar extends ConsumerWidget {
                       ? '${speed.toStringAsFixed(1)} MB/s'
                       : AppStrings.tr('ws_ready'),
                   style: AppTextStyles.dataSmall.copyWith(
-                    color: isDownloading ? AppColors.success : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    color: isDownloading ? AppColors.success : (context.appColors.textMuted),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

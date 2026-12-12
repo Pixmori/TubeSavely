@@ -213,7 +213,7 @@ class StudioProgressBar extends StatelessWidget {
       child: Container(
         height: height,
         width: double.infinity,
-        color: isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7),
+        color: context.appBorder,
         child: FractionallySizedBox(
           alignment: Alignment.centerLeft,
           widthFactor: clamped,
