@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_spacing.dart';
 
-/// 屏幕尺寸分级枚举（使用 AppScreenType 避免与 GetX 内置 ScreenType 冲突）
+/// 屏幕尺寸分级枚举（compact / medium / expanded）。
 enum AppScreenType {
   /// 紧凑型 (< 600px)：手机、折叠屏竖屏、小窗口
   compact,

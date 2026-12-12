@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/navigation/app_navigator.dart';
 import '../core/platform/app_platform.dart';
+import '../data/models/video_model.dart';
 import '../modules/api_test/views/api_test_view.dart';
 import '../modules/desktop/views/desktop_home_view.dart';
 import '../modules/developer/views/developer_view.dart';
@@ -66,8 +67,14 @@ GoRouter createAppRouter({String initialLocation = Routes.SPLASH}) {
       GoRoute(
         path: Routes.VIDEO_DETAIL,
         name: Routes.VIDEO_DETAIL,
-        pageBuilder: (context, state) =>
-            _fadePage(state, const VideoDetailView()),
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          VideoDetailView(
+            initialVideo: state.extra is VideoModel
+                ? state.extra as VideoModel
+                : null,
+          ),
+        ),
       ),
       GoRoute(
         path: Routes.SETTINGS,
@@ -88,8 +95,10 @@ GoRouter createAppRouter({String initialLocation = Routes.SPLASH}) {
       GoRoute(
         path: Routes.VIDEO_PLAYER,
         name: Routes.VIDEO_PLAYER,
-        pageBuilder: (context, state) =>
-            _fadePage(state, const VideoPlayerView()),
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          VideoPlayerView(initialArguments: state.extra),
+        ),
       ),
       GoRoute(
         path: Routes.LOGIN,
@@ -104,7 +113,10 @@ GoRouter createAppRouter({String initialLocation = Routes.SPLASH}) {
       GoRoute(
         path: Routes.CONVERT,
         name: Routes.CONVERT,
-        pageBuilder: (context, state) => _fadePage(state, const ConvertView()),
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          ConvertView(initialArguments: state.extra),
+        ),
       ),
       GoRoute(
         path: Routes.MORE,

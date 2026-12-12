@@ -109,7 +109,7 @@ class ApiProvider {
     }
   }
 
-  /// 通用请求封装，保留与原 GetConnect 一致的非抛异常响应契约。
+  /// 通用请求封装（非抛异常响应契约，统一包装为 AppHttpResponse）。
   Future<AppHttpResponse<dynamic>> get(
     String path, {
     Map<String, dynamic>? query,

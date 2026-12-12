@@ -36,7 +36,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # GetX 核心
+  # 安全存储
   flutter_secure_storage: ^11.2.0
 
   # 网络和数据

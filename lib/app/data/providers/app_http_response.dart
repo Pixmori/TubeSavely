@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// 框架无关的 HTTP 状态封装，兼容原 GetX Response.status 语义。
+/// 框架无关的 HTTP 状态封装。
 class AppHttpStatus {
   final int? code;
 
@@ -11,7 +11,7 @@ class AppHttpStatus {
   bool get hasError => !isOk;
 }
 
-/// 框架无关的 HTTP 响应包装类，替代 GetConnect 的 Response。
+/// 框架无关的 HTTP 响应包装类。
 class AppHttpResponse<T> {
   final int? statusCode;
   final String? statusText;
