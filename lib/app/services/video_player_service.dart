@@ -20,7 +20,7 @@ enum PlayerStatus {
 /// 视频播放服务
 ///
 /// 负责管理视频播放，包括播放、暂停、停止等操作
-class VideoPlayerService extends GetxService {
+class VideoPlayerService {
   // 播放器实例
   Player? _player;
   VideoController? _videoController;
@@ -396,11 +396,9 @@ class VideoPlayerService extends GetxService {
   }
 
   /// 释放资源
-  @override
   void onClose() {
     _player?.dispose();
     _player = null;
     _videoController = null;
-    super.onClose();
   }
 }

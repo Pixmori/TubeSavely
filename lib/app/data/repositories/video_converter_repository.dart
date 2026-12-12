@@ -1,4 +1,5 @@
-import 'package:get/get.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart';
 import '../../services/video_converter_service.dart';
 import '../../utils/logger.dart';
 
@@ -6,7 +7,11 @@ import '../../utils/logger.dart';
 ///
 /// 负责管理视频转换任务，是业务逻辑层与视频转换服务之间的桥梁
 class VideoConverterRepository {
-  final VideoConverterService _videoConverterService = Get.find<VideoConverterService>();
+  final VideoConverterService _videoConverterService;
+
+  VideoConverterRepository({VideoConverterService? videoConverterService})
+      : _videoConverterService = videoConverterService ??
+            appProviderContainer.read(videoConverterServiceProvider);
 
   /// 获取转换任务列表
   List<ConversionTask> getConversionTasks() {

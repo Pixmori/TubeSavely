@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../utils/utils.dart';
@@ -135,8 +137,12 @@ class ConversionTask {
 /// 视频转换服务
 ///
 /// 负责管理视频转换任务，包括创建、取消和删除任务
-class VideoConverterService extends GetxService {
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+class VideoConverterService {
+  final StorageProvider _storageProvider;
+
+  VideoConverterService({StorageProvider? storageProvider})
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   // 当前转换任务列表
   final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;

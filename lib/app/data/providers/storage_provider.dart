@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,7 +14,7 @@ import '../models/download_task_model.dart';
 import '../models/user_model.dart';
 import '../models/video_model.dart';
 
-class StorageProvider extends GetxService {
+class StorageProvider {
   static const String _favoritesKey = 'favorite_videos';
   static const String _legacyMigratedKey = 'legacy_gs_migrated_v1';
 

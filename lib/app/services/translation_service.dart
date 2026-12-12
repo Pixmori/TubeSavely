@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import '../core/i18n/locale_provider.dart';
 import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/providers/storage_provider.dart';
 
-class TranslationService extends GetxService {
+class TranslationService {
   static const String _key = 'locale';
+  final StorageProvider _storage;
 
-  StorageProvider get _storage => Get.find<StorageProvider>();
+  TranslationService({StorageProvider? storageProvider})
+      : _storage = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   /// 获取当前语言
   Locale? get locale {

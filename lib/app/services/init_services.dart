@@ -1,28 +1,30 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
+
 import '../core/i18n/locale_provider.dart';
 import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart';
 import '../core/theme/theme_provider.dart';
-import '../utils/logger.dart';
-import '../utils/system_proxy.dart';
-import '../data/providers/api_provider.dart';
 import '../data/providers/storage_provider.dart';
 import '../data/repositories/download_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/user_repository.dart';
-import '../data/repositories/video_repository.dart';
 import '../data/repositories/video_converter_repository.dart';
 import '../data/repositories/video_player_repository.dart';
+import '../data/repositories/video_repository.dart';
+import '../utils/logger.dart';
+import '../utils/system_proxy.dart';
+import 'download_service.dart';
 import 'theme_service.dart';
 import 'translation_service.dart';
-import 'video_parser_service.dart';
-import 'download_service.dart';
-import 'video_converter_service.dart';
-import 'video_compress_service.dart';
-import 'video_player_service.dart';
 import 'user_service.dart';
+import 'video_compress_service.dart';
+import 'video_converter_service.dart';
+import 'video_parser_service.dart';
+import 'video_player_service.dart';
 
 final Completer<void> _servicesReadyCompleter = Completer<void>();
 
@@ -35,27 +37,14 @@ bool _isAsyncInitialized = false;
 Future<void> initCoreServices() async {
   Logger.i('正在注册核心基础服务...');
 
-  // 1. 注册核心本地存储（延迟到首帧渲染后在后台初始化 SharedPreferences，避免阻塞首帧渲染）
-  final storageProvider = StorageProvider();
-  Get.put(storageProvider, permanent: true);
+  // 从 Riverpod 容器获取唯一单例，并在过渡期登记到 GetX 兼容未迁移模块
+  final storage = appProviderContainer.read(storageProvider);
+  final api = appProviderContainer.read(apiProvider);
+  Get.put(storage, permanent: true);
+  Get.put(api, permanent: true);
 
-  // 2. 注册网络 API 提供者
-  Get.put(
-    ApiProvider(
-      storageProvider: storageProvider,
-      onUnauthorizedNavigate: () {
-        final currentRoute = Get.currentRoute;
-        if (currentRoute != '/splash' && currentRoute.isNotEmpty) {
-          Get.offAllNamed('/login');
-        }
-      },
-    ),
-    permanent: true,
-  );
-
-  // 3. 注册主题服务与多语言翻译服务（先使用默认配置，待存储就绪后自动同步）
-  Get.put(ThemeService(), permanent: true);
-  Get.put(TranslationService(), permanent: true);
+  Get.put(ThemeService(storageProvider: storage), permanent: true);
+  Get.put(TranslationService(storageProvider: storage), permanent: true);
 
   Logger.i('核心基础服务注册完成');
 }
@@ -68,11 +57,13 @@ Future<void> initAsyncServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
+    final storage = appProviderContainer.read(storageProvider);
+
     // 优先初始化存储与系统代理（已在 Splash 首帧呈现后执行）
     await Future.wait([
       SystemProxy.initialize(),
       () async {
-        await Get.find<StorageProvider>().init();
+        await storage.init();
         await ThemeService.to.init();
         if (ThemeService.to.themeMode.value != ThemeMode.system) {
           appProviderContainer
@@ -92,75 +83,79 @@ Future<void> initAsyncServices() async {
 
     // 并行组 1：播放器与 MediaKit
     final mediaFuture = () async {
+      final videoPlayerService =
+          appProviderContainer.read(videoPlayerServiceProvider);
       try {
         MediaKit.ensureInitialized();
-        final videoPlayerService =
-            await VideoPlayerService().init().timeout(initTimeout);
-        Get.put(videoPlayerService, permanent: true);
+        await videoPlayerService.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('MediaKit / VideoPlayerService 初始化失败: $e');
+      } finally {
         if (!Get.isRegistered<VideoPlayerService>()) {
-          Get.put(VideoPlayerService(), permanent: true);
+          Get.put(videoPlayerService, permanent: true);
         }
       }
     }();
 
-    // 并行组 2：视频解析、下载与格式转换（内部也并行，避免串行累加耗时）
+    // 并行组 2：视频解析、下载与格式转换
     final videoFuture = Future.wait([
       () async {
+        final service = appProviderContainer.read(videoParserServiceProvider);
         try {
-          final videoParserService =
-              await VideoParserService().init().timeout(initTimeout);
-          Get.put(videoParserService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoParserService 初始化失败: $e');
+        } finally {
           if (!Get.isRegistered<VideoParserService>()) {
-            Get.put(VideoParserService(), permanent: true);
+            Get.put(service, permanent: true);
           }
         }
       }(),
       () async {
+        final service = appProviderContainer.read(downloadServiceProvider);
         try {
-          final downloadService =
-              await DownloadService().init().timeout(initTimeout);
-          Get.put(downloadService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('DownloadService 初始化失败: $e');
+        } finally {
           if (!Get.isRegistered<DownloadService>()) {
-            Get.put(DownloadService(), permanent: true);
+            Get.put(service, permanent: true);
           }
         }
       }(),
       () async {
+        final service = appProviderContainer.read(videoConverterServiceProvider);
         try {
-          final videoConverterService =
-              await VideoConverterService().init().timeout(initTimeout);
-          Get.put(videoConverterService, permanent: true);
+          await service.init().timeout(initTimeout);
         } catch (e) {
           Logger.e('VideoConverterService 初始化失败: $e');
+        } finally {
           if (!Get.isRegistered<VideoConverterService>()) {
-            Get.put(VideoConverterService(), permanent: true);
+            Get.put(service, permanent: true);
           }
         }
       }(),
     ]);
 
-    Get.put(VideoCompressService(), permanent: true);
+    Get.put(
+      appProviderContainer.read(videoCompressServiceProvider),
+      permanent: true,
+    );
 
     // 并行组 3：用户服务
     final userFuture = () async {
+      final service = appProviderContainer.read(userServiceProvider);
       try {
-        final userService = await UserService().init().timeout(initTimeout);
-        Get.put(userService, permanent: true);
+        await service.init().timeout(initTimeout);
       } catch (e) {
         Logger.e('UserService 初始化失败: $e');
+      } finally {
         if (!Get.isRegistered<UserService>()) {
-          Get.put(UserService(), permanent: true);
+          Get.put(service, permanent: true);
         }
       }
     }();
 
-    // 等待所有服务并行初始化完成
     await Future.wait([
       mediaFuture,
       videoFuture,
@@ -171,24 +166,35 @@ Future<void> initAsyncServices() async {
   } catch (e) {
     Logger.e('后台服务初始化异常: $e');
   } finally {
-    // 无论前面是否超时/异常，确保所有仓库均已注册再放行首页
     if (!Get.isRegistered<UserRepository>()) {
-      Get.put(UserRepository(), permanent: true);
+      Get.put(appProviderContainer.read(userRepositoryProvider), permanent: true);
     }
     if (!Get.isRegistered<VideoRepository>()) {
-      Get.put(VideoRepository(), permanent: true);
+      Get.put(
+        appProviderContainer.read(videoRepositoryProvider),
+        permanent: true,
+      );
     }
     if (!Get.isRegistered<DownloadRepository>()) {
-      Get.put(DownloadRepository(), permanent: true);
+      Get.put(
+        appProviderContainer.read(downloadRepositoryProvider),
+        permanent: true,
+      );
     }
     if (!Get.isRegistered<VideoConverterRepository>()) {
-      Get.put(VideoConverterRepository(), permanent: true);
+      Get.put(
+        appProviderContainer.read(videoConverterRepositoryProvider),
+        permanent: true,
+      );
     }
     if (!Get.isRegistered<VideoPlayerRepository>()) {
-      Get.put(VideoPlayerRepository(), permanent: true);
+      Get.put(
+        appProviderContainer.read(videoPlayerRepositoryProvider),
+        permanent: true,
+      );
     }
     if (!Get.isRegistered<TaskRepository>()) {
-      Get.put(TaskRepository(), permanent: true);
+      Get.put(appProviderContainer.read(taskRepositoryProvider), permanent: true);
     }
 
     if (!_servicesReadyCompleter.isCompleted) {
@@ -199,9 +205,9 @@ Future<void> initAsyncServices() async {
     unawaited(
       Future<void>.delayed(const Duration(seconds: 1), () async {
         try {
-          if (Get.isRegistered<StorageProvider>()) {
-            await Get.find<StorageProvider>().migrateLegacyGetStorageIfNeeded();
-          }
+          await appProviderContainer
+              .read(storageProvider)
+              .migrateLegacyGetStorageIfNeeded();
         } catch (_) {}
       }),
     );

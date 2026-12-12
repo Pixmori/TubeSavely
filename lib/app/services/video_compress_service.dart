@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../data/models/video_compress_model.dart';
@@ -14,7 +13,7 @@ import 'video_processing/ffmpeg_command_builder.dart';
 import 'video_processing/ffmpeg_installer_service.dart';
 
 /// 视频压缩核心服务
-class VideoCompressService extends GetxService {
+class VideoCompressService {
   String? _ffmpegPath;
   String? _ffprobePath;
   bool _isInitialized = false;
@@ -29,9 +28,11 @@ class VideoCompressService extends GetxService {
 
   bool get isAvailable => _isMobile ? _isInitialized : _ffmpegPath != null;
 
-  @override
+  VideoCompressService() {
+    initEnvironment();
+  }
+
   void onInit() {
-    super.onInit();
     initEnvironment();
   }
 

@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
@@ -12,9 +15,14 @@ import '../utils/logger.dart';
 import '../utils/utils.dart';
 import 'media_download_request.dart';
 
-class DownloadService extends GetxService {
+class DownloadService {
+  final StorageProvider _storageProvider;
   final RxList<DownloadTaskModel> tasks = <DownloadTaskModel>[].obs;
   final Map<String, Task> _taskCache = {};
+
+  DownloadService({StorageProvider? storageProvider})
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -98,7 +106,7 @@ class DownloadService extends GetxService {
 
   void _loadPersistedTasks() {
     try {
-      final saved = Get.find<StorageProvider>().getDownloadTasks();
+      final saved = _storageProvider.getDownloadTasks();
       if (saved.isNotEmpty) {
         // 将上次遗留的 downloading 状态重置为 paused，避免假活跃状态
         tasks.assignAll(saved.map((t) {
@@ -113,7 +121,7 @@ class DownloadService extends GetxService {
 
   Future<void> _persistTasks() async {
     try {
-      await Get.find<StorageProvider>().saveDownloadTasks(tasks.toList());
+      await _storageProvider.saveDownloadTasks(tasks.toList());
     } catch (_) {}
   }
 
@@ -211,7 +219,7 @@ class DownloadService extends GetxService {
       final fullFilePath =
           '$resolvedDirPath${Platform.pathSeparator}$fileName';
 
-      final storage = Get.find<StorageProvider>();
+      final storage = _storageProvider;
       final token = await storage.getUserToken();
       final mediaRequest = MediaDownloadRequest.forVideo(
           video, token,
@@ -319,7 +327,7 @@ class DownloadService extends GetxService {
         subDirectory = parentDir;
       }
     }
-    final storage = Get.find<StorageProvider>();
+    final storage = _storageProvider;
     final isPostRelay = task.requestBody != null &&
         task.requestUrl != null &&
         task.requestUrl!.isNotEmpty;

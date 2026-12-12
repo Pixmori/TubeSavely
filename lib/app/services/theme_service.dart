@@ -4,15 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../core/theme/theme_provider.dart';
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 
 /// 主题服务（Phase 5 将彻底迁至 themeModeProvider）
-class ThemeService extends GetxService {
+class ThemeService {
   static ThemeService get to => Get.find<ThemeService>();
 
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+  final StorageProvider _storageProvider;
+
+  ThemeService({StorageProvider? storageProvider})
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   // 当前主题模式
   final Rx<ThemeMode> themeMode = ThemeMode.system.obs;

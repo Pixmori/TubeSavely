@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/video_model.dart';
 import '../providers/api_provider.dart';
 import '../providers/storage_provider.dart';
@@ -9,9 +10,20 @@ import '../../utils/logger.dart';
 import '../../utils/constants.dart';
 
 class VideoRepository {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
-  final VideoParserService _videoParserService = Get.find<VideoParserService>();
+  final ApiProvider _apiProvider;
+  final StorageProvider _storageProvider;
+  final VideoParserService _videoParserService;
+
+  VideoRepository({
+    ApiProvider? apiProvider,
+    StorageProvider? storageProvider,
+    VideoParserService? videoParserService,
+  })  : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider),
+        _videoParserService = videoParserService ??
+            appProviderContainer.read(providers.videoParserServiceProvider);
 
   bool _isDirectMediaUrl(String candidate) {
     final uri = Uri.tryParse(candidate);
