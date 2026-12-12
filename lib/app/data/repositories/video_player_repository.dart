@@ -1,5 +1,6 @@
-import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart';
 import '../../services/video_player_service.dart';
 import '../models/video_model.dart';
 import '../../utils/logger.dart';
@@ -8,13 +9,14 @@ import '../../utils/logger.dart';
 ///
 /// 负责管理视频播放，是业务逻辑层与视频播放服务之间的桥梁
 class VideoPlayerRepository {
-  final VideoPlayerService _videoPlayerService = Get.find<VideoPlayerService>();
+  final VideoPlayerService _videoPlayerService;
+
+  VideoPlayerRepository({VideoPlayerService? videoPlayerService})
+      : _videoPlayerService = videoPlayerService ??
+            appProviderContainer.read(videoPlayerServiceProvider);
 
   /// 获取当前播放状态
   PlayerStatus get status => _videoPlayerService.status.value;
-
-  /// 监听播放状态
-  Rx<PlayerStatus> get statusRx => _videoPlayerService.status;
 
   /// 获取最近一次播放错误信息
   String get errorMessage => _videoPlayerService.errorMessage.value;

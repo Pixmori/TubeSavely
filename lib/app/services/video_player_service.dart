@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../data/models/video_model.dart';
@@ -20,38 +20,51 @@ enum PlayerStatus {
 /// 视频播放服务
 ///
 /// 负责管理视频播放，包括播放、暂停、停止等操作
-class VideoPlayerService extends GetxService {
+class VideoPlayerService with ChangeNotifier {
+  VideoPlayerService() {
+    status.addListener(notifyListeners);
+    errorMessage.addListener(notifyListeners);
+    currentVideo.addListener(notifyListeners);
+    currentUrl.addListener(notifyListeners);
+    position.addListener(notifyListeners);
+    duration.addListener(notifyListeners);
+    volume.addListener(notifyListeners);
+    isMuted.addListener(notifyListeners);
+    isFullscreen.addListener(notifyListeners);
+  }
   // 播放器实例
   Player? _player;
   VideoController? _videoController;
   bool _listenersAttached = false;
 
   // 当前播放状态
-  final Rx<PlayerStatus> status = PlayerStatus.idle.obs;
+  final ValueNotifier<PlayerStatus> status =
+      ValueNotifier<PlayerStatus>(PlayerStatus.idle);
 
   // 最近一次播放错误信息
-  final RxString errorMessage = ''.obs;
+  final ValueNotifier<String> errorMessage = ValueNotifier<String>('');
 
   // 当前播放视频
-  final Rx<VideoModel?> currentVideo = Rx<VideoModel?>(null);
+  final ValueNotifier<VideoModel?> currentVideo =
+      ValueNotifier<VideoModel?>(null);
 
   // 当前播放URL
-  final RxString currentUrl = ''.obs;
+  final ValueNotifier<String> currentUrl = ValueNotifier<String>('');
 
   // 当前播放进度
-  final RxDouble position = 0.0.obs;
+  final ValueNotifier<double> position = ValueNotifier<double>(0.0);
 
   // 视频总时长
-  final RxDouble duration = 0.0.obs;
+  final ValueNotifier<double> duration = ValueNotifier<double>(0.0);
 
   // 音量
-  final RxDouble volume = 1.0.obs;
+  final ValueNotifier<double> volume = ValueNotifier<double>(1.0);
 
   // 是否静音
-  final RxBool isMuted = false.obs;
+  final ValueNotifier<bool> isMuted = ValueNotifier<bool>(false);
 
   // 是否全屏
-  final RxBool isFullscreen = false.obs;
+  final ValueNotifier<bool> isFullscreen = ValueNotifier<bool>(false);
 
   /// 初始化服务
   Future<VideoPlayerService> init() async {
@@ -396,11 +409,9 @@ class VideoPlayerService extends GetxService {
   }
 
   /// 释放资源
-  @override
   void onClose() {
     _player?.dispose();
     _player = null;
     _videoController = null;
-    super.onClose();
   }
 }

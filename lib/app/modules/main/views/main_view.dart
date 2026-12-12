@@ -1,24 +1,39 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../widgets/adaptive/adaptive_shell.dart';
 import '../../desktop/views/desktop_setting_dialog.dart';
-import '../controllers/main_controller.dart';
+import '../../home/views/home_view.dart';
+import '../../profile/views/profile_view.dart';
+import '../../tasks/views/transfers_view.dart';
+import '../../video/convert/views/convert_view.dart';
 import '../controllers/workspace_controller.dart';
+import '../providers/main_provider.dart';
 import 'widgets/workspace_center_list.dart';
 import 'widgets/workspace_inspector.dart';
 import 'widgets/workspace_sidebar.dart';
 import 'widgets/workspace_top_bar.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 应用主入口视图 - Option A: 桌面一体化工作台 (Downie + Motrix) 与移动端极简传输中心双引擎架构
-class MainView extends GetView<MainController> {
+class MainView extends ConsumerWidget {
   const MainView({super.key});
 
+  static const List<Widget> _pages = [
+    HomeView(),
+    TransfersView(),
+    ConvertView(),
+    ProfileView(),
+  ];
+
   @override
-  Widget build(BuildContext context) {
-    final workspaceController = Get.find<WorkspaceController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(localeProvider);
+    final workspaceState = ref.watch(workspaceProvider);
+    final workspaceNotifier = ref.read(workspaceProvider.notifier);
     final isDesktopPlatform = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
     return LayoutBuilder(
@@ -46,12 +61,8 @@ class MainView extends GetView<MainController> {
                       ),
 
                       // 右侧任务检视器 (~330px，支持折叠展开)
-                      Obx(() {
-                        if (workspaceController.isInspectorOpen.value) {
-                          return const WorkspaceInspector();
-                        }
-                        return const SizedBox.shrink();
-                      }),
+                      if (workspaceState.isInspectorOpen)
+                        const WorkspaceInspector(),
                     ],
                   ),
                 ),
@@ -65,38 +76,38 @@ class MainView extends GetView<MainController> {
               bindings: <ShortcutActivator, VoidCallback>{
                 // 切换分类
                 const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.all),
+                    workspaceNotifier.setSection(WorkspaceSection.all),
                 const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.downloading),
+                    workspaceNotifier.setSection(WorkspaceSection.downloading),
                 const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.completed),
+                    workspaceNotifier.setSection(WorkspaceSection.completed),
                 const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.convert),
+                    workspaceNotifier.setSection(WorkspaceSection.convert),
                 const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-                    workspaceController.setSection(WorkspaceSection.compress),
+                    workspaceNotifier.setSection(WorkspaceSection.compress),
 
                 const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.all),
+                    workspaceNotifier.setSection(WorkspaceSection.all),
                 const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.downloading),
+                    workspaceNotifier.setSection(WorkspaceSection.downloading),
                 const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.completed),
+                    workspaceNotifier.setSection(WorkspaceSection.completed),
                 const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.convert),
+                    workspaceNotifier.setSection(WorkspaceSection.convert),
                 const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
-                    workspaceController.setSection(WorkspaceSection.compress),
+                    workspaceNotifier.setSection(WorkspaceSection.compress),
 
                 // 检视器开关 (Ctrl/Cmd + I)
                 const SingleActivator(LogicalKeyboardKey.keyI, control: true):
-                    workspaceController.toggleInspector,
+                    workspaceNotifier.toggleInspector,
                 const SingleActivator(LogicalKeyboardKey.keyI, meta: true):
-                    workspaceController.toggleInspector,
+                    workspaceNotifier.toggleInspector,
 
                 // 视图模式切换 (Ctrl/Cmd + T)
                 const SingleActivator(LogicalKeyboardKey.keyT, control: true):
-                    workspaceController.toggleTableView,
+                    workspaceNotifier.toggleTableView,
                 const SingleActivator(LogicalKeyboardKey.keyT, meta: true):
-                    workspaceController.toggleTableView,
+                    workspaceNotifier.toggleTableView,
 
                 // 打开偏好设置 (Ctrl/Cmd + ,)
                 const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
@@ -115,44 +126,43 @@ class MainView extends GetView<MainController> {
         }
 
         // 移动端 / 紧凑窄屏布局 (AdaptiveShell 底部导航体验)
-        return Obx(() {
-          final currentIndex = controller.currentIndex.value;
+        final currentIndex = ref.watch(mainProvider).currentIndex;
 
-          return AdaptiveShell(
-            currentIndex: currentIndex,
-            onDestinationSelected: controller.changePage,
-            destinations: [
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded),
-                label: 'nav_home'.tr,
-                tooltip: 'nav_home'.tr,
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.swap_vert_rounded),
-                selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
-                label: 'nav_transfers'.tr,
-                tooltip: 'nav_transfers'.tr,
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.transform_outlined),
-                selectedIcon: const Icon(Icons.transform_rounded),
-                label: 'nav_convert'.tr,
-                tooltip: 'nav_convert'.tr,
-              ),
-              AdaptiveNavigationDestination(
-                icon: const Icon(Icons.person_outline_rounded),
-                selectedIcon: const Icon(Icons.person_rounded),
-                label: 'nav_profile'.tr,
-                tooltip: 'nav_profile'.tr,
-              ),
-            ],
-            body: IndexedStack(
-              index: currentIndex,
-              children: controller.pages,
+        return AdaptiveShell(
+          currentIndex: currentIndex,
+          onDestinationSelected: (idx) =>
+              ref.read(mainProvider.notifier).changePage(idx),
+          destinations: [
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: AppStrings.tr('nav_home'),
+              tooltip: AppStrings.tr('nav_home'),
             ),
-          );
-        });
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.swap_vert_rounded),
+              selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
+              label: AppStrings.tr('nav_transfers'),
+              tooltip: AppStrings.tr('nav_transfers'),
+            ),
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.transform_outlined),
+              selectedIcon: const Icon(Icons.transform_rounded),
+              label: AppStrings.tr('nav_convert'),
+              tooltip: AppStrings.tr('nav_convert'),
+            ),
+            AdaptiveNavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: AppStrings.tr('nav_profile'),
+              tooltip: AppStrings.tr('nav_profile'),
+            ),
+          ],
+          body: IndexedStack(
+            index: currentIndex,
+            children: _pages,
+          ),
+        );
       },
     );
   }

@@ -1,103 +1,157 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/navigation/app_navigator.dart';
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/user_model.dart';
-import '../../../routes/app_pages.dart';
+import '../../../data/providers/api_provider.dart';
+import '../../../data/providers/app_http_response.dart';
+import '../../../routes/app_routes.dart';
 import '../../../services/user_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import '../../../data/providers/api_provider.dart';
 
-/// 开发者测试页面控制器
-class DeveloperController extends GetxController {
-  final UserService _userService = Get.find<UserService>();
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
+class DeveloperState {
+  final String apiResponse;
+  final bool isApiLoading;
+  final String selectedMethod;
+  final bool isLoginLoading;
+  final int mockUserLevel;
+  final int mockUserCredits;
+  final DateTime? mockMembershipExpiry;
+  final bool isPremiumUser;
+  final bool isProUser;
+  final UserModel? currentUser;
+  final bool isLoggedIn;
 
-  // API测试相关
-  final TextEditingController apiUrlController = TextEditingController();
-  final TextEditingController apiParamsController = TextEditingController();
-  final RxString apiResponse = ''.obs;
-  final RxBool isApiLoading = false.obs;
-  final RxString selectedMethod = 'GET'.obs;
-  final List<String> httpMethods = ['GET', 'POST', 'PUT', 'DELETE'];
+  const DeveloperState({
+    this.apiResponse = '',
+    this.isApiLoading = false,
+    this.selectedMethod = 'GET',
+    this.isLoginLoading = false,
+    this.mockUserLevel = 0,
+    this.mockUserCredits = 100,
+    this.mockMembershipExpiry,
+    this.isPremiumUser = false,
+    this.isProUser = false,
+    this.currentUser,
+    this.isLoggedIn = false,
+  });
 
-  // 登录测试相关
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  final RxBool isLoginLoading = false.obs;
+  DeveloperState copyWith({
+    String? apiResponse,
+    bool? isApiLoading,
+    String? selectedMethod,
+    bool? isLoginLoading,
+    int? mockUserLevel,
+    int? mockUserCredits,
+    DateTime? mockMembershipExpiry,
+    bool? isPremiumUser,
+    bool? isProUser,
+    UserModel? currentUser,
+    bool clearCurrentUser = false,
+    bool? isLoggedIn,
+  }) {
+    return DeveloperState(
+      apiResponse: apiResponse ?? this.apiResponse,
+      isApiLoading: isApiLoading ?? this.isApiLoading,
+      selectedMethod: selectedMethod ?? this.selectedMethod,
+      isLoginLoading: isLoginLoading ?? this.isLoginLoading,
+      mockUserLevel: mockUserLevel ?? this.mockUserLevel,
+      mockUserCredits: mockUserCredits ?? this.mockUserCredits,
+      mockMembershipExpiry: mockMembershipExpiry ?? this.mockMembershipExpiry,
+      isPremiumUser: isPremiumUser ?? this.isPremiumUser,
+      isProUser: isProUser ?? this.isProUser,
+      currentUser: clearCurrentUser ? null : (currentUser ?? this.currentUser),
+      isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+    );
+  }
+}
 
-  // 模拟登录相关
-  final TextEditingController mockNameController = TextEditingController();
-  final TextEditingController mockEmailController = TextEditingController();
-  final TextEditingController mockIdController = TextEditingController();
-  final RxInt mockUserLevel = 0.obs;
-  final RxInt mockUserCredits = 0.obs;
-  final Rx<DateTime?> mockMembershipExpiry = Rx<DateTime?>(null);
+/// 开发者测试页面 Notifier
+class DeveloperNotifier extends Notifier<DeveloperState> {
+  UserService get _userService => ref.read(providers.userServiceProvider);
+  ApiProvider get _apiProvider => ref.read(providers.apiProvider);
 
-  // 高级用户测试相关
-  final RxBool isPremiumUser = false.obs;
-  final RxBool isProUser = false.obs;
+  late final TextEditingController apiUrlController;
+  late final TextEditingController apiParamsController;
+  late final TextEditingController emailController;
+  late final TextEditingController passwordController;
+  late final TextEditingController mockNameController;
+  late final TextEditingController mockEmailController;
+  late final TextEditingController mockIdController;
 
-  // 当前用户信息
-  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
-  final RxBool isLoggedIn = false.obs;
+  final List<String> httpMethods = const ['GET', 'POST', 'PUT', 'DELETE'];
 
   @override
-  void onInit() {
-    super.onInit();
-    Logger.d('DeveloperController initialized');
+  DeveloperState build() {
+    Logger.d('DeveloperNotifier initialized');
+    apiUrlController = TextEditingController(text: '/parse');
+    apiParamsController = TextEditingController(
+      text: '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}',
+    );
+    emailController = TextEditingController();
+    passwordController = TextEditingController();
+    mockNameController = TextEditingController(text: 'Test User');
+    mockEmailController = TextEditingController(text: 'test@example.com');
+    mockIdController = TextEditingController(text: 'test123');
 
-    // 初始化API测试表单
-    apiUrlController.text = '/parse';
-    apiParamsController.text =
-        '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}';
+    final userService = _userService;
 
-    // 初始化模拟用户信息
-    mockNameController.text = 'Test User';
-    mockEmailController.text = 'test@example.com';
-    mockIdController.text = 'test123';
-    mockUserLevel.value = 0;
-    mockUserCredits.value = 100;
-    mockMembershipExpiry.value = DateTime.now().add(const Duration(days: 30));
-
-    // 监听登录状态
-    ever(_userService.isLoggedIn, (isLoggedIn) {
-      this.isLoggedIn.value = isLoggedIn;
-      if (isLoggedIn) {
+    void onUserServiceChanged() {
+      final wasLoggedIn = state.isLoggedIn;
+      final loggedIn = userService.isLoggedIn.value;
+      final user = userService.currentUser.value;
+      state = state.copyWith(
+        isLoggedIn: loggedIn,
+        currentUser: user,
+        clearCurrentUser: user == null,
+        isPremiumUser: user?.isPremium ?? state.isPremiumUser,
+        isProUser: user?.isPro ?? state.isProUser,
+      );
+      if (loggedIn && !wasLoggedIn) {
         _loadUserInfo();
-      } else {
-        currentUser.value = null;
       }
+    }
+
+    userService.addListener(onUserServiceChanged);
+    ref.onDispose(() {
+      userService.removeListener(onUserServiceChanged);
+      apiUrlController.dispose();
+      apiParamsController.dispose();
+      emailController.dispose();
+      passwordController.dispose();
+      mockNameController.dispose();
+      mockEmailController.dispose();
+      mockIdController.dispose();
     });
 
-    // 监听用户信息
-    ever(_userService.currentUser, (user) {
-      currentUser.value = user;
-      if (user != null) {
-        isPremiumUser.value = user.isPremium;
-        isProUser.value = user.isPro;
-      }
-    });
-
-    // 初始化
-    isLoggedIn.value = _userService.isLoggedIn.value;
-    currentUser.value = _userService.currentUser.value;
+    final initialUser = userService.currentUser.value;
+    return DeveloperState(
+      mockUserLevel: 0,
+      mockUserCredits: 100,
+      mockMembershipExpiry: DateTime.now().add(const Duration(days: 30)),
+      isLoggedIn: userService.isLoggedIn.value,
+      currentUser: initialUser,
+      isPremiumUser: initialUser?.isPremium ?? false,
+      isProUser: initialUser?.isPro ?? false,
+    );
   }
 
-  @override
-  void onClose() {
-    // 释放资源
-    apiUrlController.dispose();
-    apiParamsController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    mockNameController.dispose();
-    mockEmailController.dispose();
-    mockIdController.dispose();
-    super.onClose();
+  void setSelectedMethod(String method) {
+    state = state.copyWith(selectedMethod: method);
   }
 
-  /// 加载用户信息
+  void setMockUserLevel(int level) {
+    state = state.copyWith(mockUserLevel: level);
+  }
+
+  void setMockUserCredits(int credits) {
+    state = state.copyWith(mockUserCredits: credits);
+  }
+
   Future<void> _loadUserInfo() async {
     try {
       await _userService.getUserInfo();
@@ -106,11 +160,9 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// 发送API请求
   Future<void> sendApiRequest() async {
     try {
-      isApiLoading.value = true;
-      apiResponse.value = '';
+      state = state.copyWith(isApiLoading: true, apiResponse: '');
 
       final url = apiUrlController.text.trim();
       if (url.isEmpty) {
@@ -118,7 +170,6 @@ class DeveloperController extends GetxController {
         return;
       }
 
-      // 解析参数
       Map<String, dynamic>? params;
       if (apiParamsController.text.isNotEmpty) {
         try {
@@ -129,9 +180,8 @@ class DeveloperController extends GetxController {
         }
       }
 
-      // 发送请求
-      Response response;
-      switch (selectedMethod.value) {
+      AppHttpResponse<dynamic> response;
+      switch (state.selectedMethod) {
         case 'GET':
           response = await _apiProvider.get(url, query: params);
           break;
@@ -148,19 +198,16 @@ class DeveloperController extends GetxController {
           response = await _apiProvider.get(url, query: params);
       }
 
-      // 格式化响应
-      final prettyResponse = _formatResponse(response);
-      apiResponse.value = prettyResponse;
+      state = state.copyWith(apiResponse: _formatResponse(response));
     } catch (e) {
       Logger.e('API request error: $e');
-      apiResponse.value = 'Error: $e';
+      state = state.copyWith(apiResponse: 'Error: $e');
     } finally {
-      isApiLoading.value = false;
+      state = state.copyWith(isApiLoading: false);
     }
   }
 
-  /// 格式化API响应
-  String _formatResponse(Response response) {
+  String _formatResponse(AppHttpResponse<dynamic> response) {
     try {
       final buffer = StringBuffer();
       buffer.writeln('Status: ${response.statusCode} ${response.statusText}');
@@ -169,7 +216,7 @@ class DeveloperController extends GetxController {
 
       if (response.body != null) {
         if (response.body is Map || response.body is List) {
-          final encoder = JsonEncoder.withIndent('  ');
+          const encoder = JsonEncoder.withIndent('  ');
           buffer.writeln(encoder.convert(response.body));
         } else {
           buffer.writeln(response.body.toString());
@@ -184,10 +231,9 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// API登录
   Future<void> apiLogin() async {
     try {
-      isLoginLoading.value = true;
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -202,21 +248,23 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API登录成功');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API登录失败，请检查邮箱和密码',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API登录失败，请检查邮箱和密码',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API login error: $e');
       Utils.showSnackbar('错误', 'API登录时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
-  /// API注册
   Future<void> apiRegister() async {
     try {
-      isLoginLoading.value = true;
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
       final password = passwordController.text;
@@ -232,21 +280,23 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API注册成功');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API注册失败，请检查输入信息',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API注册失败，请检查输入信息',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API register error: $e');
       Utils.showSnackbar('错误', 'API注册时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
-  /// API重置密码
   Future<void> apiResetPassword() async {
     try {
-      isLoginLoading.value = true;
+      state = state.copyWith(isLoginLoading: true);
 
       final email = emailController.text.trim();
 
@@ -260,27 +310,29 @@ class DeveloperController extends GetxController {
       if (result['success'] == true) {
         Utils.showSnackbar('成功', 'API重置密码邮件已发送');
       } else {
-        Utils.showSnackbar('错误', result['message'] ?? 'API重置密码邮件发送失败',
-            isError: true);
+        Utils.showSnackbar(
+          '错误',
+          result['message'] ?? 'API重置密码邮件发送失败',
+          isError: true,
+        );
       }
     } catch (e) {
       Logger.e('API reset password error: $e');
       Utils.showSnackbar('错误', 'API重置密码时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
-  /// API获取用户信息
   Future<void> apiGetUserInfo() async {
     try {
-      isLoginLoading.value = true;
+      state = state.copyWith(isLoginLoading: true);
 
       final user = await _userService.getUserInfo();
 
       if (user != null) {
         Utils.showSnackbar('成功', 'API获取用户信息成功');
-        apiResponse.value = json.encode(user.toJson());
+        state = state.copyWith(apiResponse: json.encode(user.toJson()));
       } else {
         Utils.showSnackbar('错误', 'API获取用户信息失败', isError: true);
       }
@@ -288,40 +340,33 @@ class DeveloperController extends GetxController {
       Logger.e('API get user info error: $e');
       Utils.showSnackbar('错误', 'API获取用户信息时出错: $e', isError: true);
     } finally {
-      isLoginLoading.value = false;
+      state = state.copyWith(isLoginLoading: false);
     }
   }
 
-  /// 模拟登录
   void mockLogin() {
     try {
-      // 创建模拟用户
       final user = UserModel(
         id: int.tryParse(mockIdController.text.trim()),
         userId: 'user_${DateTime.now().millisecondsSinceEpoch}',
         username: mockNameController.text.trim(),
         email: mockEmailController.text.trim(),
-        level: mockUserLevel.value,
-        credits: mockUserCredits.value,
-        membershipExpiry: mockMembershipExpiry.value,
+        level: state.mockUserLevel,
+        credits: state.mockUserCredits,
+        membershipExpiry: state.mockMembershipExpiry,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
 
-      // 更新用户服务中的用户信息
       _userService.mockLogin(user);
-
       Utils.showSnackbar('成功', '模拟登录成功');
-
-      // 跳转到主页面（带底部导航栏）
-      Get.offAllNamed(Routes.MAIN);
+      AppNavigator.offAllNamed(Routes.MAIN);
     } catch (e) {
       Logger.e('Mock login error: $e');
       Utils.showSnackbar('错误', '模拟登录时出错: $e', isError: true);
     }
   }
 
-  /// 退出登录
   Future<void> logout() async {
     try {
       await _userService.logout();
@@ -332,53 +377,50 @@ class DeveloperController extends GetxController {
     }
   }
 
-  /// 切换高级用户状态
   void togglePremiumUser() {
-    if (!isLoggedIn.value || currentUser.value == null) {
+    if (!state.isLoggedIn || state.currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser.value!;
-      final newLevel = isPremiumUser.value ? 0 : 1;
-
-      // 更新用户等级
+      final user = state.currentUser!;
+      final nextPremium = !state.isPremiumUser;
+      final newLevel = nextPremium ? 1 : 0;
       final updatedUser = user.copyWith(level: newLevel);
-
-      // 更新用户服务中的用户信息
       _userService.mockUpdateUser(updatedUser);
 
-      isPremiumUser.value = !isPremiumUser.value;
-      Utils.showSnackbar('成功', isPremiumUser.value ? '已切换为高级用户' : '已切换为普通用户');
+      state = state.copyWith(isPremiumUser: nextPremium);
+      Utils.showSnackbar('成功', nextPremium ? '已切换为高级用户' : '已切换为普通用户');
     } catch (e) {
       Logger.e('Toggle premium user error: $e');
       Utils.showSnackbar('错误', '切换高级用户状态时出错: $e', isError: true);
     }
   }
 
-  /// 切换专业用户状态
   void toggleProUser() {
-    if (!isLoggedIn.value || currentUser.value == null) {
+    if (!state.isLoggedIn || state.currentUser == null) {
       Utils.showSnackbar('错误', '请先登录', isError: true);
       return;
     }
 
     try {
-      final user = currentUser.value!;
-      final newLevel = isProUser.value ? 1 : 2; // 如果是专业用户，降级为高级用户，否则升级为专业用户
-
-      // 更新用户等级
+      final user = state.currentUser!;
+      final nextPro = !state.isProUser;
+      final newLevel = nextPro ? 2 : 1;
       final updatedUser = user.copyWith(level: newLevel);
-
-      // 更新用户服务中的用户信息
       _userService.mockUpdateUser(updatedUser);
 
-      isProUser.value = !isProUser.value;
-      Utils.showSnackbar('成功', isProUser.value ? '已切换为专业用户' : '已切换为高级用户');
+      state = state.copyWith(isProUser: nextPro);
+      Utils.showSnackbar('成功', nextPro ? '已切换为专业用户' : '已切换为高级用户');
     } catch (e) {
       Logger.e('Toggle pro user error: $e');
       Utils.showSnackbar('错误', '切换专业用户状态时出错: $e', isError: true);
     }
   }
 }
+
+final developerProvider =
+    NotifierProvider.autoDispose<DeveloperNotifier, DeveloperState>(
+  DeveloperNotifier.new,
+);

@@ -1,25 +1,27 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import '../../../data/providers/storage_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../services/video_converter_service.dart';
-import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端专属转换主页面（完全兼容原生桌面端布局，对应截图 2 与截图 5）
-class DesktopConvertView extends StatefulWidget {
+class DesktopConvertView extends ConsumerStatefulWidget {
   const DesktopConvertView({super.key});
 
   @override
-  State<DesktopConvertView> createState() => _DesktopConvertViewState();
+  ConsumerState<DesktopConvertView> createState() => _DesktopConvertViewState();
 }
 
-class _DesktopConvertViewState extends State<DesktopConvertView>
+class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
     with AutomaticKeepAliveClientMixin {
-  final VideoConverterService _converterService = Get.find<VideoConverterService>();
+  late final VideoConverterService _converterService =
+      ref.read(videoConverterServiceProvider);
 
   String _targetFormat = 'AVI';
   final List<String> _formats = [
@@ -38,7 +40,8 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   void initState() {
     super.initState();
     try {
-      final preferred = Get.find<StorageProvider>()
+      final preferred = ref
+          .read(storageProvider)
           .getDefaultVideoFormat()
           .toUpperCase();
       if (_formats.contains(preferred)) {
@@ -53,7 +56,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   Future<void> _pickVideoFiles() async {
     try {
       final result = await FilePicker.pickFiles(
-        dialogTitle: 'pick_video'.tr,
+        dialogTitle: AppStrings.tr('pick_video'),
         type: FileType.custom,
         allowedExtensions: [
           'mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'wmv', 'm4v', '3gp', 'rmvb'
@@ -73,7 +76,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
       }
     } catch (e) {
       Logger.e('Error picking video file: $e');
-      Utils.showSnackbar('error'.tr, e.toString());
+      Utils.showSnackbar(AppStrings.tr('error'), e.toString());
     }
   }
 
@@ -94,6 +97,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
@@ -113,7 +117,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 ),
                 onPressed: _pickVideoFiles,
                 child: Text(
-                  'add_video'.tr,
+                  AppStrings.tr('add_video'),
                   style: TextStyle(color: primaryColor, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -121,7 +125,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'convert_to'.tr,
+                    AppStrings.tr('convert_to'),
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.onSurface.withOpacity(0.8),
@@ -143,38 +147,41 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: theme.dividerColor.withOpacity(0.4), width: 0.8),
               ),
-              child: Obx(() {
-                final tasks = _converterService.conversionTasks;
-                if (tasks.isEmpty) {
-                  // 空状态：居中大红胶囊按钮【选择视频】（截图 2）
-                  return Center(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
-                        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 12),
+              child: ListenableBuilder(
+                listenable: _converterService,
+                builder: (context, _) {
+                  final tasks = _converterService.conversionTasks;
+                  if (tasks.isEmpty) {
+                    // 空状态：居中大红胶囊按钮【选择视频】（截图 2）
+                    return Center(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+                          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 12),
+                        ),
+                        onPressed: _pickVideoFiles,
+                        child: Text(
+                          AppStrings.tr('pick_video'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                        ),
                       ),
-                      onPressed: _pickVideoFiles,
-                      child: Text(
-                        'pick_video'.tr,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  );
-                }
+                    );
+                  }
 
-                // 任务列表（截图 5）
-                return ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: tasks.length,
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return _buildTaskCard(task, key: ValueKey(task.id));
-                  },
-                );
-              }),
+                  // 任务列表（截图 5）
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, index) {
+                      final task = tasks[index];
+                      return _buildTaskCard(task, key: ValueKey(task.id));
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -273,14 +280,14 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                   ),
                   Text(
                     isFailed
-                        ? '${'convert_failed'.tr}: ${task.errorMessage ?? ""}'
+                        ? '${AppStrings.tr('convert_failed')}: ${task.errorMessage ?? ""}'
                         : (isCompleted
-                            ? 'convert_success'.tr
+                            ? AppStrings.tr('convert_success')
                             : (isConverting
                                 ? ((task.statusMessage?.isNotEmpty ?? false)
                                     ? task.statusMessage!
-                                    : 'converting'.tr)
-                                : (task.sourceFilePath ?? ''))),
+                                    : AppStrings.tr('converting'))
+                                : task.sourceFilePath)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -333,8 +340,8 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 iconSize: 24,
                 splashRadius: 22,
                 tooltip: isConverting
-                    ? 'cancel'.tr
-                    : (isFailed ? 'retry'.tr : (isCompleted ? 'completed'.tr : 'convert_now'.tr)),
+                    ? AppStrings.tr('cancel')
+                    : (isFailed ? AppStrings.tr('retry') : (isCompleted ? AppStrings.tr('completed') : AppStrings.tr('convert_now'))),
                 icon: isConverting
                     ? SizedBox(
                         width: 20,

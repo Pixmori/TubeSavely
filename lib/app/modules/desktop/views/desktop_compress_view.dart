@@ -1,40 +1,33 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/video_compress_model.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
-import '../../video/compress/controllers/compress_controller.dart';
+import '../../video/compress/providers/compress_provider.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 
 /// 桌面端专属视频压缩主页面（完全契合桌面端布局规范与风格）
-class DesktopCompressView extends StatefulWidget {
+class DesktopCompressView extends ConsumerStatefulWidget {
   const DesktopCompressView({super.key});
 
   @override
-  State<DesktopCompressView> createState() => _DesktopCompressViewState();
+  ConsumerState<DesktopCompressView> createState() =>
+      _DesktopCompressViewState();
 }
 
-class _DesktopCompressViewState extends State<DesktopCompressView>
+class _DesktopCompressViewState extends ConsumerState<DesktopCompressView>
     with AutomaticKeepAliveClientMixin {
-  late final CompressController _compressController;
-
   @override
   bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    _compressController = Get.isRegistered<CompressController>()
-        ? Get.find<CompressController>()
-        : Get.put(CompressController());
-  }
 
   Future<void> _pickVideoFiles() async {
     try {
       final result = await FilePicker.pickFiles(
-        dialogTitle: 'pick_video'.tr,
+        dialogTitle: AppStrings.tr('pick_video'),
         type: FileType.custom,
         allowedExtensions: [
           'mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'wmv', 'm4v', '3gp', 'rmvb'
@@ -49,12 +42,12 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
             .toList();
 
         if (paths.isNotEmpty) {
-          await _compressController.addAndStart(paths);
+          await ref.read(compressProvider.notifier).addAndStart(paths);
         }
       }
     } catch (e) {
       Logger.e('Error picking video file for compression: $e');
-      Utils.showSnackbar('error'.tr, e.toString());
+      Utils.showSnackbar(AppStrings.tr('error'), e.toString());
     }
   }
 
@@ -87,6 +80,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.watch(localeProvider);
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
@@ -109,7 +103,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                     ),
                     onPressed: _pickVideoFiles,
                     child: Text(
-                      'add_video'.tr,
+                      AppStrings.tr('add_video'),
                       style: TextStyle(
                         color: primaryColor,
                         fontSize: 13,
@@ -118,11 +112,12 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Obx(() {
-                    final hasPending = _compressController.tasks.any(
+                  Builder(builder: (context) {
+                    final compressState = ref.watch(compressProvider);
+                    final hasPending = compressState.tasks.any(
                       (t) => t.status == CompressTaskStatus.pending,
                     );
-                    final isProcessing = _compressController.isProcessing.value;
+                    final isProcessing = compressState.isProcessing;
 
                     if (!hasPending && !isProcessing) {
                       return const SizedBox.shrink();
@@ -140,7 +135,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                       ),
                       onPressed: isProcessing
                           ? null
-                          : () => _compressController.startBatchCompress(),
+                          : () => ref.read(compressProvider.notifier).startBatchCompress(),
                       icon: isProcessing
                           ? const SizedBox(
                               width: 14,
@@ -149,7 +144,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                             )
                           : const Icon(Icons.play_arrow, size: 16),
                       label: Text(
-                        isProcessing ? 'compressing'.tr : 'start_compress'.tr,
+                        isProcessing ? AppStrings.tr('compressing') : AppStrings.tr('start_compress'),
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     );
@@ -159,8 +154,8 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Obx(() {
-                    final completed = _compressController.tasks.where(
+                  Builder(builder: (context) {
+                    final completed = ref.watch(compressProvider).tasks.where(
                       (t) =>
                           t.status == CompressTaskStatus.completed ||
                           t.status == CompressTaskStatus.failed ||
@@ -171,14 +166,15 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                     return Padding(
                       padding: const EdgeInsets.only(right: 12),
                       child: TextButton.icon(
-                        onPressed: _compressController.clearCompleted,
+                        onPressed: () =>
+                            ref.read(compressProvider.notifier).clearCompleted(),
                         icon: Icon(
                           Icons.clear_all,
                           size: 16,
                           color: theme.colorScheme.onSurface.withOpacity(0.55),
                         ),
                         label: Text(
-                          'clear_completed'.tr,
+                          AppStrings.tr('clear_completed'),
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurface.withOpacity(0.65),
@@ -188,7 +184,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                     );
                   }),
                   Text(
-                    'compress_preset'.tr,
+                    AppStrings.tr('compress_preset'),
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.onSurface.withOpacity(0.8),
@@ -210,8 +206,8 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: theme.dividerColor.withOpacity(0.4), width: 0.8),
               ),
-              child: Obx(() {
-                final tasks = _compressController.tasks;
+              child: Builder(builder: (context) {
+                final tasks = ref.watch(compressProvider).tasks;
                 if (tasks.isEmpty) {
                   // 空状态：居中大红胶囊按钮【选择视频】
                   return Center(
@@ -225,7 +221,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                       ),
                       onPressed: _pickVideoFiles,
                       child: Text(
-                        'pick_video'.tr,
+                        AppStrings.tr('pick_video'),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -250,80 +246,78 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
   }
 
   Widget _buildPresetDropdown() {
-    return Obx(() {
-      final currentPreset = _compressController.config.value.preset;
-      final theme = Theme.of(context);
-      final onSurface = theme.colorScheme.onSurface;
+    final currentPreset = ref.watch(compressProvider).config.preset;
+    final theme = Theme.of(context);
+    final onSurface = theme.colorScheme.onSurface;
 
-      return DropdownButtonHideUnderline(
-        child: DropdownButton<CompressPreset>(
-          value: currentPreset,
-          isDense: true,
-          borderRadius: BorderRadius.circular(8),
-          dropdownColor: theme.colorScheme.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          items: [
-            DropdownMenuItem(
-              value: CompressPreset.balanced,
-              child: Text(
-                'preset_quick'.tr,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: onSurface,
-                ),
+    return DropdownButtonHideUnderline(
+      child: DropdownButton<CompressPreset>(
+        value: currentPreset,
+        isDense: true,
+        borderRadius: BorderRadius.circular(8),
+        dropdownColor: theme.colorScheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        items: [
+          DropdownMenuItem(
+            value: CompressPreset.balanced,
+            child: Text(
+              AppStrings.tr('preset_quick'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: onSurface,
               ),
             ),
-            DropdownMenuItem(
-              value: CompressPreset.quality,
-              child: Text(
-                'preset_normal'.tr,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: onSurface,
-                ),
+          ),
+          DropdownMenuItem(
+            value: CompressPreset.quality,
+            child: Text(
+              AppStrings.tr('preset_normal'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: onSurface,
               ),
             ),
-            DropdownMenuItem(
-              value: CompressPreset.small,
-              child: Text(
-                'preset_extreme'.tr,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: onSurface,
-                ),
+          ),
+          DropdownMenuItem(
+            value: CompressPreset.small,
+            child: Text(
+              AppStrings.tr('preset_extreme'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: onSurface,
               ),
             ),
-            DropdownMenuItem(
-              value: CompressPreset.targetSize,
-              child: Text(
-                'preset_custom'.tr,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: onSurface,
-                ),
+          ),
+          DropdownMenuItem(
+            value: CompressPreset.targetSize,
+            child: Text(
+              AppStrings.tr('preset_custom'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: onSurface,
               ),
             ),
-          ],
-          onChanged: (val) {
-            if (val != null) {
-              if (val == CompressPreset.targetSize) {
-                _showCustomSizeDialog();
-              } else {
-                _compressController.setPreset(val);
-              }
+          ),
+        ],
+        onChanged: (val) {
+          if (val != null) {
+            if (val == CompressPreset.targetSize) {
+              _showCustomSizeDialog();
+            } else {
+              ref.read(compressProvider.notifier).setPreset(val);
             }
-          },
-        ),
-      );
-    });
+          }
+        },
+      ),
+    );
   }
 
   void _showCustomSizeDialog() {
-    final currentTarget = _compressController.config.value.targetSizeMB;
+    final currentTarget = ref.read(compressProvider).config.targetSizeMB;
     final controller = TextEditingController(
       text: currentTarget != null ? currentTarget.toStringAsFixed(0) : '25',
     );
@@ -331,7 +325,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('target_size_prompt'.tr, style: const TextStyle(fontSize: 16)),
+        title: Text(AppStrings.tr('target_size_prompt'), style: const TextStyle(fontSize: 16)),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -344,18 +338,20 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('cancel'.tr),
+            child: Text(AppStrings.tr('cancel')),
           ),
           ElevatedButton(
             onPressed: () {
               final size = double.tryParse(controller.text.trim());
               if (size != null && size > 0) {
-                _compressController.setPreset(CompressPreset.targetSize);
-                _compressController.setTargetSizeMB(size);
+                ref
+                    .read(compressProvider.notifier)
+                    .setPreset(CompressPreset.targetSize);
+                ref.read(compressProvider.notifier).setTargetSizeMB(size);
               }
               Navigator.of(ctx).pop();
             },
-            child: Text('confirm'.tr),
+            child: Text(AppStrings.tr('confirm')),
           ),
         ],
       ),
@@ -376,18 +372,18 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
       final savedPercent = (task.savedRatio != null && task.savedRatio! > 0)
           ? task.savedRatio!.toStringAsFixed(1)
           : '0';
-      statusText = '${_formatFileSize(task.sourceSizeBytes)} → ${_formatFileSize(task.targetSizeBytes ?? 0)} (${'saved_size'.tr} $savedPercent%)';
+      statusText = '${_formatFileSize(task.sourceSizeBytes)} → ${_formatFileSize(task.targetSizeBytes ?? 0)} (${AppStrings.tr('saved_size')} $savedPercent%)';
       statusColor = Colors.green.shade600;
     } else if (isFailed) {
-      statusText = '${'compress_failed'.tr}: ${task.errorMessage ?? ""}';
+      statusText = '${AppStrings.tr('compress_failed')}: ${task.errorMessage ?? ""}';
       statusColor = Colors.red.shade600;
     } else if (isCompressing) {
       final speedInfo = task.speed != null ? ' | ${task.speed}' : '';
       final etaInfo = task.eta != null ? ' | ETA: ${task.eta}' : '';
-      statusText = '${'compressing'.tr}$speedInfo$etaInfo';
+      statusText = '${AppStrings.tr('compressing')}$speedInfo$etaInfo';
       statusColor = primaryColor;
     } else {
-      statusText = '${'original_size'.tr}: ${_formatFileSize(task.sourceSizeBytes)}';
+      statusText = '${AppStrings.tr('original_size')}: ${_formatFileSize(task.sourceSizeBytes)}';
       statusColor = theme.colorScheme.onSurface.withOpacity(0.55);
     }
 
@@ -490,8 +486,8 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                 iconSize: 24,
                 splashRadius: 22,
                 tooltip: isCompressing
-                    ? 'cancel'.tr
-                    : (isFailed ? 'retry'.tr : (isCompleted ? 'completed'.tr : 'start_compress'.tr)),
+                    ? AppStrings.tr('cancel')
+                    : (isFailed ? AppStrings.tr('retry') : (isCompleted ? AppStrings.tr('completed') : AppStrings.tr('start_compress'))),
                 icon: isCompressing
                     ? SizedBox(
                         width: 20,
@@ -507,8 +503,12 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                             : (isFailed ? Colors.red.shade600 : primaryColor),
                       ),
                 onPressed: isCompressing
-                    ? () => _compressController.cancelTask(task.id)
-                    : () => _compressController.retryTask(task.id),
+                    ? () => ref
+                        .read(compressProvider.notifier)
+                        .cancelTask(task.id)
+                    : () => ref
+                        .read(compressProvider.notifier)
+                        .retryTask(task.id),
               ),
               IconButton(
                 iconSize: 24,
@@ -529,7 +529,7 @@ class _DesktopCompressViewState extends State<DesktopCompressView>
                   color: theme.colorScheme.onSurface.withOpacity(0.65),
                 ),
                 onPressed: () {
-                  _compressController.removeTask(task.id);
+                  ref.read(compressProvider.notifier).removeTask(task.id);
                 },
               ),
               const SizedBox(width: 8),

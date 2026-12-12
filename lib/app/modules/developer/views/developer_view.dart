@@ -1,20 +1,24 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import '../../../widgets/adaptive/adaptive_scaffold.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../controllers/developer_controller.dart';
-import '../../../routes/app_pages.dart';
+
+import '../../../core/navigation/app_navigator.dart';
+import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-
-import 'package:flutter/cupertino.dart';
+import '../../../widgets/adaptive/adaptive_scaffold.dart';
+import '../controllers/developer_controller.dart';
 
 /// 开发者测试页面
-class DeveloperView extends GetView<DeveloperController> {
+class DeveloperView extends ConsumerWidget {
   const DeveloperView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(developerProvider);
+    final notifier = ref.read(developerProvider.notifier);
+
     return AdaptiveScaffold(
       appBar: AppBar(
         title: Text(
@@ -34,19 +38,19 @@ class DeveloperView extends GetView<DeveloperController> {
           children: [
             // 功能分组标题
             _buildSectionTitle('账户管理（登录/注册）'),
-            _buildLoginTestSection(),
+            _buildLoginTestSection(state, notifier),
             SizedBox(height: 16.h),
-            _buildMockLoginSection(),
+            _buildMockLoginSection(state, notifier),
             SizedBox(height: 24.h),
 
             // 用户信息区域
             _buildSectionTitle('用户信息'),
-            _buildUserInfoSection(),
+            _buildUserInfoSection(state, notifier),
             SizedBox(height: 24.h),
 
             // 高级用户测试
             _buildSectionTitle('会员功能测试'),
-            _buildPremiumTestSection(),
+            _buildPremiumTestSection(state, notifier),
             SizedBox(height: 24.h),
 
             // API测试（放在最后，不常用）
@@ -55,9 +59,9 @@ class DeveloperView extends GetView<DeveloperController> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => Get.toNamed(Routes.API_TEST),
-                    icon: Icon(Icons.api),
-                    label: Text('打开API接口测试工具'),
+                    onPressed: () => AppNavigator.toNamed(Routes.API_TEST),
+                    icon: const Icon(Icons.api),
+                    label: const Text('打开API接口测试工具'),
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
@@ -66,7 +70,7 @@ class DeveloperView extends GetView<DeveloperController> {
               ],
             ),
             SizedBox(height: 8.h),
-            _buildApiTestSection(),
+            _buildApiTestSection(state, notifier),
           ],
         ),
       ),
@@ -100,12 +104,14 @@ class DeveloperView extends GetView<DeveloperController> {
   }
 
   /// 构建用户信息区域
-  Widget _buildUserInfoSection() {
-    return Obx(() {
-      final isLoggedIn = controller.isLoggedIn.value;
-      final user = controller.currentUser.value;
+  Widget _buildUserInfoSection(
+    DeveloperState state,
+    DeveloperNotifier notifier,
+  ) {
+    final isLoggedIn = state.isLoggedIn;
+    final user = state.currentUser;
 
-      return Card(
+    return Card(
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12.r),
@@ -234,7 +240,7 @@ class DeveloperView extends GetView<DeveloperController> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: controller.logout,
+                    onPressed: notifier.logout,
                     icon: Icon(Icons.logout),
                     label: Text('退出登录'),
                     style: ElevatedButton.styleFrom(
@@ -282,11 +288,13 @@ class DeveloperView extends GetView<DeveloperController> {
           ),
         ),
       );
-    });
   }
 
   /// 构建API测试区域
-  Widget _buildApiTestSection() {
+  Widget _buildApiTestSection(
+    DeveloperState state,
+    DeveloperNotifier notifier,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -303,7 +311,7 @@ class DeveloperView extends GetView<DeveloperController> {
                 Expanded(
                   flex: 2,
                   child: TextField(
-                    controller: controller.apiUrlController,
+                    controller: notifier.apiUrlController,
                     decoration: InputDecoration(
                       labelText: 'API路径',
                       hintText: '/parse',
@@ -315,28 +323,28 @@ class DeveloperView extends GetView<DeveloperController> {
                 SizedBox(width: 12.w),
                 Expanded(
                   flex: 1,
-                  child: Obx(() => DropdownButtonFormField<String>(
-                        value: controller.selectedMethod.value,
-                        decoration: InputDecoration(
-                          labelText: '方法',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12.w,
-                            vertical: 16.h,
-                          ),
-                        ),
-                        items: controller.httpMethods
-                            .map((method) => DropdownMenuItem(
-                                  value: method,
-                                  child: Text(method),
-                                ))
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            controller.selectedMethod.value = value;
-                          }
-                        },
-                      )),
+                  child: DropdownButtonFormField<String>(
+                    value: state.selectedMethod,
+                    decoration: InputDecoration(
+                      labelText: '方法',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 16.h,
+                      ),
+                    ),
+                    items: notifier.httpMethods
+                        .map((method) => DropdownMenuItem(
+                              value: method,
+                              child: Text(method),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        notifier.setSelectedMethod(value);
+                      }
+                    },
+                  ),
                 ),
               ],
             ),
@@ -344,7 +352,7 @@ class DeveloperView extends GetView<DeveloperController> {
 
             // 参数输入区域
             TextField(
-              controller: controller.apiParamsController,
+              controller: notifier.apiParamsController,
               decoration: InputDecoration(
                 labelText: '参数 (JSON)',
                 hintText: '{"url": "https://example.com/video"}',
@@ -358,11 +366,9 @@ class DeveloperView extends GetView<DeveloperController> {
             // 发送请求按钮
             SizedBox(
               width: double.infinity,
-              child: Obx(() => ElevatedButton.icon(
-                    onPressed: controller.isApiLoading.value
-                        ? null
-                        : controller.sendApiRequest,
-                    icon: controller.isApiLoading.value
+              child: ElevatedButton.icon(
+                onPressed: state.isApiLoading ? null : notifier.sendApiRequest,
+                icon: state.isApiLoading
                         ? SizedBox(
                             width: 20.w,
                             height: 20.w,
@@ -377,7 +383,7 @@ class DeveloperView extends GetView<DeveloperController> {
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: 12.h),
                     ),
-                  )),
+                  ),
             ),
             SizedBox(height: 16.h),
 
@@ -407,14 +413,10 @@ class DeveloperView extends GetView<DeveloperController> {
                 minHeight: 100.h,
                 maxHeight: 200.h,
               ),
-              child: Obx(() => Text(
-                    controller.apiResponse.value.isEmpty
-                        ? '请发送请求...'
-                        : controller.apiResponse.value,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontFamily: 'monospace',
-                    ),
-                  )),
+              child: Text(
+                state.apiResponse.isEmpty ? '请发送请求...' : state.apiResponse,
+                style: AppTextStyles.code,
+              ),
             ),
           ],
         ),
@@ -423,7 +425,10 @@ class DeveloperView extends GetView<DeveloperController> {
   }
 
   /// 构建登录测试区域
-  Widget _buildLoginTestSection() {
+  Widget _buildLoginTestSection(
+    DeveloperState state,
+    DeveloperNotifier notifier,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -436,7 +441,7 @@ class DeveloperView extends GetView<DeveloperController> {
           children: [
             // 输入区域
             TextField(
-              controller: controller.emailController,
+              controller: notifier.emailController,
               decoration: InputDecoration(
                 labelText: '邮箱',
                 hintText: 'user@example.com',
@@ -447,7 +452,7 @@ class DeveloperView extends GetView<DeveloperController> {
             ),
             SizedBox(height: 12.h),
             TextField(
-              controller: controller.passwordController,
+              controller: notifier.passwordController,
               decoration: InputDecoration(
                 labelText: '密码',
                 border: OutlineInputBorder(),
@@ -457,7 +462,7 @@ class DeveloperView extends GetView<DeveloperController> {
             ),
             SizedBox(height: 12.h),
             TextField(
-              controller: controller.mockNameController,
+              controller: notifier.mockNameController,
               decoration: InputDecoration(
                 labelText: '用户名 (注册时需要)',
                 border: OutlineInputBorder(),
@@ -470,39 +475,36 @@ class DeveloperView extends GetView<DeveloperController> {
             Row(
               children: [
                 Expanded(
-                  child: Obx(() => ElevatedButton.icon(
-                        onPressed: controller.isLoginLoading.value
-                            ? null
-                            : controller.apiLogin,
-                        icon: controller.isLoginLoading.value
-                            ? SizedBox(
-                                width: 20.w,
-                                height: 20.w,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.w,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      AppColors.onPrimary),
-                                ),
-                              )
-                            : Icon(Icons.login),
-                        label: Text('登录'),
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
-                        ),
-                      )),
+                  child: ElevatedButton.icon(
+                    onPressed: state.isLoginLoading ? null : notifier.apiLogin,
+                    icon: state.isLoginLoading
+                        ? SizedBox(
+                            width: 20.w,
+                            height: 20.w,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.w,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.onPrimary),
+                            ),
+                          )
+                        : Icon(Icons.login),
+                    label: Text('登录'),
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                    ),
+                  ),
                 ),
                 SizedBox(width: 12.w),
                 Expanded(
-                  child: Obx(() => ElevatedButton.icon(
-                        onPressed: controller.isLoginLoading.value
-                            ? null
-                            : controller.apiRegister,
-                        icon: Icon(Icons.person_add),
-                        label: Text('注册'),
-                        style: ElevatedButton.styleFrom(
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
-                        ),
-                      )),
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        state.isLoginLoading ? null : notifier.apiRegister,
+                    icon: Icon(Icons.person_add),
+                    label: Text('注册'),
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -513,23 +515,21 @@ class DeveloperView extends GetView<DeveloperController> {
               spacing: 8.w,
               runSpacing: 8.h,
               children: [
-                Obx(() => OutlinedButton.icon(
-                      onPressed: controller.isLoginLoading.value
-                          ? null
-                          : controller.apiResetPassword,
-                      icon: Icon(Icons.restore, size: 16.sp),
-                      label: Text('重置密码'),
-                    )),
-                Obx(() => OutlinedButton.icon(
-                      onPressed: controller.isLoginLoading.value
-                          ? null
-                          : controller.apiGetUserInfo,
-                      icon: Icon(Icons.info_outline, size: 16.sp),
-                      label: Text('获取用户信息'),
-                    )),
-                Obx(() => controller.isLoggedIn.value
+                OutlinedButton.icon(
+                  onPressed:
+                      state.isLoginLoading ? null : notifier.apiResetPassword,
+                  icon: Icon(Icons.restore, size: 16.sp),
+                  label: Text('重置密码'),
+                ),
+                OutlinedButton.icon(
+                  onPressed:
+                      state.isLoginLoading ? null : notifier.apiGetUserInfo,
+                  icon: Icon(Icons.info_outline, size: 16.sp),
+                  label: Text('获取用户信息'),
+                ),
+                state.isLoggedIn
                     ? OutlinedButton.icon(
-                        onPressed: controller.logout,
+                        onPressed: notifier.logout,
                         icon: Icon(Icons.logout, size: 16.sp),
                         label: Text('退出登录'),
                         style: OutlinedButton.styleFrom(
@@ -537,7 +537,7 @@ class DeveloperView extends GetView<DeveloperController> {
                           side: BorderSide(color: AppColors.error),
                         ),
                       )
-                    : SizedBox()),
+                    : SizedBox(),
               ],
             ),
           ],
@@ -547,7 +547,10 @@ class DeveloperView extends GetView<DeveloperController> {
   }
 
   /// 构建模拟登录区域
-  Widget _buildMockLoginSection() {
+  Widget _buildMockLoginSection(
+    DeveloperState state,
+    DeveloperNotifier notifier,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -563,7 +566,7 @@ class DeveloperView extends GetView<DeveloperController> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: controller.mockNameController,
+                    controller: notifier.mockNameController,
                     decoration: InputDecoration(
                       labelText: '用户名',
                       border: OutlineInputBorder(),
@@ -574,7 +577,7 @@ class DeveloperView extends GetView<DeveloperController> {
                 SizedBox(width: 12.w),
                 Expanded(
                   child: TextField(
-                    controller: controller.mockEmailController,
+                    controller: notifier.mockEmailController,
                     decoration: InputDecoration(
                       labelText: '邮箱',
                       border: OutlineInputBorder(),
@@ -592,7 +595,7 @@ class DeveloperView extends GetView<DeveloperController> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: controller.mockIdController,
+                    controller: notifier.mockIdController,
                     decoration: InputDecoration(
                       labelText: '用户ID',
                       border: OutlineInputBorder(),
@@ -602,7 +605,7 @@ class DeveloperView extends GetView<DeveloperController> {
                 ),
                 SizedBox(width: 12.w),
                 Expanded(
-                  child: TextField(
+                  child: TextFormField(
                     decoration: InputDecoration(
                       labelText: '用户等级',
                       border: OutlineInputBorder(),
@@ -610,14 +613,12 @@ class DeveloperView extends GetView<DeveloperController> {
                       hintText: '0=普通, 1=高级, 2=专业',
                     ),
                     keyboardType: TextInputType.number,
+                    initialValue: state.mockUserLevel.toString(),
                     onChanged: (value) {
                       if (value.isNotEmpty) {
-                        controller.mockUserLevel.value =
-                            int.tryParse(value) ?? 0;
+                        notifier.setMockUserLevel(int.tryParse(value) ?? 0);
                       }
                     },
-                    controller: TextEditingController(
-                        text: controller.mockUserLevel.value.toString()),
                   ),
                 ),
               ],
@@ -625,20 +626,19 @@ class DeveloperView extends GetView<DeveloperController> {
             SizedBox(height: 12.h),
 
             // 积分
-            TextField(
+            TextFormField(
               decoration: InputDecoration(
                 labelText: '积分',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.monetization_on_outlined),
               ),
               keyboardType: TextInputType.number,
+              initialValue: state.mockUserCredits.toString(),
               onChanged: (value) {
                 if (value.isNotEmpty) {
-                  controller.mockUserCredits.value = int.tryParse(value) ?? 0;
+                  notifier.setMockUserCredits(int.tryParse(value) ?? 0);
                 }
               },
-              controller: TextEditingController(
-                  text: controller.mockUserCredits.value.toString()),
             ),
             SizedBox(height: 16.h),
 
@@ -646,7 +646,7 @@ class DeveloperView extends GetView<DeveloperController> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: controller.mockLogin,
+                onPressed: notifier.mockLogin,
                 icon: Icon(Icons.login),
                 label: Text('模拟登录'),
                 style: ElevatedButton.styleFrom(
@@ -661,13 +661,15 @@ class DeveloperView extends GetView<DeveloperController> {
   }
 
   /// 构建高级用户测试区域
-  Widget _buildPremiumTestSection() {
-    return Obx(() {
-      final isLoggedIn = controller.isLoggedIn.value;
-      final isPremium = controller.isPremiumUser.value;
-      final isPro = controller.isProUser.value;
+  Widget _buildPremiumTestSection(
+    DeveloperState state,
+    DeveloperNotifier notifier,
+  ) {
+    final isLoggedIn = state.isLoggedIn;
+    final isPremium = state.isPremiumUser;
+    final isPro = state.isProUser;
 
-      return Card(
+    return Card(
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12.r),
@@ -752,7 +754,7 @@ class DeveloperView extends GetView<DeveloperController> {
                         ),
                         subtitle: Text('无广告、高清下载'),
                         value: isPremium,
-                        onChanged: (_) => controller.togglePremiumUser(),
+                        onChanged: (_) => notifier.togglePremiumUser(),
                         activeColor: AppColors.primary,
                       ),
                       Divider(height: 1),
@@ -772,7 +774,7 @@ class DeveloperView extends GetView<DeveloperController> {
                         ),
                         subtitle: Text('所有高级功能 + 批量下载'),
                         value: isPro,
-                        onChanged: (_) => controller.toggleProUser(),
+                        onChanged: (_) => notifier.toggleProUser(),
                         activeColor: AppColors.primary,
                       ),
                     ],
@@ -783,7 +785,6 @@ class DeveloperView extends GetView<DeveloperController> {
           ),
         ),
       );
-    });
   }
 
   /// 构建信息行

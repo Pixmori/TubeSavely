@@ -1,5 +1,6 @@
-import 'package:get/get.dart';
 import 'package:background_downloader/background_downloader.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/download_task_model.dart';
 import '../models/video_model.dart';
 import '../providers/storage_provider.dart';
@@ -8,9 +9,17 @@ import '../../utils/logger.dart';
 import '../../utils/utils.dart';
 
 class DownloadRepository {
-  final DownloadService _downloadService = Get.find<DownloadService>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+  final DownloadService _downloadService;
+  final StorageProvider _storageProvider;
   final FileDownloader _downloader = FileDownloader();
+
+  DownloadRepository({
+    DownloadService? downloadService,
+    StorageProvider? storageProvider,
+  })  : _downloadService = downloadService ??
+            appProviderContainer.read(providers.downloadServiceProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   // 获取下载任务列表
   List<DownloadTaskModel> getDownloadTasks() {

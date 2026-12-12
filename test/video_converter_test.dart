@@ -4,7 +4,7 @@ import 'package:tubesavely/app/services/video_processing/desktop_video_processin
 import 'package:tubesavely/app/services/video_processing/ffmpeg_installer_service.dart';
 import 'package:tubesavely/app/services/video_processing/ffmpeg_video_processing_service.dart';
 import 'package:tubesavely/app/services/video_processing/video_processing_factory.dart';
-import 'package:tubesavely/app/translations/app_translations.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 void main() {
   group('Video Processing & Converter Tests', () {
@@ -37,9 +37,8 @@ void main() {
       expect(identical(s1, s2), isTrue);
     });
 
-    test('AppTranslations covers all 4 languages with conversion keys', () {
-      final translations = AppTranslations();
-      final keys = translations.keys;
+    test('AppStrings covers all 4 languages with conversion keys', () {
+      const keys = AppStrings.keys;
 
       expect(keys.containsKey('zh_CN'), isTrue);
       expect(keys.containsKey('en_US'), isTrue);

@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../data/models/video_compress_model.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../theme/app_spacing.dart';
 import '../../../../../theme/app_text_styles.dart';
 import '../../../../../utils/utils.dart';
-import '../../controllers/compress_controller.dart';
+import '../../providers/compress_provider.dart';
 
 /// 压缩任务卡片（移除 ScreenUtil 强依赖，采用高对比深色/浅色精密设计）
-class CompressTaskCard extends GetView<CompressController> {
+class CompressTaskCard extends ConsumerWidget {
   final CompressTask task;
 
   const CompressTaskCard({super.key, required this.task});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -29,7 +29,7 @@ class CompressTaskCard extends GetView<CompressController> {
         border: Border.all(
           color: isCompressing
               ? AppColors.primary
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              : context.appPanelBorder,
           width: isCompressing ? 1.5 : 1,
         ),
         boxShadow: isCompressing ? AppSpacing.shadowPrimaryGlow : AppSpacing.shadowSm,
@@ -176,7 +176,8 @@ class CompressTaskCard extends GetView<CompressController> {
             children: [
               if (isCompressing)
                 TextButton.icon(
-                  onPressed: () => controller.cancelTask(task.id),
+                  onPressed: () =>
+                      ref.read(compressProvider.notifier).cancelTask(task.id),
                   icon: const Icon(Icons.cancel_rounded, size: 16),
                   label: const Text('取消', style: TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
@@ -186,7 +187,9 @@ class CompressTaskCard extends GetView<CompressController> {
                 ),
               if (task.status == CompressTaskStatus.completed) ...[
                 TextButton.icon(
-                  onPressed: () => controller.openFile(task.targetPath),
+                  onPressed: () => ref
+                      .read(compressProvider.notifier)
+                      .openFile(task.targetPath),
                   icon: const Icon(Icons.play_arrow_rounded, size: 16),
                   label: const Text('播放', style: TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
@@ -195,7 +198,9 @@ class CompressTaskCard extends GetView<CompressController> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => controller.exportFile(task.targetPath),
+                  onPressed: () => ref
+                      .read(compressProvider.notifier)
+                      .exportFile(task.targetPath),
                   icon: const Icon(Icons.save_alt_rounded, size: 16),
                   label: const Text('导出', style: TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
@@ -204,7 +209,8 @@ class CompressTaskCard extends GetView<CompressController> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => controller.openOutputFolder(),
+                  onPressed: () =>
+                      ref.read(compressProvider.notifier).openOutputFolder(),
                   icon: const Icon(Icons.folder_open_rounded, size: 16),
                   label: const Text('定位文件', style: TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
@@ -217,7 +223,8 @@ class CompressTaskCard extends GetView<CompressController> {
                 tooltip: '移除记录',
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 color: AppColors.textSecondary,
-                onPressed: () => controller.removeTask(task.id),
+                onPressed: () =>
+                    ref.read(compressProvider.notifier).removeTask(task.id),
               ),
             ],
           ),
@@ -250,11 +257,11 @@ class CompressTaskCard extends GetView<CompressController> {
 
     switch (task.status) {
       case CompressTaskStatus.pending:
-        color = const Color(0xFF3B82F6);
+        color = AppColors.info;
         text = '等待中';
         break;
       case CompressTaskStatus.analyzing:
-        color = const Color(0xFFF59E0B);
+        color = AppColors.warning;
         text = '分析中';
         break;
       case CompressTaskStatus.compressing:

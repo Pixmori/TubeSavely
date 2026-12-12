@@ -21,25 +21,23 @@ dependencies:
 在应用程序启动时初始化视频处理服务：
 
 ```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tubesavely/app/services/video_processing/video_processing_factory.dart';
 import 'package:tubesavely/app/services/video_processing/video_processing_service.dart';
 
-class AppController extends GetxController {
-  late VideoProcessingService _videoProcessingService;
-  
+class VideoProcessingNotifier extends Notifier<bool> {
+  late final VideoProcessingService _videoProcessingService;
+
   @override
-  void onInit() {
-    super.onInit();
-    
-    // 初始化视频处理服务
+  bool build() {
     _videoProcessingService = VideoProcessingFactory.getService();
-    
-    // 检查服务是否可用
     _checkVideoProcessingService();
+    return false;
   }
-  
+
   Future<void> _checkVideoProcessingService() async {
     final isAvailable = await _videoProcessingService.isAvailable();
+    state = isAvailable;
     if (!isAvailable) {
       Logger.w('Video processing service is not available on this platform');
     }

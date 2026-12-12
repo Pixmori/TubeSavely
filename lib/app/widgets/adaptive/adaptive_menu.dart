@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../core/i18n/app_strings.dart';
 import '../../utils/platform_util.dart';
 
 /// 菜单项
@@ -66,7 +67,7 @@ class AdaptiveMenu extends StatelessWidget {
             }).toList(),
             cancelButton: CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(AppStrings.tr('cancel')),
             ),
           ),
         );
@@ -138,7 +139,7 @@ Future<void> showAdaptiveBottomMenu(
         }).toList(),
         cancelButton: CupertinoActionSheetAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(AppStrings.tr('cancel')),
         ),
       ),
     );

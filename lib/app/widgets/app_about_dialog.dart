@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../core/i18n/app_strings.dart';
+import '../core/navigation/app_navigator.dart';
 import '../utils/constants.dart';
 import '../utils/utils.dart';
 
@@ -37,7 +38,9 @@ class AppAboutDialog {
 
   static void showLicenses({String? version}) {
     ensureCustomLicensesRegistered();
-    Get.to(() => FutureBuilder<PackageInfo>(
+    AppNavigator.navigator?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
             final resolvedVer = version ?? snapshot.data?.version ?? '1.1.0';
@@ -66,13 +69,15 @@ class AppAboutDialog {
               ),
             );
           },
-        ));
+        ),
+      ),
+    );
   }
 
   static void show() {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('关于 TubeSavely'),
+    AppNavigator.showAppDialog<void>(
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.tr('settings_about_app')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -96,8 +101,12 @@ class AppAboutDialog {
                 builder: (context, snapshot) {
                   final ver = snapshot.data?.version ?? '1.1.0';
                   final build = snapshot.data?.buildNumber ?? '';
-                  final label =
-                      build.isNotEmpty ? '版本 v$ver ($build)' : '版本 v$ver';
+                  final versionStr =
+                      build.isNotEmpty ? 'v$ver ($build)' : 'v$ver';
+                  final label = AppStrings.tr(
+                    'common_version',
+                    params: {'version': versionStr},
+                  );
                   return Text(
                     label,
                     style: const TextStyle(
@@ -108,10 +117,10 @@ class AppAboutDialog {
                 },
               ),
               const SizedBox(height: 12),
-              const Text(
-                'TubeSavely 是一款跨平台视频下载与音视频处理工具，支持多平台链接解析、高清音视频下载、格式转换、视频压缩与本地播放管理。',
+              Text(
+                AppStrings.tr('about_description'),
                 textAlign: TextAlign.left,
-                style: TextStyle(fontSize: 13, height: 1.5),
+                style: const TextStyle(fontSize: 13, height: 1.5),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -143,7 +152,7 @@ class AppAboutDialog {
                   TextButton.icon(
                     onPressed: () => Utils.launchURL(Constants.WEB_URL),
                     icon: const Icon(Icons.language_rounded, size: 16),
-                    label: const Text('官方网站'),
+                    label: Text(AppStrings.tr('about_official_site')),
                   ),
                   TextButton.icon(
                     onPressed: () => Utils.launchURL(githubUrl),
@@ -152,11 +161,11 @@ class AppAboutDialog {
                   ),
                   TextButton.icon(
                     onPressed: () {
-                      Get.back();
+                      Navigator.of(dialogContext).pop();
                       showLicenses();
                     },
                     icon: const Icon(Icons.verified_user_outlined, size: 16),
-                    label: const Text('开源许可'),
+                    label: Text(AppStrings.tr('about_licenses')),
                   ),
                 ],
               ),
@@ -170,8 +179,8 @@ class AppAboutDialog {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('关闭'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(AppStrings.tr('common_close')),
           ),
         ],
       ),

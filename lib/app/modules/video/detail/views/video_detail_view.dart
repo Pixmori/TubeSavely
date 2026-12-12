@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../../../../routes/app_pages.dart';
+import '../../../../core/navigation/app_navigator.dart';
+import '../../../../data/models/video_model.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
@@ -12,12 +13,57 @@ import '../../../../widgets/studio_widgets.dart';
 import '../controllers/video_detail_controller.dart';
 
 /// 视频详情与下载规格选择页 (Studio Obsidian & Alabaster)
-class VideoDetailView extends GetView<VideoDetailController> {
-  const VideoDetailView({super.key});
+class VideoDetailView extends StatefulWidget {
+  final VideoModel? initialVideo;
+
+  const VideoDetailView({super.key, this.initialVideo});
+
+  @override
+  State<VideoDetailView> createState() => _VideoDetailViewState();
+}
+
+class _VideoDetailViewState extends State<VideoDetailView> {
+  late final VideoDetailController controller;
+  bool _argsChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoDetailController(initialVideo: widget.initialVideo);
+    controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsChecked && controller.video == null) {
+      _argsChecked = true;
+      final routeArgs = ModalRoute.of(context)?.settings.arguments;
+      if (routeArgs is VideoModel) {
+        controller.setVideo(routeArgs);
+        if (routeArgs.formats.isEmpty && routeArgs.qualities.isEmpty) {
+          controller.ensureParsed(silent: true);
+        }
+      }
+    }
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onControllerChanged);
+    controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final favored = controller.isFavorite;
+    final video = controller.video;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -29,40 +75,33 @@ class VideoDetailView extends GetView<VideoDetailController> {
             icon: const Icon(Icons.ios_share_rounded, size: 20),
             onPressed: controller.shareVideo,
           ),
-          Obx(() {
-            final favored = controller.isFavorite.value;
-            return IconButton(
-              tooltip: favored ? '取消收藏' : '收藏',
-              icon: Icon(
-                favored
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
-                size: 21,
-                color: favored ? AppColors.primary : null,
-              ),
-              onPressed: controller.favoriteVideo,
-            );
-          }),
+          IconButton(
+            tooltip: favored ? '取消收藏' : '收藏',
+            icon: Icon(
+              favored
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded,
+              size: 21,
+              color: favored ? AppColors.primary : null,
+            ),
+            onPressed: controller.favoriteVideo,
+          ),
         ],
       ),
-      body: Obx(() {
-        final video = controller.video.value;
-        if (video == null) {
-          return Center(
-            child: Text(
-              '暂无视频信息',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: context.appTextSecondary,
+      body: video == null
+          ? Center(
+              child: Text(
+                '暂无视频信息',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.appTextSecondary,
+                ),
               ),
-            ),
-          );
-        }
-
-        return Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.pagePaddingHorizontal),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.pagePaddingHorizontal),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -78,14 +117,13 @@ class VideoDetailView extends GetView<VideoDetailController> {
             ),
             _buildStickyBottomBar(context),
           ],
-        );
-      }),
+        ),
     );
   }
 
   // ==================== 1. 16:9 媒体预览 / 播放器 ====================
   Widget _buildMediaPreview(BuildContext context) {
-    final video = controller.video.value!;
+    final video = controller.video!;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -93,8 +131,8 @@ class VideoDetailView extends GetView<VideoDetailController> {
         aspectRatio: 16 / 9,
         child: Container(
           color: Colors.black,
-          child: Obx(() {
-            if (controller.isPlaying.value) {
+          child: Builder(builder: (context) {
+            if (controller.isPlaying) {
               return Stack(
                 children: [
                   Positioned.fill(
@@ -108,7 +146,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
                       child: const SizedBox.expand(),
                     ),
                   ),
-                  if (controller.showControls.value)
+                  if (controller.showControls)
                     Positioned(
                       left: 8,
                       right: 8,
@@ -128,7 +166,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               icon: Icon(
-                                controller.isPlaying.value
+                                controller.isPlaying
                                     ? Icons.pause_rounded
                                     : Icons.play_arrow_rounded,
                                 color: Colors.white,
@@ -153,16 +191,16 @@ class VideoDetailView extends GetView<VideoDetailController> {
                                   ),
                                 ),
                                 child: Slider(
-                                  value: controller.duration.value > 0
-                                      ? (controller.position.value /
-                                              controller.duration.value)
+                                  value: controller.duration > 0
+                                      ? (controller.position /
+                                              controller.duration)
                                           .clamp(0.0, 1.0)
                                       : 0.0,
                                   activeColor: AppColors.primary,
                                   inactiveColor: Colors.white24,
                                   onChanged: (v) {
                                     controller.seekTo(
-                                      v * controller.duration.value,
+                                      v * controller.duration,
                                     );
                                   },
                                 ),
@@ -180,7 +218,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               icon: Icon(
-                                controller.isMuted.value
+                                controller.isMuted
                                     ? Icons.volume_off_rounded
                                     : Icons.volume_up_rounded,
                                 color: Colors.white,
@@ -203,7 +241,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
                   imageUrl: video.thumbnail ?? '',
                   fit: BoxFit.cover,
                   errorWidget: (_, __, ___) => Container(
-                    color: const Color(0xFF121216),
+                    color: AppColorTokens.dark.surface,
                     child: const Icon(
                       Icons.movie_outlined,
                       color: Colors.white54,
@@ -283,7 +321,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
 
   // ==================== 2. 视频信息卡 ====================
   Widget _buildVideoMetaCard(BuildContext context) {
-    final video = controller.video.value!;
+    final video = controller.video!;
 
     return SizedBox(
       width: double.infinity,
@@ -330,7 +368,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
 
   // ==================== 3. 清晰度与格式选择 ====================
   Widget _buildOptionsCard(BuildContext context) {
-    final video = controller.video.value!;
+    final video = controller.video!;
     final qualityLabels = video.qualities.isNotEmpty
         ? video.qualities.map((q) => q.label).toSet().toList()
         : const ['1080P', '720P', '480P'];
@@ -344,7 +382,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          if (controller.isParsing.value)
+          if (controller.isParsing)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Row(
@@ -372,21 +410,19 @@ class VideoDetailView extends GetView<VideoDetailController> {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Obx(() {
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: qualityLabels.map((label) {
-                final selected = controller.selectedQuality.value == label;
-                return _buildOptionChip(
-                  context: context,
-                  label: label,
-                  isSelected: selected,
-                  onTap: () => controller.setQuality(label),
-                );
-              }).toList(),
-            );
-          }),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: qualityLabels.map((label) {
+              final selected = controller.selectedQuality == label;
+              return _buildOptionChip(
+                context: context,
+                label: label,
+                isSelected: selected,
+                onTap: () => controller.setQuality(label),
+              );
+            }).toList(),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Text(
             '封装格式',
@@ -396,21 +432,19 @@ class VideoDetailView extends GetView<VideoDetailController> {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Obx(() {
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: formatLabels.map((label) {
-                final selected = controller.selectedFormat.value == label;
-                return _buildOptionChip(
-                  context: context,
-                  label: label,
-                  isSelected: selected,
-                  onTap: () => controller.setFormat(label),
-                );
-              }).toList(),
-            );
-          }),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: formatLabels.map((label) {
+              final selected = controller.selectedFormat == label;
+              return _buildOptionChip(
+                context: context,
+                label: label,
+                isSelected: selected,
+                onTap: () => controller.setFormat(label),
+              );
+            }).toList(),
+          ),
         ],
       ),
     ),
@@ -435,7 +469,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primary.withValues(alpha: 0.14)
-              : (isDark ? const Color(0xFF1A1A22) : const Color(0xFFF4F4F5)),
+              : context.appInputFill,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? AppColors.primary : context.appBorder,
@@ -476,7 +510,7 @@ class VideoDetailView extends GetView<VideoDetailController> {
           children: [
             IconButton.outlined(
               tooltip: '格式转换',
-              onPressed: () => Get.toNamed(Routes.CONVERT),
+              onPressed: () => AppNavigator.toNamed(Routes.CONVERT),
               icon: const Icon(Icons.swap_horiz_rounded, size: 20),
               style: IconButton.styleFrom(
                 side: BorderSide(color: context.appBorder),
@@ -488,16 +522,16 @@ class VideoDetailView extends GetView<VideoDetailController> {
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Obx(() {
-                final q = controller.selectedQuality.value;
-                final f = controller.selectedFormat.value;
+              child: Builder(builder: (context) {
+                final q = controller.selectedQuality;
+                final f = controller.selectedFormat;
                 return StudioPrimaryButton(
                   height: 46,
-                  label: controller.isDownloading.value
+                  label: controller.isDownloading
                       ? '正在加入队列...'
                       : '下载 · $f · $q',
                   icon: Icons.download_rounded,
-                  isLoading: controller.isDownloading.value,
+                  isLoading: controller.isDownloading,
                   onPressed: controller.downloadVideo,
                 );
               }),

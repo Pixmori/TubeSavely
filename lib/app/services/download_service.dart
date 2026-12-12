@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart'
+    as providers;
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
@@ -12,9 +15,14 @@ import '../utils/logger.dart';
 import '../utils/utils.dart';
 import 'media_download_request.dart';
 
-class DownloadService extends GetxService {
-  final RxList<DownloadTaskModel> tasks = <DownloadTaskModel>[].obs;
+class DownloadService with ChangeNotifier {
+  final StorageProvider _storageProvider;
+  final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
+
+  DownloadService({StorageProvider? storageProvider})
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider);
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -55,6 +63,7 @@ class DownloadService extends GetxService {
                 ? DateTime.now()
                 : existingTask.completedAt,
           );
+          notifyListeners();
           await _persistTasks();
 
           if (update.status == TaskStatus.failed) {
@@ -90,6 +99,7 @@ class DownloadService extends GetxService {
             downloadedBytes: downloaded,
             totalBytes: expected,
           );
+          notifyListeners();
         }
       }
     });
@@ -98,22 +108,25 @@ class DownloadService extends GetxService {
 
   void _loadPersistedTasks() {
     try {
-      final saved = Get.find<StorageProvider>().getDownloadTasks();
+      final saved = _storageProvider.getDownloadTasks();
       if (saved.isNotEmpty) {
         // 将上次遗留的 downloading 状态重置为 paused，避免假活跃状态
-        tasks.assignAll(saved.map((t) {
-          if (t.status == DownloadStatus.downloading) {
-            return t.copyWith(status: DownloadStatus.paused);
-          }
-          return t;
-        }));
+        tasks
+          ..clear()
+          ..addAll(saved.map((t) {
+            if (t.status == DownloadStatus.downloading) {
+              return t.copyWith(status: DownloadStatus.paused);
+            }
+            return t;
+          }));
+        notifyListeners();
       }
     } catch (_) {}
   }
 
   Future<void> _persistTasks() async {
     try {
-      await Get.find<StorageProvider>().saveDownloadTasks(tasks.toList());
+      await _storageProvider.saveDownloadTasks(tasks.toList());
     } catch (_) {}
   }
 
@@ -211,7 +224,7 @@ class DownloadService extends GetxService {
       final fullFilePath =
           '$resolvedDirPath${Platform.pathSeparator}$fileName';
 
-      final storage = Get.find<StorageProvider>();
+      final storage = _storageProvider;
       final token = await storage.getUserToken();
       final mediaRequest = MediaDownloadRequest.forVideo(
           video, token,
@@ -236,6 +249,7 @@ class DownloadService extends GetxService {
       );
 
       tasks.add(taskModel);
+      notifyListeners();
       await _persistTasks();
 
       final DownloadTask bgTask = DownloadTask(
@@ -260,6 +274,7 @@ class DownloadService extends GetxService {
         final idx = tasks.indexWhere((t) => t.id == taskId);
         if (idx != -1) {
           tasks[idx] = tasks[idx].copyWith(status: DownloadStatus.failed);
+          notifyListeners();
           await _persistTasks();
         }
         return null;
@@ -298,6 +313,7 @@ class DownloadService extends GetxService {
     final cached = _taskCache[taskId];
     if (cached is DownloadTask) {
       tasks[index] = task.copyWith(status: DownloadStatus.pending);
+      notifyListeners();
       await _persistTasks();
       return await FileDownloader().enqueue(cached);
     }
@@ -319,7 +335,7 @@ class DownloadService extends GetxService {
         subDirectory = parentDir;
       }
     }
-    final storage = Get.find<StorageProvider>();
+    final storage = _storageProvider;
     final isPostRelay = task.requestBody != null &&
         task.requestUrl != null &&
         task.requestUrl!.isNotEmpty;
@@ -357,6 +373,7 @@ class DownloadService extends GetxService {
     );
     _taskCache[task.id] = bgTask;
     tasks[index] = task.copyWith(status: DownloadStatus.pending);
+    notifyListeners();
     await _persistTasks();
     return await FileDownloader().enqueue(bgTask);
   }
@@ -364,6 +381,7 @@ class DownloadService extends GetxService {
   Future<bool> deleteTask(String taskId) async {
     await cancelTask(taskId);
     tasks.removeWhere((task) => task.id == taskId);
+    notifyListeners();
     _taskCache.remove(taskId);
     await _persistTasks();
     return true;

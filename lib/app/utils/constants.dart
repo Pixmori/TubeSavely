@@ -13,6 +13,18 @@ class Constants {
   static const String WEB_URL = 'https://tubesavely.com/';
   static const String PRIVACY_URL = 'https://tubesavely.com/privacy';
   static const String TERMS_URL = 'https://tubesavely.com/terms';
+  static const String GITHUB_URL = 'https://github.com/Pixmori/TubeSavely';
+  static const String GITHUB_RELEASES_URL =
+      'https://github.com/Pixmori/TubeSavely/releases';
+  static const String GITHUB_RELEASES_API_URL =
+      'https://api.github.com/repos/Pixmori/TubeSavely/releases';
+  static const String GITHUB_RELEASES_ATOM_URL =
+      'https://github.com/Pixmori/TubeSavely/releases.atom';
+  static const String APPLE_SIGNIN_CLIENT_ID = 'com.xhx.tubesavely.service';
+  static const String APPLE_SIGNIN_REDIRECT_URL =
+      'https://tubesavely-app.firebaseapp.com/__/auth/handler';
+  static const String SUPPORT_EMAIL = 'support@tubesavely.com';
+  static const String DEVELOPER_NAME = 'TubeSavely Team';
   static const int API_TIMEOUT = 15000; // 15秒
   static const int API_RETRY_COUNT = 2;
 

@@ -1,29 +1,99 @@
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+
+import '../../../core/navigation/app_navigator.dart';
+import '../../../core/platform/app_platform.dart';
+import '../../../routes/app_routes.dart';
+import '../../../services/init_services.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../controllers/splash_controller.dart';
+import '../../../utils/logger.dart';
 
 /// 启动页视图 (Studio Obsidian，与原生 launch_background 无缝衔接)
-class SplashView extends GetView<SplashController> {
+class SplashView extends StatefulWidget {
   const SplashView({super.key});
+
+  @override
+  State<SplashView> createState() => _SplashViewState();
+}
+
+class _SplashViewState extends State<SplashView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animationController;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _animation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOutCubic,
+    );
+    _animationController.forward();
+    _startStartupFlow();
+  }
+
+  Future<void> _startStartupFlow() async {
+    try {
+      await Future.wait([
+        Future.delayed(const Duration(milliseconds: 800)),
+        servicesReady.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            Logger.w('后台服务初始化已达安全超时上限，立即放行跳转主页');
+          },
+        ),
+      ]);
+    } catch (e) {
+      Logger.e('Splash 等待过程出现异常: $e');
+    } finally {
+      _navigateToHome();
+    }
+  }
+
+  void _navigateToHome() {
+    if (!mounted) return;
+    final targetRoute =
+        AppPlatform.isMobile ? Routes.MAIN : Routes.DESKTOP_HOME;
+    try {
+      Logger.d('All repositories & services ready, navigating to $targetRoute');
+      AppNavigator.offAllNamed(targetRoute);
+    } catch (e) {
+      Logger.e('Error navigating to $targetRoute: $e');
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          AppNavigator.offAllNamed(targetRoute);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF09090B),
+      backgroundColor: AppColorTokens.dark.background,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment(0, -0.15),
+            center: const Alignment(0, -0.15),
             radius: 0.9,
             colors: [
-              Color(0x26F32B2B),
-              Color(0xFF09090B),
+              AppColors.primary.withValues(alpha: 0.15),
+              AppColorTokens.dark.background,
             ],
           ),
         ),
@@ -32,9 +102,9 @@ class SplashView extends GetView<SplashController> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               FadeTransition(
-                opacity: controller.animation,
+                opacity: _animation,
                 child: ScaleTransition(
-                  scale: controller.animation,
+                  scale: _animation,
                   child: Container(
                     width: 104,
                     height: 104,
@@ -58,11 +128,11 @@ class SplashView extends GetView<SplashController> {
               ),
               const SizedBox(height: 24),
               FadeTransition(
-                opacity: controller.animation,
+                opacity: _animation,
                 child: Text(
                   'TubeSavely',
                   style: AppTextStyles.headlineMedium.copyWith(
-                    color: const Color(0xFFFAFAFA),
+                    color: AppColorTokens.dark.textPrimary,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.5,
                   ),
@@ -70,11 +140,11 @@ class SplashView extends GetView<SplashController> {
               ),
               const SizedBox(height: 6),
               FadeTransition(
-                opacity: controller.animation,
+                opacity: _animation,
                 child: Text(
                   '媒体解析与下载工作台',
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: const Color(0xFFA1A1AA),
+                    color: AppColorTokens.dark.textSecondary,
                   ),
                 ),
               ),

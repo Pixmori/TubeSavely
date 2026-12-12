@@ -1,22 +1,24 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/i18n/locale_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../data/providers/storage_provider.dart';
-import '../../../services/theme_service.dart';
-import '../../../services/translation_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../utils/constants.dart';
 import '../../../widgets/app_about_dialog.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 现代化桌面端设置弹窗 (UI/UX Pro Max 精密桌面规范)
-class DesktopSettingDialog extends StatefulWidget {
+class DesktopSettingDialog extends ConsumerStatefulWidget {
   const DesktopSettingDialog({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -31,11 +33,12 @@ class DesktopSettingDialog extends StatefulWidget {
   }
 
   @override
-  State<DesktopSettingDialog> createState() => _DesktopSettingDialogState();
+  ConsumerState<DesktopSettingDialog> createState() =>
+      _DesktopSettingDialogState();
 }
 
-class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
-  final StorageProvider _storage = Get.find<StorageProvider>();
+class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
+  late final StorageProvider _storage = ref.read(storageProvider);
 
   late ThemeMode _themeMode;
   late String _language;
@@ -56,11 +59,11 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
   }
 
   Future<void> _loadSettings() async {
-    _themeMode = Get.isRegistered<ThemeService>()
-        ? ThemeService.to.themeMode.value
-        : (_storage.getThemeMode() ?? ThemeMode.system);
+    _themeMode = ref.read(themeModeProvider);
+    final savedTheme = _storage.getThemeMode();
+    if (savedTheme != null) _themeMode = savedTheme;
 
-    final locale = Get.locale?.languageCode;
+    final locale = ref.read(localeProvider).languageCode;
     if (locale == 'zh') {
       _language = '简体中文';
     } else if (locale == 'ja') {
@@ -105,18 +108,12 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
     setState(() {
       _themeMode = mode;
     });
-    if (Get.isRegistered<ThemeService>()) {
-      ThemeService.to.setThemeMode(mode);
-      return;
-    }
+    ref.read(themeModeProvider.notifier).setThemeMode(mode);
     if (mode == ThemeMode.dark) {
-      Get.changeThemeMode(ThemeMode.dark);
       _storage.setThemeModeName('dark');
     } else if (mode == ThemeMode.light) {
-      Get.changeThemeMode(ThemeMode.light);
       _storage.setThemeModeName('light');
     } else {
-      Get.changeThemeMode(ThemeMode.system);
       _storage.setThemeModeName('system');
     }
   }
@@ -140,11 +137,11 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
         targetLocale = const Locale('en', 'US');
         break;
     }
-    if (Get.isRegistered<TranslationService>()) {
-      Get.find<TranslationService>().updateLocale(targetLocale);
-    } else {
-      Get.updateLocale(targetLocale);
-    }
+    ref.read(localeProvider.notifier).setLocale(targetLocale);
+    _storage.saveData(
+      'locale',
+      '${targetLocale.languageCode}_${targetLocale.countryCode}',
+    );
   }
 
   @override
@@ -170,7 +167,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
             ),
             const SizedBox(width: AppSpacing.sm),
             Text(
-              'general_settings'.tr,
+              AppStrings.tr('general_settings'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -181,22 +178,22 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 1. 主题选择 (分段胶囊按钮)
         _buildSettingRow(
-          title: 'setting_theme'.tr,
+          title: AppStrings.tr('setting_theme'),
           child: Container(
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              color: context.appPanelElevated,
               borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
               border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color: context.appPanelBorder,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildThemeSegment('setting_theme_light'.tr, Icons.light_mode_rounded, ThemeMode.light),
-                _buildThemeSegment('setting_theme_dark'.tr, Icons.dark_mode_rounded, ThemeMode.dark),
-                _buildThemeSegment('setting_theme_system'.tr, Icons.devices_rounded, ThemeMode.system),
+                _buildThemeSegment(AppStrings.tr('setting_theme_light'), Icons.light_mode_rounded, ThemeMode.light),
+                _buildThemeSegment(AppStrings.tr('setting_theme_dark'), Icons.dark_mode_rounded, ThemeMode.dark),
+                _buildThemeSegment(AppStrings.tr('setting_theme_system'), Icons.devices_rounded, ThemeMode.system),
               ],
             ),
           ),
@@ -205,7 +202,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 2. 语言选择
         _buildSettingRow(
-          title: 'setting_language'.tr,
+          title: AppStrings.tr('setting_language'),
           child: _buildDropdown(
             value: _language,
             items: _languages,
@@ -217,7 +214,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         _buildDivider(),
         Text(
-          'video_settings'.tr,
+          AppStrings.tr('video_settings'),
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: AppColors.primary,
@@ -227,14 +224,14 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 3. 缓存/存储目录
         _buildSettingRow(
-          title: 'setting_cache_dir'.tr,
+          title: AppStrings.tr('setting_cache_dir'),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              color: context.appPanelCanvas,
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color: context.appPanelBorder,
               ),
             ),
             child: Row(
@@ -279,7 +276,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 4. 自动重编码
         _buildSettingRow(
-          title: 'setting_recode'.tr,
+          title: AppStrings.tr('setting_recode'),
           child: Switch.adaptive(
             value: _autoRecode,
             activeTrackColor: AppColors.primary,
@@ -293,7 +290,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 5. 默认下载分辨率
         _buildSettingRow(
-          title: 'setting_download_quality'.tr,
+          title: AppStrings.tr('setting_download_quality'),
           child: _buildDropdown(
             value: _downloadQuality,
             items: _qualities,
@@ -314,7 +311,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 6. 自动合并音频
         _buildSettingRow(
-          title: 'setting_merge_audio'.tr,
+          title: AppStrings.tr('setting_merge_audio'),
           child: Switch.adaptive(
             value: _mergeAudio,
             activeTrackColor: AppColors.primary,
@@ -328,7 +325,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         // 7. 默认转换格式
         _buildSettingRow(
-          title: 'setting_convert_format'.tr,
+          title: AppStrings.tr('setting_convert_format'),
           child: _buildDropdown(
             value: _convertFormat,
             items: _formats,
@@ -343,7 +340,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
 
         _buildDivider(),
         Text(
-          'other_settings'.tr,
+          AppStrings.tr('other_settings'),
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: AppColors.primary,
@@ -351,20 +348,20 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
         ),
         const SizedBox(height: AppSpacing.xs),
 
-        _buildLinkItem('visit_website'.tr, Icons.language_rounded, () {
+        _buildLinkItem(AppStrings.tr('visit_website'), Icons.language_rounded, () {
           launchUrl(Uri.parse(Constants.WEB_URL), mode: LaunchMode.externalApplication);
         }),
-        _buildLinkItem('privacy_policy'.tr, Icons.privacy_tip_outlined, () {
+        _buildLinkItem(AppStrings.tr('privacy_policy'), Icons.privacy_tip_outlined, () {
           launchUrl(Uri.parse(Constants.PRIVACY_URL), mode: LaunchMode.externalApplication);
         }),
-        _buildLinkItem('terms_of_service'.tr, Icons.description_outlined, () {
+        _buildLinkItem(AppStrings.tr('terms_of_service'), Icons.description_outlined, () {
           launchUrl(Uri.parse(Constants.TERMS_URL), mode: LaunchMode.externalApplication);
         }),
         _buildLinkItem('开源许可', Icons.verified_user_outlined, () {
           Navigator.of(context).pop();
           AppAboutDialog.showLicenses();
         }),
-        _buildLinkItem('about_us'.tr, Icons.info_outline_rounded, () {
+        _buildLinkItem(AppStrings.tr('about_us'), Icons.info_outline_rounded, () {
           showDialog(
             context: context,
             barrierColor: Colors.black.withValues(alpha: 0.4),
@@ -421,7 +418,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
       child: Divider(
         height: 1,
         thickness: 1,
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        color: context.appPanelBorder,
       ),
     );
   }
@@ -491,10 +488,10 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: context.appPanelCanvas,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: context.appPanelBorder,
         ),
       ),
       child: DropdownButtonHideUnderline(

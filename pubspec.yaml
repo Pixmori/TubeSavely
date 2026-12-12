@@ -36,9 +36,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # GetX 核心
-  get: ^4.7.2
-  get_storage: ^2.1.1
+  # 安全存储
   flutter_secure_storage: ^11.2.0
 
   # 网络和数据
@@ -84,6 +82,9 @@ dependencies:
   intl: ^0.20.2
   intl_utils: ^2.8.7
   toastification: ^3.2.2
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.0
+  collection: ^1.19.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

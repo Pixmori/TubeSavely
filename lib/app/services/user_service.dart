@@ -1,4 +1,6 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/models/user_model.dart';
 import '../data/providers/api_provider.dart';
 import '../data/providers/storage_provider.dart';
@@ -7,20 +9,32 @@ import '../utils/logger.dart';
 /// 用户服务
 ///
 /// 负责管理用户登录、注册、信息获取等功能
-class UserService extends GetxService {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
-  final StorageProvider _storageProvider = Get.find<StorageProvider>();
+class UserService with ChangeNotifier {
+  final ApiProvider _apiProvider;
+  final StorageProvider _storageProvider;
+
+  UserService({
+    ApiProvider? apiProvider,
+    StorageProvider? storageProvider,
+  })  : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider),
+        _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider) {
+    currentUser.addListener(notifyListeners);
+    isLoggedIn.addListener(notifyListeners);
+  }
 
   // 当前用户
-  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
+  final ValueNotifier<UserModel?> currentUser = ValueNotifier<UserModel?>(null);
 
   // 登录状态
-  final RxBool isLoggedIn = false.obs;
+  final ValueNotifier<bool> isLoggedIn = ValueNotifier<bool>(false);
 
   Future<void> _clearUnauthorizedSession() async {
     await _storageProvider.clearUserData();
     isLoggedIn.value = false;
     currentUser.value = null;
+    notifyListeners();
   }
 
   /// 初始化服务
@@ -38,6 +52,7 @@ class UserService extends GetxService {
     if (cachedUser != null) {
       currentUser.value = cachedUser;
     }
+    notifyListeners();
 
     // 有本地 token 时主动向服务器校验一次；401 会走统一会话清理。
     if (isLoggedIn.value) {

@@ -1,4 +1,5 @@
-import 'package:get/get.dart';
+import '../../core/providers/app_provider_container.dart';
+import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/task_model.dart';
 import '../providers/api_provider.dart';
 import '../../utils/logger.dart';
@@ -7,7 +8,11 @@ import '../../utils/logger.dart';
 ///
 /// 负责处理任务相关的业务逻辑
 class TaskRepository {
-  final ApiProvider _apiProvider = Get.find<ApiProvider>();
+  final ApiProvider _apiProvider;
+
+  TaskRepository({ApiProvider? apiProvider})
+      : _apiProvider =
+            apiProvider ?? appProviderContainer.read(providers.apiProvider);
 
   /// 获取任务列表
   ///

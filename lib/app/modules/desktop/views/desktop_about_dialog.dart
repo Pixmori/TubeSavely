@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../utils/constants.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/app_about_dialog.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端关于对话框
 class DesktopAboutDialog extends StatelessWidget {
@@ -28,7 +28,7 @@ class DesktopAboutDialog extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'app_name'.tr,
+          AppStrings.tr('app_name'),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
@@ -51,7 +51,7 @@ class DesktopAboutDialog extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'app_summary'.tr,
+          AppStrings.tr('app_summary'),
           textAlign: TextAlign.justify,
           style: TextStyle(
             fontSize: 12,
@@ -76,7 +76,7 @@ class DesktopAboutDialog extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () {
-                Get.back();
+                Navigator.of(context).pop();
                 AppAboutDialog.showLicenses();
               },
               icon: const Icon(Icons.verified_user_outlined, size: 15),
@@ -86,7 +86,7 @@ class DesktopAboutDialog extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'app_copyright'.tr,
+          AppStrings.tr('app_copyright'),
           style: TextStyle(
             fontSize: 11,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.4),

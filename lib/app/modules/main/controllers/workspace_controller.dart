@@ -1,18 +1,21 @@
 import 'dart:io';
+
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../core/providers/app_services_providers.dart' as providers;
 import '../../../data/models/download_task_model.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../services/download_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
-import '../../home/controllers/home_controller.dart';
-import '../../video/compress/controllers/compress_controller.dart';
-import '../../video/convert/controllers/convert_controller.dart';
+import '../../home/providers/home_provider.dart';
+import '../../video/compress/providers/compress_provider.dart';
+import '../../video/convert/providers/convert_provider.dart';
 
 /// 桌面工作台分类栏目标识
 enum WorkspaceSection {
@@ -25,77 +28,36 @@ enum WorkspaceSection {
   profile, // 个人与设置
 }
 
-/// 现代一体化工作台主控制器 (Downie + Motrix 风格)
-class WorkspaceController extends GetxController {
-  final DownloadService _downloadService = Get.find<DownloadService>();
-  final DownloadRepository _downloadRepository = Get.find<DownloadRepository>();
+class WorkspaceState {
+  final WorkspaceSection currentSection;
+  final DownloadTaskModel? activeTask;
+  final bool isInspectorOpen;
+  final bool isCompactTableView;
+  final String searchKeyword;
+  final bool isGlobalParsing;
+  final List<DownloadTaskModel> tasks;
 
-  // 当前选中的工作台分区
-  final Rx<WorkspaceSection> currentSection = WorkspaceSection.all.obs;
+  const WorkspaceState({
+    this.currentSection = WorkspaceSection.all,
+    this.activeTask,
+    this.isInspectorOpen = true,
+    this.isCompactTableView = false,
+    this.searchKeyword = '',
+    this.isGlobalParsing = false,
+    this.tasks = const [],
+  });
 
-  // 当前在右侧检视器聚焦的任务 (Active Task)
-  final Rx<DownloadTaskModel?> activeTask = Rx<DownloadTaskModel?>(null);
-
-  // 检视器展开/收起状态
-  final RxBool isInspectorOpen = true.obs;
-
-  // 视图模式：卡片视图 (false) vs 紧凑表格视图 (true)
-  final RxBool isCompactTableView = false.obs;
-
-  // 任务关键字过滤搜索
-  final RxString searchKeyword = ''.obs;
-
-  // 全局常驻快速解析输入框控制器
-  final TextEditingController globalUrlController = TextEditingController();
-
-  // 全局常驻解析加载状态
-  final RxBool isGlobalParsing = false.obs;
-
-  @override
-  void onInit() {
-    super.onInit();
-    // 监听任务列表变动，若无聚焦任务则自动选中第一个
-    ever(_downloadService.tasks, (List<DownloadTaskModel> tasks) {
-      if (tasks.isNotEmpty) {
-        if (activeTask.value == null) {
-          activeTask.value = tasks.first;
-        } else {
-          // 实时更新当前聚焦任务的状态数据
-          final updated = tasks.firstWhereOrNull((t) => t.id == activeTask.value!.id);
-          if (updated != null) {
-            activeTask.value = updated;
-          }
-        }
-      } else {
-        activeTask.value = null;
-      }
-    });
-
-    // 默认如果已有任务，选中第一个
-    if (_downloadService.tasks.isNotEmpty) {
-      activeTask.value = _downloadService.tasks.first;
-    }
-  }
-
-  @override
-  void onClose() {
-    globalUrlController.dispose();
-    super.onClose();
-  }
-
-  // ==================== 任务过滤与统计计算 ====================
-
-  /// 获取当前分区过滤后的任务列表
   List<DownloadTaskModel> get filteredTasks {
-    var list = List<DownloadTaskModel>.from(_downloadService.tasks);
+    var list = List<DownloadTaskModel>.from(tasks);
 
-    // 分区过滤
-    switch (currentSection.value) {
+    switch (currentSection) {
       case WorkspaceSection.downloading:
-        list = list.where((t) =>
-            t.status == DownloadStatus.downloading ||
-            t.status == DownloadStatus.pending ||
-            t.status == DownloadStatus.paused).toList();
+        list = list
+            .where((t) =>
+                t.status == DownloadStatus.downloading ||
+                t.status == DownloadStatus.pending ||
+                t.status == DownloadStatus.paused)
+            .toList();
         break;
       case WorkspaceSection.completed:
         list = list.where((t) => t.status == DownloadStatus.completed).toList();
@@ -104,16 +66,16 @@ class WorkspaceController extends GetxController {
         break;
     }
 
-    // 关键字搜索过滤
-    final kw = searchKeyword.value.trim().toLowerCase();
+    final kw = searchKeyword.trim().toLowerCase();
     if (kw.isNotEmpty) {
-      list = list.where((t) =>
-          t.title.toLowerCase().contains(kw) ||
-          (t.platform?.toLowerCase().contains(kw) ?? false) ||
-          (t.format?.toLowerCase().contains(kw) ?? false)).toList();
+      list = list
+          .where((t) =>
+              t.title.toLowerCase().contains(kw) ||
+              (t.platform?.toLowerCase().contains(kw) ?? false) ||
+              (t.format?.toLowerCase().contains(kw) ?? false))
+          .toList();
     }
 
-    // 排序：下载中排在最前，其次按创建时间降序
     list.sort((a, b) {
       final aActive = a.status == DownloadStatus.downloading ? 0 : 1;
       final bActive = b.status == DownloadStatus.downloading ? 0 : 1;
@@ -125,39 +87,115 @@ class WorkspaceController extends GetxController {
     return list;
   }
 
-  int get totalCount => _downloadService.tasks.length;
+  int get totalCount => tasks.length;
 
-  int get downloadingCount => _downloadService.tasks.where((t) =>
-      t.status == DownloadStatus.downloading ||
-      t.status == DownloadStatus.pending).length;
+  int get downloadingCount => tasks
+      .where((t) =>
+          t.status == DownloadStatus.downloading ||
+          t.status == DownloadStatus.pending)
+      .length;
 
-  int get completedCount => _downloadService.tasks.where((t) =>
-      t.status == DownloadStatus.completed).length;
+  int get completedCount =>
+      tasks.where((t) => t.status == DownloadStatus.completed).length;
 
-  /// 全局瞬时总下载速度估算 (MB/s)
   double get globalSpeedMBs {
     final activeCount = downloadingCount;
     if (activeCount == 0) return 0.0;
-    // 聚合当前下载中的并发估算
     return activeCount * 4.8;
+  }
+
+  WorkspaceState copyWith({
+    WorkspaceSection? currentSection,
+    DownloadTaskModel? activeTask,
+    bool clearActiveTask = false,
+    bool? isInspectorOpen,
+    bool? isCompactTableView,
+    String? searchKeyword,
+    bool? isGlobalParsing,
+    List<DownloadTaskModel>? tasks,
+  }) {
+    return WorkspaceState(
+      currentSection: currentSection ?? this.currentSection,
+      activeTask: clearActiveTask ? null : (activeTask ?? this.activeTask),
+      isInspectorOpen: isInspectorOpen ?? this.isInspectorOpen,
+      isCompactTableView: isCompactTableView ?? this.isCompactTableView,
+      searchKeyword: searchKeyword ?? this.searchKeyword,
+      isGlobalParsing: isGlobalParsing ?? this.isGlobalParsing,
+      tasks: tasks ?? this.tasks,
+    );
+  }
+}
+
+/// 现代一体化工作台主 Notifier (Downie + Motrix 风格)
+class WorkspaceNotifier extends Notifier<WorkspaceState> {
+  DownloadService get _downloadService =>
+      ref.read(providers.downloadServiceProvider);
+  DownloadRepository get _downloadRepository =>
+      ref.read(providers.downloadRepositoryProvider);
+
+  late final TextEditingController globalUrlController;
+
+  @override
+  WorkspaceState build() {
+    globalUrlController = TextEditingController();
+    final downloadService = _downloadService;
+
+    void onTasksChanged() {
+      final currentTasks = List<DownloadTaskModel>.from(downloadService.tasks);
+      DownloadTaskModel? nextActive = state.activeTask;
+      if (currentTasks.isNotEmpty) {
+        if (nextActive == null) {
+          nextActive = currentTasks.first;
+        } else {
+          final updated =
+              currentTasks.firstWhereOrNull((t) => t.id == nextActive!.id);
+          if (updated != null) {
+            nextActive = updated;
+          }
+        }
+      } else {
+        nextActive = null;
+      }
+      state = state.copyWith(
+        tasks: currentTasks,
+        activeTask: nextActive,
+        clearActiveTask: nextActive == null,
+      );
+    }
+
+    downloadService.addListener(onTasksChanged);
+    ref.onDispose(() {
+      downloadService.removeListener(onTasksChanged);
+      globalUrlController.dispose();
+    });
+
+    final initialTasks = List<DownloadTaskModel>.from(downloadService.tasks);
+    return WorkspaceState(
+      tasks: initialTasks,
+      activeTask: initialTasks.isNotEmpty ? initialTasks.first : null,
+    );
   }
 
   // ==================== 交互与视图动作 ====================
 
   void setSection(WorkspaceSection section) {
-    currentSection.value = section;
+    state = state.copyWith(currentSection: section);
   }
 
   void selectTask(DownloadTaskModel task) {
-    activeTask.value = task;
+    state = state.copyWith(activeTask: task);
   }
 
   void toggleInspector() {
-    isInspectorOpen.value = !isInspectorOpen.value;
+    state = state.copyWith(isInspectorOpen: !state.isInspectorOpen);
   }
 
   void toggleTableView() {
-    isCompactTableView.value = !isCompactTableView.value;
+    state = state.copyWith(isCompactTableView: !state.isCompactTableView);
+  }
+
+  void setSearchKeyword(String value) {
+    state = state.copyWith(searchKeyword: value);
   }
 
   // ==================== 顶部常驻全局快速解析 ====================
@@ -180,29 +218,26 @@ class WorkspaceController extends GetxController {
     }
 
     try {
-      isGlobalParsing.value = true;
+      state = state.copyWith(isGlobalParsing: true);
 
-      // 同步给 HomeController 进行深度解析并拉起规格弹窗/界面
-      final homeController = Get.find<HomeController>();
-      homeController.urlController.text = url;
-      await homeController.parseVideo();
+      await ref.read(homeProvider.notifier).parseVideo(url);
 
       globalUrlController.clear();
-      // 如果解析成功产生视频，自动切回下载/首页查看
-      if (homeController.currentVideo.value != null) {
-        currentSection.value = WorkspaceSection.all;
+      if (ref.read(homeProvider).currentVideo != null) {
+        state = state.copyWith(currentSection: WorkspaceSection.all);
       }
     } catch (e) {
       Logger.e('全局解析失败: $e');
     } finally {
-      isGlobalParsing.value = false;
+      state = state.copyWith(isGlobalParsing: false);
     }
   }
 
   // ==================== 任务控制操作 ====================
 
   Future<void> togglePauseResume(DownloadTaskModel task) async {
-    if (task.status == DownloadStatus.downloading || task.status == DownloadStatus.pending) {
+    if (task.status == DownloadStatus.downloading ||
+        task.status == DownloadStatus.pending) {
       await _downloadRepository.pauseDownloadTask(task.id);
     } else if (task.status == DownloadStatus.paused) {
       await _downloadRepository.resumeDownloadTask(task.id);
@@ -210,8 +245,9 @@ class WorkspaceController extends GetxController {
   }
 
   Future<void> pauseAll() async {
-    for (var task in _downloadService.tasks) {
-      if (task.status == DownloadStatus.downloading || task.status == DownloadStatus.pending) {
+    for (final task in _downloadService.tasks) {
+      if (task.status == DownloadStatus.downloading ||
+          task.status == DownloadStatus.pending) {
         await _downloadRepository.pauseDownloadTask(task.id);
       }
     }
@@ -219,7 +255,7 @@ class WorkspaceController extends GetxController {
   }
 
   Future<void> resumeAll() async {
-    for (var task in _downloadService.tasks) {
+    for (final task in _downloadService.tasks) {
       if (task.status == DownloadStatus.paused) {
         await _downloadRepository.resumeDownloadTask(task.id);
       }
@@ -232,7 +268,7 @@ class WorkspaceController extends GetxController {
         .where((t) => t.status == DownloadStatus.completed)
         .map((t) => t.id)
         .toList();
-    for (var id in toRemove) {
+    for (final id in toRemove) {
       await _downloadRepository.deleteDownloadTask(id);
     }
     Utils.showSnackbar('成功', '已清空已完成记录');
@@ -240,14 +276,17 @@ class WorkspaceController extends GetxController {
 
   Future<void> deleteTask(String taskId) async {
     await _downloadRepository.deleteDownloadTask(taskId);
-    if (activeTask.value?.id == taskId) {
-      activeTask.value = filteredTasks.isNotEmpty ? filteredTasks.first : null;
+    if (state.activeTask?.id == taskId) {
+      final filtered = state.filteredTasks;
+      state = state.copyWith(
+        activeTask: filtered.isNotEmpty ? filtered.first : null,
+        clearActiveTask: filtered.isEmpty,
+      );
     }
   }
 
   // ==================== 检视器连带协同动作 ====================
 
-  /// 打开已下载本地文件
   Future<void> openTaskFile(DownloadTaskModel task) async {
     if (task.savePath == null || task.savePath!.isEmpty) {
       Utils.showSnackbar('提示', '该任务尚未生成本地文件');
@@ -261,7 +300,6 @@ class WorkspaceController extends GetxController {
     }
   }
 
-  /// 在系统文件管理器中定位该文件
   Future<void> openTaskFolder(DownloadTaskModel task) async {
     if (task.savePath == null || task.savePath!.isEmpty) {
       Utils.showSnackbar('提示', '未找到本地路径');
@@ -278,7 +316,6 @@ class WorkspaceController extends GetxController {
     }
   }
 
-  /// 快捷协同：发送该视频至【视频格式转换】
   Future<void> sendToConvert(DownloadTaskModel task) async {
     if (task.savePath == null || !(await File(task.savePath!).exists())) {
       Utils.showSnackbar('提示', '本地视频文件不存在，无法进行转换');
@@ -286,26 +323,14 @@ class WorkspaceController extends GetxController {
     }
 
     try {
-      ConvertController convertController;
-      if (Get.isRegistered<ConvertController>()) {
-        convertController = Get.find<ConvertController>();
-      } else {
-        convertController = Get.put(ConvertController());
-      }
-
-      final file = File(task.savePath!);
-      if (!convertController.selectedFiles.any((f) => f.path == file.path)) {
-        convertController.selectedFiles.add(file);
-      }
-
-      currentSection.value = WorkspaceSection.convert;
+      ref.read(convertProvider.notifier).addDownloadedFile(task.savePath!);
+      state = state.copyWith(currentSection: WorkspaceSection.convert);
       Utils.showSnackbar('已导入', '视频已载入格式转换工作台');
     } catch (e) {
       Logger.e('导入转换失败: $e');
     }
   }
 
-  /// 快捷协同：发送该视频至【智能视频压缩】
   Future<void> sendToCompress(DownloadTaskModel task) async {
     if (task.savePath == null || !(await File(task.savePath!).exists())) {
       Utils.showSnackbar('提示', '本地视频文件不存在，无法进行压缩');
@@ -313,18 +338,16 @@ class WorkspaceController extends GetxController {
     }
 
     try {
-      CompressController compressController;
-      if (Get.isRegistered<CompressController>()) {
-        compressController = Get.find<CompressController>();
-      } else {
-        compressController = Get.put(CompressController());
-      }
-
-      await compressController.addVideoFiles([task.savePath!]);
-      currentSection.value = WorkspaceSection.compress;
+      await ref.read(compressProvider.notifier).addVideoFiles([task.savePath!]);
+      state = state.copyWith(currentSection: WorkspaceSection.compress);
       Utils.showSnackbar('已导入', '视频已载入智能压缩工作台');
     } catch (e) {
       Logger.e('导入压缩失败: $e');
     }
   }
 }
+
+final workspaceProvider =
+    NotifierProvider<WorkspaceNotifier, WorkspaceState>(
+  WorkspaceNotifier.new,
+);

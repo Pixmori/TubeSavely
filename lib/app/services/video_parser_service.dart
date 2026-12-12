@@ -1,4 +1,3 @@
-import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../data/models/video_model.dart';
@@ -12,7 +11,7 @@ int? _number(dynamic value) => value is num
 /// 视频解析服务
 ///
 /// 负责解析不同平台的视频链接，提取视频信息
-class VideoParserService extends GetxService {
+class VideoParserService {
   /// 初始化服务
   Future<VideoParserService> init() async {
     Logger.d('VideoParserService initialized');

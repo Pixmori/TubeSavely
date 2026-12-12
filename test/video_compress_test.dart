@@ -1,7 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/data/models/video_compress_model.dart';
 import 'package:tubesavely/app/services/video_processing/ffmpeg_command_builder.dart';
-import 'package:tubesavely/app/translations/app_translations.dart';
 
 void main() {
   group('Video Compress Model Tests', () {
@@ -94,9 +95,8 @@ void main() {
   });
 
   group('Compression Translations Tests', () {
-    test('AppTranslations covers all 4 languages with compression keys', () {
-      final translations = AppTranslations();
-      final keys = translations.keys;
+    test('AppStrings covers all 4 languages with compression keys', () {
+      final keys = AppStrings.keys;
 
       for (final lang in ['zh_CN', 'en_US', 'ja_JP', 'ko_KR']) {
         final map = keys[lang]!;
@@ -111,6 +111,18 @@ void main() {
         expect(map.containsKey('saved_size'), isTrue);
         expect(map.containsKey('clear_completed'), isTrue);
       }
+      expect(
+        AppStrings.tr('compress', locale: const Locale('en', 'US')),
+        'Compress',
+      );
+      expect(
+        AppStrings.tr(
+          'ffmpeg_download_progress',
+          locale: const Locale('en', 'US'),
+          params: {'progress': '50'},
+        ),
+        contains('50'),
+      );
     });
   });
 }
