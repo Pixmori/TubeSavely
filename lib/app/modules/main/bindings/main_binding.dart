@@ -6,7 +6,6 @@ import '../../history/controllers/history_controller.dart';
 import '../../tasks/controllers/tasks_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../video/convert/controllers/convert_controller.dart';
-import '../../video/compress/controllers/compress_controller.dart';
 
 class MainBinding extends Bindings {
   @override
@@ -44,11 +43,6 @@ class MainBinding extends Bindings {
 
     Get.lazyPut<ConvertController>(
       () => ConvertController(),
-      fenix: true,
-    );
-
-    Get.lazyPut<CompressController>(
-      () => CompressController(),
       fenix: true,
     );
   }

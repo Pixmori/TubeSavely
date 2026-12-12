@@ -1,16 +1,14 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/i18n/locale_provider.dart';
-import '../../../core/providers/app_provider_container.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../data/providers/storage_provider.dart';
-import '../../../services/theme_service.dart';
-import '../../../services/translation_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../utils/constants.dart';
@@ -20,7 +18,7 @@ import 'desktop_about_dialog.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 现代化桌面端设置弹窗 (UI/UX Pro Max 精密桌面规范)
-class DesktopSettingDialog extends StatefulWidget {
+class DesktopSettingDialog extends ConsumerStatefulWidget {
   const DesktopSettingDialog({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -35,11 +33,12 @@ class DesktopSettingDialog extends StatefulWidget {
   }
 
   @override
-  State<DesktopSettingDialog> createState() => _DesktopSettingDialogState();
+  ConsumerState<DesktopSettingDialog> createState() =>
+      _DesktopSettingDialogState();
 }
 
-class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
-  final StorageProvider _storage = Get.find<StorageProvider>();
+class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
+  late final StorageProvider _storage = ref.read(storageProvider);
 
   late ThemeMode _themeMode;
   late String _language;
@@ -60,11 +59,11 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
   }
 
   Future<void> _loadSettings() async {
-    _themeMode = Get.isRegistered<ThemeService>()
-        ? ThemeService.to.themeMode.value
-        : (_storage.getThemeMode() ?? ThemeMode.system);
+    _themeMode = ref.read(themeModeProvider);
+    final savedTheme = _storage.getThemeMode();
+    if (savedTheme != null) _themeMode = savedTheme;
 
-    final locale = appProviderContainer.read(localeProvider).languageCode;
+    final locale = ref.read(localeProvider).languageCode;
     if (locale == 'zh') {
       _language = '简体中文';
     } else if (locale == 'ja') {
@@ -109,11 +108,7 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
     setState(() {
       _themeMode = mode;
     });
-    if (Get.isRegistered<ThemeService>()) {
-      ThemeService.to.setThemeMode(mode);
-      return;
-    }
-    appProviderContainer.read(themeModeProvider.notifier).setThemeMode(mode);
+    ref.read(themeModeProvider.notifier).setThemeMode(mode);
     if (mode == ThemeMode.dark) {
       _storage.setThemeModeName('dark');
     } else if (mode == ThemeMode.light) {
@@ -142,11 +137,11 @@ class _DesktopSettingDialogState extends State<DesktopSettingDialog> {
         targetLocale = const Locale('en', 'US');
         break;
     }
-    if (Get.isRegistered<TranslationService>()) {
-      Get.find<TranslationService>().updateLocale(targetLocale);
-    } else {
-      appProviderContainer.read(localeProvider.notifier).setLocale(targetLocale);
-    }
+    ref.read(localeProvider.notifier).setLocale(targetLocale);
+    _storage.saveData(
+      'locale',
+      '${targetLocale.languageCode}_${targetLocale.countryCode}',
+    );
   }
 
   @override

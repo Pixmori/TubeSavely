@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart' as providers;
@@ -9,7 +10,7 @@ import '../utils/logger.dart';
 /// 用户服务
 ///
 /// 负责管理用户登录、注册、信息获取等功能
-class UserService {
+class UserService with ChangeNotifier {
   final ApiProvider _apiProvider;
   final StorageProvider _storageProvider;
 
@@ -19,7 +20,10 @@ class UserService {
   })  : _apiProvider =
             apiProvider ?? appProviderContainer.read(providers.apiProvider),
         _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider);
+            appProviderContainer.read(providers.storageProvider) {
+    currentUser.listen((_) => notifyListeners());
+    isLoggedIn.listen((_) => notifyListeners());
+  }
 
   // 当前用户
   final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
@@ -31,6 +35,7 @@ class UserService {
     await _storageProvider.clearUserData();
     isLoggedIn.value = false;
     currentUser.value = null;
+    notifyListeners();
   }
 
   /// 初始化服务
@@ -48,6 +53,7 @@ class UserService {
     if (cachedUser != null) {
       currentUser.value = cachedUser;
     }
+    notifyListeners();
 
     // 有本地 token 时主动向服务器校验一次；401 会走统一会话清理。
     if (isLoggedIn.value) {

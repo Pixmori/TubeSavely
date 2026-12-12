@@ -11,7 +11,8 @@ import '../../../services/download_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../home/controllers/home_controller.dart';
-import '../../video/compress/controllers/compress_controller.dart';
+import '../../../core/providers/app_provider_container.dart';
+import '../../video/compress/providers/compress_provider.dart';
 import '../../video/convert/controllers/convert_controller.dart';
 
 /// 桌面工作台分类栏目标识
@@ -313,14 +314,9 @@ class WorkspaceController extends GetxController {
     }
 
     try {
-      CompressController compressController;
-      if (Get.isRegistered<CompressController>()) {
-        compressController = Get.find<CompressController>();
-      } else {
-        compressController = Get.put(CompressController());
-      }
-
-      await compressController.addVideoFiles([task.savePath!]);
+      await appProviderContainer
+          .read(compressProvider.notifier)
+          .addVideoFiles([task.savePath!]);
       currentSection.value = WorkspaceSection.compress;
       Utils.showSnackbar('已导入', '视频已载入智能压缩工作台');
     } catch (e) {

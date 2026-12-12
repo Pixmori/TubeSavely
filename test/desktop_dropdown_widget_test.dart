@@ -4,19 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tubesavely/app/core/i18n/locale_provider.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
+import 'package:tubesavely/app/core/providers/app_services_providers.dart';
 import 'package:tubesavely/app/data/models/video_compress_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_compress_view.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_convert_view.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_setting_dialog.dart';
-import 'package:tubesavely/app/modules/video/compress/controllers/compress_controller.dart';
-import 'package:tubesavely/app/services/translation_service.dart';
+import 'package:tubesavely/app/modules/video/compress/providers/compress_provider.dart';
 import 'package:tubesavely/app/services/video_compress_service.dart';
 import 'package:tubesavely/app/services/video_converter_service.dart';
-import 'package:tubesavely/app/translations/app_translations.dart';
 
-class _FakeStorageProvider extends GetxService implements StorageProvider {
+class _FakeStorageProvider implements StorageProvider {
   final Map<String, dynamic> _settings = {};
+  final Map<String, dynamic> _data = {};
 
   @override
   Future<void> saveSetting(String key, dynamic value) async {
@@ -27,6 +27,16 @@ class _FakeStorageProvider extends GetxService implements StorageProvider {
   dynamic getSetting(String key, {dynamic defaultValue}) {
     if (_settings.containsKey(key)) return _settings[key];
     return defaultValue;
+  }
+
+  @override
+  Future<void> saveData(String key, dynamic value) async {
+    _data[key] = value;
+  }
+
+  @override
+  dynamic getData(String key, {dynamic defaultValue}) {
+    return _data[key] ?? defaultValue;
   }
 
   @override
@@ -44,37 +54,23 @@ class _FakeStorageProvider extends GetxService implements StorageProvider {
   Future<void> setThemeModeName(String mode) async {}
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeTranslationService extends GetxService implements TranslationService {
-  Locale? _locale = const Locale('zh', 'CN');
-
-  @override
-  Locale? get locale => _locale;
-
-  @override
-  void updateLocale(Locale locale) {
-    _locale = locale;
-  }
+  String getDefaultVideoFormat() =>
+      (_settings['default_video_format'] as String?) ?? 'mp4';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeVideoConverterService extends GetxService
+class _FakeVideoConverterService extends ChangeNotifier
     implements VideoConverterService {
   @override
   final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;
 
-  final RxBool isProcessing = false.obs;
-
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeVideoCompressService extends GetxService
-    implements VideoCompressService {
+class _FakeVideoCompressService implements VideoCompressService {
   @override
   bool get isAvailable => true;
 
@@ -87,32 +83,31 @@ class _FakeVideoCompressService extends GetxService
 
 void main() {
   setUp(() {
-    Get.testMode = true;
-    Get.reset();
     appProviderContainer
         .read(localeProvider.notifier)
         .setLocale(const Locale('zh', 'CN'));
-  });
-
-  tearDown(() {
-    Get.reset();
   });
 
   testWidgets('DesktopSettingDialog dropdowns open, select, and persist', (
     tester,
   ) async {
     final storage = _FakeStorageProvider();
-    final translation = _FakeTranslationService();
-    Get.put<StorageProvider>(storage);
-    Get.put<TranslationService>(translation);
+    final container = ProviderContainer(
+      overrides: [
+        storageProvider.overrideWithValue(storage),
+      ],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(localeProvider.notifier)
+        .setLocale(const Locale('zh', 'CN'));
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: appProviderContainer,
-        child: GetMaterialApp(
-          translations: AppTranslations(),
-          locale: const Locale('zh', 'CN'),
-          home: const Scaffold(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('zh', 'CN'),
+          home: Scaffold(
             body: SingleChildScrollView(child: DesktopSettingDialog()),
           ),
         ),
@@ -125,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
-    expect(translation.locale, const Locale('en', 'US'));
+    expect(container.read(localeProvider), const Locale('en', 'US'));
 
     // 2. 分辨率下拉: 720P -> 4K
     await tester.tap(find.text('720P'));
@@ -145,21 +140,24 @@ void main() {
   testWidgets('DesktopConvertView format dropdown opens and selects MP3', (
     tester,
   ) async {
-    Get.put<VideoConverterService>(_FakeVideoConverterService());
+    final storage = _FakeStorageProvider();
+    final converter = _FakeVideoConverterService();
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: appProviderContainer,
-        child: GetMaterialApp(
-          translations: AppTranslations(),
-          locale: const Locale('zh', 'CN'),
-          home: const Scaffold(body: DesktopConvertView()),
+      ProviderScope(
+        overrides: [
+          storageProvider.overrideWithValue(storage),
+          videoConverterServiceProvider.overrideWithValue(converter),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh', 'CN'),
+          home: Scaffold(body: DesktopConvertView()),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('AVI'));
+    await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('MP3').last);
     await tester.pumpAndSettle();
@@ -169,26 +167,32 @@ void main() {
   testWidgets('DesktopCompressView preset dropdown opens and selects preset', (
     tester,
   ) async {
-    Get.put<VideoCompressService>(_FakeVideoCompressService());
-    final controller = Get.put<CompressController>(CompressController());
+    final compressService = _FakeVideoCompressService();
+    final container = ProviderContainer(
+      overrides: [
+        videoCompressServiceProvider.overrideWithValue(compressService),
+      ],
+    );
+    addTearDown(container.dispose);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: appProviderContainer,
-        child: GetMaterialApp(
-          translations: AppTranslations(),
-          locale: const Locale('zh', 'CN'),
-          home: const Scaffold(body: DesktopCompressView()),
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('zh', 'CN'),
+          home: Scaffold(body: DesktopCompressView()),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(controller.config.value.preset, CompressPreset.balanced);
+    expect(container.read(compressProvider).config.preset,
+        CompressPreset.balanced);
     await tester.tap(find.text('快速压缩 (推荐)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('极致压缩 (体积最小)').last);
     await tester.pumpAndSettle();
-    expect(controller.config.value.preset, CompressPreset.small);
+    expect(
+        container.read(compressProvider).config.preset, CompressPreset.small);
   });
 }

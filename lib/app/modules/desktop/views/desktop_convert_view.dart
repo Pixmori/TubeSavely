@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import '../../../data/providers/storage_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../services/video_converter_service.dart';
 import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
@@ -11,16 +11,17 @@ import '../../../widgets/local_video_thumbnail.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端专属转换主页面（完全兼容原生桌面端布局，对应截图 2 与截图 5）
-class DesktopConvertView extends StatefulWidget {
+class DesktopConvertView extends ConsumerStatefulWidget {
   const DesktopConvertView({super.key});
 
   @override
-  State<DesktopConvertView> createState() => _DesktopConvertViewState();
+  ConsumerState<DesktopConvertView> createState() => _DesktopConvertViewState();
 }
 
-class _DesktopConvertViewState extends State<DesktopConvertView>
+class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
     with AutomaticKeepAliveClientMixin {
-  final VideoConverterService _converterService = Get.find<VideoConverterService>();
+  late final VideoConverterService _converterService =
+      ref.read(videoConverterServiceProvider);
 
   String _targetFormat = 'AVI';
   final List<String> _formats = [
@@ -39,7 +40,8 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   void initState() {
     super.initState();
     try {
-      final preferred = Get.find<StorageProvider>()
+      final preferred = ref
+          .read(storageProvider)
           .getDefaultVideoFormat()
           .toUpperCase();
       if (_formats.contains(preferred)) {
@@ -144,38 +146,41 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: theme.dividerColor.withOpacity(0.4), width: 0.8),
               ),
-              child: Obx(() {
-                final tasks = _converterService.conversionTasks;
-                if (tasks.isEmpty) {
-                  // 空状态：居中大红胶囊按钮【选择视频】（截图 2）
-                  return Center(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
-                        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 12),
+              child: ListenableBuilder(
+                listenable: _converterService,
+                builder: (context, _) {
+                  final tasks = _converterService.conversionTasks;
+                  if (tasks.isEmpty) {
+                    // 空状态：居中大红胶囊按钮【选择视频】（截图 2）
+                    return Center(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+                          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 12),
+                        ),
+                        onPressed: _pickVideoFiles,
+                        child: Text(
+                          AppStrings.tr('pick_video'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                        ),
                       ),
-                      onPressed: _pickVideoFiles,
-                      child: Text(
-                        AppStrings.tr('pick_video'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  );
-                }
+                    );
+                  }
 
-                // 任务列表（截图 5）
-                return ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: tasks.length,
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return _buildTaskCard(task, key: ValueKey(task.id));
-                  },
-                );
-              }),
+                  // 任务列表（截图 5）
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, index) {
+                      final task = tasks[index];
+                      return _buildTaskCard(task, key: ValueKey(task.id));
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],

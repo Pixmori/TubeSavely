@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -137,12 +138,16 @@ class ConversionTask {
 /// 视频转换服务
 ///
 /// 负责管理视频转换任务，包括创建、取消和删除任务
-class VideoConverterService {
+class VideoConverterService with ChangeNotifier {
   final StorageProvider _storageProvider;
 
   VideoConverterService({StorageProvider? storageProvider})
       : _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider);
+            appProviderContainer.read(providers.storageProvider) {
+    conversionTasks.listen((_) => notifyListeners());
+    currentTask.listen((_) => notifyListeners());
+    isConverting.listen((_) => notifyListeners());
+  }
 
   // 当前转换任务列表
   final RxList<ConversionTask> conversionTasks = <ConversionTask>[].obs;

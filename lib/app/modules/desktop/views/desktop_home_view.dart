@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import '../../../services/user_service.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 import 'desktop_auth_dialog.dart';
@@ -19,14 +19,14 @@ enum DesktopTabType {
 }
 
 /// 桌面端主框架页面（完全兼容原生桌面端布局，对应用户截图）
-class DesktopHomeView extends StatefulWidget {
+class DesktopHomeView extends ConsumerStatefulWidget {
   const DesktopHomeView({super.key});
 
   @override
-  State<DesktopHomeView> createState() => _DesktopHomeViewState();
+  ConsumerState<DesktopHomeView> createState() => _DesktopHomeViewState();
 }
 
-class _DesktopHomeViewState extends State<DesktopHomeView> {
+class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   DesktopTabType _currentTab = DesktopTabType.download;
   late final PageController _pageController;
   late final Future<PackageInfo> _packageInfoFuture;
@@ -218,73 +218,76 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // 用户登录 / 账号中心 按钮
-                        Obx(() {
-                          final userService = Get.find<UserService>();
-                          final isLoggedIn = userService.isLoggedIn.value;
-                          final user = userService.currentUser.value;
+                        ListenableBuilder(
+                          listenable: ref.read(userServiceProvider),
+                          builder: (context, _) {
+                            final userService = ref.read(userServiceProvider);
+                            final isLoggedIn = userService.isLoggedIn.value;
+                            final user = userService.currentUser.value;
 
-                          return Tooltip(
-                            message: isLoggedIn
-                                ? (user?.username ?? user?.email ?? AppStrings.tr('account_settings'))
-                                : AppStrings.tr('login'),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => DesktopAuthDialog.show(context),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  color: isLoggedIn
-                                      ? primaryColor.withOpacity(0.1)
-                                      : Colors.transparent,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isLoggedIn &&
-                                        user?.avatar != null &&
-                                        user!.avatar!.isNotEmpty &&
-                                        !user.avatar!.toLowerCase().contains('.svg'))
-                                      ClipOval(
-                                        child: Image.network(
-                                          user.avatar!,
-                                          width: 20,
-                                          height: 20,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Icon(
-                                            Icons.account_circle,
-                                            size: 20,
-                                            color: primaryColor,
+                            return Tooltip(
+                              message: isLoggedIn
+                                  ? (user?.username ?? user?.email ?? AppStrings.tr('account_settings'))
+                                  : AppStrings.tr('login'),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => DesktopAuthDialog.show(context),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    color: isLoggedIn
+                                        ? primaryColor.withOpacity(0.1)
+                                        : Colors.transparent,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isLoggedIn &&
+                                          user?.avatar != null &&
+                                          user!.avatar!.isNotEmpty &&
+                                          !user.avatar!.toLowerCase().contains('.svg'))
+                                        ClipOval(
+                                          child: Image.network(
+                                            user.avatar!,
+                                            width: 20,
+                                            height: 20,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Icon(
+                                              Icons.account_circle,
+                                              size: 20,
+                                              color: primaryColor,
+                                            ),
                                           ),
+                                        )
+                                      else
+                                        Icon(
+                                          isLoggedIn ? Icons.account_circle : Icons.account_circle_outlined,
+                                          size: 20,
+                                          color: isLoggedIn
+                                              ? primaryColor
+                                              : theme.colorScheme.onSurface.withOpacity(0.55),
                                         ),
-                                      )
-                                    else
-                                      Icon(
-                                        isLoggedIn ? Icons.account_circle : Icons.account_circle_outlined,
-                                        size: 20,
-                                        color: isLoggedIn
-                                            ? primaryColor
-                                            : theme.colorScheme.onSurface.withOpacity(0.55),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isLoggedIn
+                                            ? (user?.username ?? AppStrings.tr('user'))
+                                            : AppStrings.tr('login'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: isLoggedIn ? FontWeight.w600 : FontWeight.normal,
+                                          color: isLoggedIn
+                                              ? primaryColor
+                                              : theme.colorScheme.onSurface.withOpacity(0.7),
+                                        ),
                                       ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      isLoggedIn
-                                          ? (user?.username ?? AppStrings.tr('user'))
-                                          : AppStrings.tr('login'),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: isLoggedIn ? FontWeight.w600 : FontWeight.normal,
-                                        color: isLoggedIn
-                                            ? primaryColor
-                                            : theme.colorScheme.onSurface.withOpacity(0.7),
-                                      ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          },
+                        ),
                         const SizedBox(width: 4),
                         IconButton(
                           iconSize: 20,

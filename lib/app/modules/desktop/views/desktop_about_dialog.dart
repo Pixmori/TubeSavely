@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../utils/constants.dart';
@@ -77,7 +76,7 @@ class DesktopAboutDialog extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () {
-                Get.back();
+                Navigator.of(context).pop();
                 AppAboutDialog.showLicenses();
               },
               icon: const Icon(Icons.verified_user_outlined, size: 15),

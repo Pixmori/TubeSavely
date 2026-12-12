@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// 全局根导航 Key，在 GetX 与 GoRouter 共存及纯 GoRouter 阶段统一用于无 context 弹窗与路由操作。
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -102,6 +103,24 @@ class AppNavigator {
       nav.pop();
     }
   }
+
+  /// 压栈跳转到命名路由（过渡期代理 GetX，Phase 6 收尾时统一切换为 GoRouter）。
+  static Future<T?>? toNamed<T>(String route, {Object? arguments}) {
+    return Get.toNamed<T>(route, arguments: arguments);
+  }
+
+  /// 清栈跳转到命名路由。
+  static Future<T?>? offAllNamed<T>(String route, {Object? arguments}) {
+    return Get.offAllNamed<T>(route, arguments: arguments);
+  }
+
+  /// 回退到指定命名路由。
+  static void untilNamed(String route) {
+    Get.until((r) => r.settings.name == route);
+  }
+
+  /// 当前路由名。
+  static String get currentRoute => Get.currentRoute;
 
   /// 关闭当前栈顶路由/弹窗。
   static void pop<T extends Object?>([T? result]) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../core/utils/app_validators.dart';
 import '../../../data/models/user_model.dart';
 import '../../../services/user_service.dart';
@@ -8,7 +9,7 @@ import '../widgets/desktop_dialog_wrapper.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端登录 / 注册 / 用户中心 对话框
-class DesktopAuthDialog extends StatefulWidget {
+class DesktopAuthDialog extends ConsumerStatefulWidget {
   const DesktopAuthDialog({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -23,11 +24,11 @@ class DesktopAuthDialog extends StatefulWidget {
   }
 
   @override
-  State<DesktopAuthDialog> createState() => _DesktopAuthDialogState();
+  ConsumerState<DesktopAuthDialog> createState() => _DesktopAuthDialogState();
 }
 
-class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
-  final UserService _userService = Get.find<UserService>();
+class _DesktopAuthDialogState extends ConsumerState<DesktopAuthDialog> {
+  late final UserService _userService = ref.read(userServiceProvider);
 
   bool _isRegisterMode = false;
   bool _obscurePassword = true;
@@ -110,16 +111,19 @@ class _DesktopAuthDialogState extends State<DesktopAuthDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final isLoggedIn = _userService.isLoggedIn.value;
-      final user = _userService.currentUser.value;
+    return ListenableBuilder(
+      listenable: _userService,
+      builder: (context, _) {
+        final isLoggedIn = _userService.isLoggedIn.value;
+        final user = _userService.currentUser.value;
 
-      if (isLoggedIn && user != null) {
-        return _buildUserProfileView(context, user);
-      } else {
-        return _buildLoginForm(context);
-      }
-    });
+        if (isLoggedIn && user != null) {
+          return _buildUserProfileView(context, user);
+        } else {
+          return _buildLoginForm(context);
+        }
+      },
+    );
   }
 
   Widget _buildUserProfileView(BuildContext context, UserModel user) {

@@ -1,21 +1,21 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../widgets/adaptive/adaptive_scaffold.dart';
 import '../../../../widgets/adaptive/responsive_layout.dart';
-import '../controllers/compress_controller.dart';
+import '../providers/compress_provider.dart';
 import 'widgets/compress_settings_panel.dart';
 import 'widgets/compress_task_card.dart';
 
 /// 现代化响应式视频压缩视图（移动端 & 桌面端通用，移除 ScreenUtil 强依赖）
-class CompressView extends GetView<CompressController> {
+class CompressView extends ConsumerWidget {
   const CompressView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return AdaptiveScaffold(
@@ -30,12 +30,14 @@ class CompressView extends GetView<CompressController> {
           IconButton(
             icon: const Icon(Icons.folder_open_rounded),
             tooltip: '打开输出目录',
-            onPressed: controller.openOutputFolder,
+            onPressed: () =>
+                ref.read(compressProvider.notifier).openOutputFolder(),
           ),
           IconButton(
             icon: const Icon(Icons.clear_all_rounded),
             tooltip: '清空已完成',
-            onPressed: controller.clearCompleted,
+            onPressed: () =>
+                ref.read(compressProvider.notifier).clearCompleted(),
           ),
         ],
       ),
@@ -46,7 +48,8 @@ class CompressView extends GetView<CompressController> {
           children: [
             CupertinoButton(
               padding: EdgeInsets.zero,
-              onPressed: controller.openOutputFolder,
+              onPressed: () =>
+                  ref.read(compressProvider.notifier).openOutputFolder(),
               child: const Icon(CupertinoIcons.folder, size: 22),
             ),
           ],
@@ -66,8 +69,8 @@ class CompressView extends GetView<CompressController> {
                 vertical: AppSpacing.md,
               ),
               child: isCompact
-                  ? _buildMobileLayout(context)
-                  : _buildDesktopLayout(context),
+                  ? _buildMobileLayout(context, ref)
+                  : _buildDesktopLayout(context, ref),
             );
           },
         ),
@@ -76,7 +79,7 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// PC 桌面端宽屏双栏布局
-  Widget _buildDesktopLayout(BuildContext context) {
+  Widget _buildDesktopLayout(BuildContext context, WidgetRef ref) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -94,9 +97,9 @@ class CompressView extends GetView<CompressController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeaderActionBar(context),
+              _buildHeaderActionBar(context, ref),
               const SizedBox(height: AppSpacing.md),
-              Expanded(child: _buildTaskList(context)),
+              Expanded(child: _buildTaskList(context, ref)),
             ],
           ),
         ),
@@ -105,12 +108,12 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 移动端单栏滚动布局
-  Widget _buildMobileLayout(BuildContext context) {
+  Widget _buildMobileLayout(BuildContext context, WidgetRef ref) {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeaderActionBar(context),
+          _buildHeaderActionBar(context, ref),
           const SizedBox(height: AppSpacing.md),
           const CompressSettingsPanel(),
           const SizedBox(height: AppSpacing.lg),
@@ -120,7 +123,7 @@ class CompressView extends GetView<CompressController> {
                   .titleSmall
                   ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: AppSpacing.sm),
-          _buildTaskList(context),
+          _buildTaskList(context, ref),
           const SizedBox(height: AppSpacing.xxl),
         ],
       ),
@@ -128,10 +131,11 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 顶部操作卡片与添加视频入口
-  Widget _buildHeaderActionBar(BuildContext context) {
+  Widget _buildHeaderActionBar(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final compressState = ref.watch(compressProvider);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -148,7 +152,8 @@ class CompressView extends GetView<CompressController> {
         children: [
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: controller.pickVideos,
+              onPressed: () =>
+                  ref.read(compressProvider.notifier).pickVideos(),
               icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
               label: const Text('添加视频文件 (支持批量多选)'),
               style: ElevatedButton.styleFrom(
@@ -163,23 +168,21 @@ class CompressView extends GetView<CompressController> {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          Obx(() {
-            return Row(
-              children: [
-                _buildStatPill('队列', '${controller.tasks.length}'),
+          Row(
+            children: [
+              _buildStatPill('队列', '${compressState.tasks.length}'),
+              const SizedBox(width: AppSpacing.xs),
+              _buildStatPill('已完成', '${compressState.completedCount}'),
+              if (compressState.totalSavedMB > 0) ...[
                 const SizedBox(width: AppSpacing.xs),
-                _buildStatPill('已完成', '${controller.completedCount}'),
-                if (controller.totalSavedMB > 0) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  _buildStatPill(
-                    '已节省',
-                    '${controller.totalSavedMB.toStringAsFixed(1)} MB',
-                    isHighlight: true,
-                  ),
-                ],
+                _buildStatPill(
+                  '已节省',
+                  '${compressState.totalSavedMB.toStringAsFixed(1)} MB',
+                  isHighlight: true,
+                ),
               ],
-            );
-          }),
+            ],
+          ),
         ],
       ),
     );
@@ -215,27 +218,26 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 任务列表
-  Widget _buildTaskList(BuildContext context) {
-    return Obx(() {
-      if (controller.tasks.isEmpty) {
-        return _buildEmptyState(context);
-      }
+  Widget _buildTaskList(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(compressProvider).tasks;
+    if (tasks.isEmpty) {
+      return _buildEmptyState(context);
+    }
 
-      final isMobile = MediaQuery.of(context).size.width < 850;
+    final isMobile = MediaQuery.of(context).size.width < 850;
 
-      return ListView.separated(
-        shrinkWrap: isMobile,
-        physics: isMobile
-            ? const NeverScrollableScrollPhysics()
-            : const AlwaysScrollableScrollPhysics(),
-        itemCount: controller.tasks.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-        itemBuilder: (context, index) {
-          final task = controller.tasks[index];
-          return CompressTaskCard(task: task);
-        },
-      );
-    });
+    return ListView.separated(
+      shrinkWrap: isMobile,
+      physics: isMobile
+          ? const NeverScrollableScrollPhysics()
+          : const AlwaysScrollableScrollPhysics(),
+      itemCount: tasks.length,
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) {
+        final task = tasks[index];
+        return CompressTaskCard(task: task);
+      },
+    );
   }
 
   Widget _buildEmptyState(BuildContext context) {

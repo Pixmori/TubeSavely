@@ -5,9 +5,10 @@ import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
@@ -83,17 +84,19 @@ class DesktopDownloadItem {
 }
 
 /// 桌面端专属下载主页面（完全兼容原生桌面端布局）
-class DesktopDownloadView extends StatefulWidget {
+class DesktopDownloadView extends ConsumerStatefulWidget {
   const DesktopDownloadView({super.key});
 
   @override
-  State<DesktopDownloadView> createState() => _DesktopDownloadViewState();
+  ConsumerState<DesktopDownloadView> createState() =>
+      _DesktopDownloadViewState();
 }
 
-class _DesktopDownloadViewState extends State<DesktopDownloadView>
+class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     with AutomaticKeepAliveClientMixin {
-  final StorageProvider _storage = Get.find<StorageProvider>();
-  final VideoRepository _videoRepository = Get.find<VideoRepository>();
+  late final StorageProvider _storage = ref.read(storageProvider);
+  late final VideoRepository _videoRepository =
+      ref.read(videoRepositoryProvider);
 
   final List<DesktopDownloadItem> _items = [];
   bool _isParsing = false;

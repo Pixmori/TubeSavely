@@ -22,13 +22,11 @@ import '../modules/profile/bindings/profile_binding.dart';
 import '../modules/profile/views/profile_view.dart';
 import '../modules/settings/bindings/settings_binding.dart';
 import '../modules/settings/views/settings_view.dart';
-import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
 import '../modules/tasks/bindings/tasks_binding.dart';
 import '../modules/tasks/views/tasks_view.dart';
 import '../modules/video/convert/bindings/convert_binding.dart';
 import '../modules/video/convert/views/convert_view.dart';
-import '../modules/video/compress/bindings/compress_binding.dart';
 import '../modules/video/compress/views/compress_view.dart';
 import '../modules/video/detail/bindings/video_detail_binding.dart';
 import '../modules/video/detail/views/video_detail_view.dart';
@@ -64,7 +62,6 @@ class AppPages {
     GetPage(
       name: _Paths.SPLASH,
       page: () => const SplashView(),
-      binding: SplashBinding(),
     ),
     GetPage(
       name: _Paths.VIDEO_DETAIL,
@@ -129,7 +126,6 @@ class AppPages {
     GetPage(
       name: _Paths.COMPRESS,
       page: () => const CompressView(),
-      binding: CompressBinding(),
     ),
     GetPage(
       name: _Paths.DESKTOP_HOME,
