@@ -8,13 +8,13 @@ import 'package:get/get.dart';
 import 'package:toastification/toastification.dart';
 import 'package:window_manager/legacy.dart';
 
+import 'app/core/i18n/locale_provider.dart';
 import 'app/core/navigation/app_navigator.dart';
 import 'app/core/platform/app_platform.dart';
 import 'app/core/providers/app_provider_container.dart';
+import 'app/core/theme/theme_provider.dart';
 import 'app/routes/app_pages.dart';
 import 'app/services/init_services.dart';
-import 'app/services/theme_service.dart';
-import 'app/services/translation_service.dart';
 import 'app/theme/app_theme.dart';
 import 'app/translations/app_translations.dart';
 
@@ -65,11 +65,14 @@ void main() async {
   }
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({Key? key}) : super(key: key);
+class MyApp extends ConsumerWidget {
+  const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+    final locale = ref.watch(localeProvider);
+
     // 桌面平台：直接使用原生桌面缩放，启动原生专属 DesktopHomeView，绝不套用移动端 360px 缩放
     if (!AppPlatform.isMobile) {
       return ToastificationWrapper(
@@ -79,27 +82,20 @@ class MyApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: ThemeService.to.themeMode.value,
+          themeMode: themeMode,
           initialRoute: AppPages.INITIAL,
           getPages: AppPages.routes,
           defaultTransition: Transition.fade,
           transitionDuration: const Duration(milliseconds: 200),
           translations: AppTranslations(),
-          locale: Get.find<TranslationService>().locale ??
-              Get.deviceLocale ??
-              const Locale('zh', 'CN'),
+          locale: locale,
           fallbackLocale: const Locale('en', 'US'),
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: const [
-            Locale('zh', 'CN'),
-            Locale('en', 'US'),
-            Locale('ja', 'JP'),
-            Locale('ko', 'KR'),
-          ],
+          supportedLocales: kSupportedLocales,
         ),
       );
     }
@@ -117,27 +113,20 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeService.to.themeMode.value,
+            themeMode: themeMode,
             initialRoute: AppPages.INITIAL,
             getPages: AppPages.routes,
             defaultTransition: Transition.fade,
             transitionDuration: const Duration(milliseconds: 300),
             translations: AppTranslations(),
-            locale: Get.find<TranslationService>().locale ??
-                Get.deviceLocale ??
-                const Locale('zh', 'CN'),
+            locale: locale,
             fallbackLocale: const Locale('en', 'US'),
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            supportedLocales: const [
-              Locale('zh', 'CN'),
-              Locale('en', 'US'),
-              Locale('ja', 'JP'),
-              Locale('ko', 'KR'),
-            ],
+            supportedLocales: kSupportedLocales,
           );
         },
       ),

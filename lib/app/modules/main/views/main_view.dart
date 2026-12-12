@@ -11,6 +11,7 @@ import 'widgets/workspace_center_list.dart';
 import 'widgets/workspace_inspector.dart';
 import 'widgets/workspace_sidebar.dart';
 import 'widgets/workspace_top_bar.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 应用主入口视图 - Option A: 桌面一体化工作台 (Downie + Motrix) 与移动端极简传输中心双引擎架构
 class MainView extends GetView<MainController> {
@@ -125,26 +126,26 @@ class MainView extends GetView<MainController> {
               AdaptiveNavigationDestination(
                 icon: const Icon(Icons.home_outlined),
                 selectedIcon: const Icon(Icons.home_rounded),
-                label: 'nav_home'.tr,
-                tooltip: 'nav_home'.tr,
+                label: AppStrings.tr('nav_home'),
+                tooltip: AppStrings.tr('nav_home'),
               ),
               AdaptiveNavigationDestination(
                 icon: const Icon(Icons.swap_vert_rounded),
                 selectedIcon: const Icon(Icons.swap_vert_circle_rounded),
-                label: 'nav_transfers'.tr,
-                tooltip: 'nav_transfers'.tr,
+                label: AppStrings.tr('nav_transfers'),
+                tooltip: AppStrings.tr('nav_transfers'),
               ),
               AdaptiveNavigationDestination(
                 icon: const Icon(Icons.transform_outlined),
                 selectedIcon: const Icon(Icons.transform_rounded),
-                label: 'nav_convert'.tr,
-                tooltip: 'nav_convert'.tr,
+                label: AppStrings.tr('nav_convert'),
+                tooltip: AppStrings.tr('nav_convert'),
               ),
               AdaptiveNavigationDestination(
                 icon: const Icon(Icons.person_outline_rounded),
                 selectedIcon: const Icon(Icons.person_rounded),
-                label: 'nav_profile'.tr,
-                tooltip: 'nav_profile'.tr,
+                label: AppStrings.tr('nav_profile'),
+                tooltip: AppStrings.tr('nav_profile'),
               ),
             ],
             body: IndexedStack(

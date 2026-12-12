@@ -8,6 +8,7 @@ import '../../../services/video_processing/video_processing_factory.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/local_video_thumbnail.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端专属转换主页面（完全兼容原生桌面端布局，对应截图 2 与截图 5）
 class DesktopConvertView extends StatefulWidget {
@@ -53,7 +54,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
   Future<void> _pickVideoFiles() async {
     try {
       final result = await FilePicker.pickFiles(
-        dialogTitle: 'pick_video'.tr,
+        dialogTitle: AppStrings.tr('pick_video'),
         type: FileType.custom,
         allowedExtensions: [
           'mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'wmv', 'm4v', '3gp', 'rmvb'
@@ -73,7 +74,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
       }
     } catch (e) {
       Logger.e('Error picking video file: $e');
-      Utils.showSnackbar('error'.tr, e.toString());
+      Utils.showSnackbar(AppStrings.tr('error'), e.toString());
     }
   }
 
@@ -113,7 +114,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 ),
                 onPressed: _pickVideoFiles,
                 child: Text(
-                  'add_video'.tr,
+                  AppStrings.tr('add_video'),
                   style: TextStyle(color: primaryColor, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -121,7 +122,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'convert_to'.tr,
+                    AppStrings.tr('convert_to'),
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.onSurface.withOpacity(0.8),
@@ -158,7 +159,7 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                       ),
                       onPressed: _pickVideoFiles,
                       child: Text(
-                        'pick_video'.tr,
+                        AppStrings.tr('pick_video'),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -273,13 +274,13 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                   ),
                   Text(
                     isFailed
-                        ? '${'convert_failed'.tr}: ${task.errorMessage ?? ""}'
+                        ? '${AppStrings.tr('convert_failed')}: ${task.errorMessage ?? ""}'
                         : (isCompleted
-                            ? 'convert_success'.tr
+                            ? AppStrings.tr('convert_success')
                             : (isConverting
                                 ? ((task.statusMessage?.isNotEmpty ?? false)
                                     ? task.statusMessage!
-                                    : 'converting'.tr)
+                                    : AppStrings.tr('converting'))
                                 : (task.sourceFilePath ?? ''))),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -333,8 +334,8 @@ class _DesktopConvertViewState extends State<DesktopConvertView>
                 iconSize: 24,
                 splashRadius: 22,
                 tooltip: isConverting
-                    ? 'cancel'.tr
-                    : (isFailed ? 'retry'.tr : (isCompleted ? 'completed'.tr : 'convert_now'.tr)),
+                    ? AppStrings.tr('cancel')
+                    : (isFailed ? AppStrings.tr('retry') : (isCompleted ? AppStrings.tr('completed') : AppStrings.tr('convert_now'))),
                 icon: isConverting
                     ? SizedBox(
                         width: 20,

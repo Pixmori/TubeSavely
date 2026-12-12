@@ -7,6 +7,7 @@ import 'package:tubesavely/app/utils/utils.dart';
 import 'package:tubesavely/app/widgets/ffmpeg_install_dialog.dart';
 import 'ffmpeg_installer_service.dart';
 import 'video_processing_service.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 跨平台桌面端（macOS, Windows, Linux）视频处理服务
 ///
@@ -79,7 +80,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffprobePath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffprobePath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         return null;
       }
     }
@@ -151,7 +152,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -289,7 +290,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -408,7 +409,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
       final installed = await promptInstallFFmpeg();
       if (!installed || _ffmpegPath == null) {
-        Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
         onFailure?.call(Exception('FFmpeg not installed'));
         return null;
       }
@@ -463,7 +464,7 @@ class DesktopVideoProcessingService implements VideoProcessingService {
     await _initialize();
 
     if (!_isFFmpegInstalled || _ffmpegPath == null) {
-      Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+      Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
       return null;
     }
 

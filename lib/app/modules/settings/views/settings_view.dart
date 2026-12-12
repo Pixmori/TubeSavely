@@ -6,6 +6,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../controllers/settings_controller.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 应用设置视图 (Studio Obsidian & Alabaster)
 class SettingsView extends GetView<SettingsController> {
@@ -15,7 +16,7 @@ class SettingsView extends GetView<SettingsController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: Text('settings_title'.tr)),
+      appBar: AppBar(title: Text(AppStrings.tr('settings_title'))),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -26,14 +27,14 @@ class SettingsView extends GetView<SettingsController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sectionTitle(context, 'settings_appearance_lang'.tr),
+              _sectionTitle(context, AppStrings.tr('settings_appearance_lang')),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => SwitchListTile.adaptive(
-                          title: Text('settings_dark_mode'.tr),
-                          subtitle: Text('settings_dark_mode_sub'.tr),
+                          title: Text(AppStrings.tr('settings_dark_mode')),
+                          subtitle: Text(AppStrings.tr('settings_dark_mode_sub')),
                           secondary: const Icon(Icons.dark_mode_outlined),
                           value: controller.isDarkMode.value,
                           activeTrackColor: AppColors.primary,
@@ -42,7 +43,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.language_rounded),
-                          title: Text('settings_app_lang'.tr),
+                          title: Text(AppStrings.tr('settings_app_lang')),
                           subtitle: Text(_languageLabel(
                             controller.currentLanguage.value,
                           )),
@@ -53,17 +54,17 @@ class SettingsView extends GetView<SettingsController> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _sectionTitle(context, 'settings_download_prefs'.tr),
+              _sectionTitle(context, AppStrings.tr('settings_download_prefs')),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => ListTile(
                           leading: const Icon(Icons.folder_outlined),
-                          title: Text('settings_download_dir'.tr),
+                          title: Text(AppStrings.tr('settings_download_dir')),
                           subtitle: Text(
                             controller.downloadPath.value.isEmpty
-                                ? 'settings_default_dir'.tr
+                                ? AppStrings.tr('settings_default_dir')
                                 : controller.downloadPath.value,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -74,7 +75,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.high_quality_outlined),
-                          title: Text('settings_default_quality'.tr),
+                          title: Text(AppStrings.tr('settings_default_quality')),
                           subtitle: Text('${controller.defaultVideoQuality.value}P'),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => _showQualitySheet(context),
@@ -82,7 +83,7 @@ class SettingsView extends GetView<SettingsController> {
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => ListTile(
                           leading: const Icon(Icons.video_file_outlined),
-                          title: Text('settings_default_format'.tr),
+                          title: Text(AppStrings.tr('settings_default_format')),
                           subtitle: Text(
                             controller.defaultVideoFormat.value.toUpperCase(),
                           ),
@@ -91,8 +92,8 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: Text('settings_wifi_only'.tr),
-                          subtitle: Text('settings_wifi_only_sub'.tr),
+                          title: Text(AppStrings.tr('settings_wifi_only')),
+                          subtitle: Text(AppStrings.tr('settings_wifi_only_sub')),
                           secondary: const Icon(Icons.wifi_rounded),
                           value: controller.wifiOnly.value,
                           activeTrackColor: AppColors.primary,
@@ -100,8 +101,8 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: Text('settings_auto_download'.tr),
-                          subtitle: Text('settings_auto_download_sub'.tr),
+                          title: Text(AppStrings.tr('settings_auto_download')),
+                          subtitle: Text(AppStrings.tr('settings_auto_download_sub')),
                           secondary: const Icon(Icons.bolt_rounded),
                           value: controller.autoDownload.value,
                           activeTrackColor: AppColors.primary,
@@ -109,7 +110,7 @@ class SettingsView extends GetView<SettingsController> {
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     Obx(() => SwitchListTile.adaptive(
-                          title: Text('settings_notifications'.tr),
+                          title: Text(AppStrings.tr('settings_notifications')),
                           secondary: const Icon(Icons.notifications_none_rounded),
                           value: controller.showNotification.value,
                           activeTrackColor: AppColors.primary,
@@ -119,16 +120,16 @@ class SettingsView extends GetView<SettingsController> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _sectionTitle(context, 'settings_storage_about'.tr),
+              _sectionTitle(context, AppStrings.tr('settings_storage_about')),
               StudioCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     Obx(() => ListTile(
                           leading: const Icon(Icons.cleaning_services_outlined),
-                          title: Text('settings_clear_cache'.tr),
+                          title: Text(AppStrings.tr('settings_clear_cache')),
                           subtitle: Text(
-                            'settings_cache_used'.trParams({
+                            AppStrings.tr('settings_cache_used', params: {
                               'size': controller.cacheSize.value,
                             }),
                             style: AppTextStyles.dataSmall.copyWith(
@@ -137,27 +138,27 @@ class SettingsView extends GetView<SettingsController> {
                           ),
                           trailing: TextButton(
                             onPressed: controller.clearCache,
-                            child: Text('settings_clear'.tr),
+                            child: Text(AppStrings.tr('settings_clear')),
                           ),
                         )),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.privacy_tip_outlined),
-                      title: Text('privacy_policy'.tr),
+                      title: Text(AppStrings.tr('privacy_policy')),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showPrivacyPolicy,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.description_outlined),
-                      title: Text('terms_of_service'.tr),
+                      title: Text(AppStrings.tr('terms_of_service')),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showTermsOfService,
                     ),
                     Divider(height: 1, indent: 54, color: context.appBorder),
                     ListTile(
                       leading: const Icon(Icons.info_outline_rounded),
-                      title: Text('settings_about_app'.tr),
+                      title: Text(AppStrings.tr('settings_about_app')),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: controller.showAboutApp,
                     ),

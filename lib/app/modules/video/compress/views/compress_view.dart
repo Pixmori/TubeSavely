@@ -65,7 +65,9 @@ class CompressView extends GetView<CompressController> {
                     : AppSpacing.desktopContentPadding,
                 vertical: AppSpacing.md,
               ),
-              child: isCompact ? _buildMobileLayout() : _buildDesktopLayout(),
+              child: isCompact
+                  ? _buildMobileLayout(context)
+                  : _buildDesktopLayout(context),
             );
           },
         ),
@@ -74,7 +76,7 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// PC 桌面端宽屏双栏布局
-  Widget _buildDesktopLayout() {
+  Widget _buildDesktopLayout(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -92,9 +94,9 @@ class CompressView extends GetView<CompressController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeaderActionBar(),
+              _buildHeaderActionBar(context),
               const SizedBox(height: AppSpacing.md),
-              Expanded(child: _buildTaskList()),
+              Expanded(child: _buildTaskList(context)),
             ],
           ),
         ),
@@ -103,18 +105,22 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 移动端单栏滚动布局
-  Widget _buildMobileLayout() {
+  Widget _buildMobileLayout(BuildContext context) {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeaderActionBar(),
+          _buildHeaderActionBar(context),
           const SizedBox(height: AppSpacing.md),
           const CompressSettingsPanel(),
           const SizedBox(height: AppSpacing.lg),
-          Text('任务队列', style: Get.theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+          Text('任务队列',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: AppSpacing.sm),
-          _buildTaskList(),
+          _buildTaskList(context),
           const SizedBox(height: AppSpacing.xxl),
         ],
       ),
@@ -122,8 +128,8 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 顶部操作卡片与添加视频入口
-  Widget _buildHeaderActionBar() {
-    final theme = Get.theme;
+  Widget _buildHeaderActionBar(BuildContext context) {
+    final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
@@ -209,13 +215,13 @@ class CompressView extends GetView<CompressController> {
   }
 
   /// 任务列表
-  Widget _buildTaskList() {
+  Widget _buildTaskList(BuildContext context) {
     return Obx(() {
       if (controller.tasks.isEmpty) {
-        return _buildEmptyState();
+        return _buildEmptyState(context);
       }
 
-      final isMobile = Get.context != null && MediaQuery.of(Get.context!).size.width < 850;
+      final isMobile = MediaQuery.of(context).size.width < 850;
 
       return ListView.separated(
         shrinkWrap: isMobile,
@@ -232,8 +238,8 @@ class CompressView extends GetView<CompressController> {
     });
   }
 
-  Widget _buildEmptyState() {
-    final theme = Get.theme;
+  Widget _buildEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 

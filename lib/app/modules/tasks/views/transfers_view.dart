@@ -9,6 +9,7 @@ import '../../history/views/history_view.dart';
 import '../../main/controllers/main_controller.dart';
 import '../controllers/tasks_controller.dart';
 import 'tasks_view.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 移动端统一传输中心视图 (进行中任务 + 已完成历史)
 class TransfersView extends StatefulWidget {
@@ -132,10 +133,10 @@ class _TransfersViewState extends State<TransfersView>
         tabs: [
           Obx(() {
             final count = _tasksController.activeTasksCount;
-            final label = 'transfers_in_progress'.tr;
+            final label = AppStrings.tr('transfers_in_progress');
             return Tab(text: count > 0 ? '$label ($count)' : label);
           }),
-          Tab(text: 'transfers_completed'.tr),
+          Tab(text: AppStrings.tr('transfers_completed')),
         ],
       ),
     );

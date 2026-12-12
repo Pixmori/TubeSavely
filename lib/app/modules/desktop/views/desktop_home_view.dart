@@ -10,6 +10,7 @@ import 'desktop_compress_view.dart';
 import 'desktop_convert_view.dart';
 import 'desktop_download_view.dart';
 import 'desktop_setting_dialog.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 enum DesktopTabType {
   download,
@@ -89,7 +90,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'app_name'.tr,
+                            AppStrings.tr('app_name'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -136,7 +137,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                   ),
                                   onTap: () => _switchTab(DesktopTabType.download),
                                   child: Tooltip(
-                                    message: 'download'.tr,
+                                    message: AppStrings.tr('download'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -159,7 +160,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                 InkWell(
                                   onTap: () => _switchTab(DesktopTabType.convert),
                                   child: Tooltip(
-                                    message: 'convert'.tr,
+                                    message: AppStrings.tr('convert'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -185,7 +186,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                   ),
                                   onTap: () => _switchTab(DesktopTabType.compress),
                                   child: Tooltip(
-                                    message: 'compress'.tr,
+                                    message: AppStrings.tr('compress'),
                                     child: Container(
                                       width: 62,
                                       height: 34,
@@ -224,8 +225,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
                           return Tooltip(
                             message: isLoggedIn
-                                ? (user?.username ?? user?.email ?? 'account_settings'.tr)
-                                : 'login'.tr,
+                                ? (user?.username ?? user?.email ?? AppStrings.tr('account_settings'))
+                                : AppStrings.tr('login'),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(20),
                               onTap: () => DesktopAuthDialog.show(context),
@@ -268,8 +269,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                     const SizedBox(width: 4),
                                     Text(
                                       isLoggedIn
-                                          ? (user?.username ?? 'user'.tr)
-                                          : 'login'.tr,
+                                          ? (user?.username ?? AppStrings.tr('user'))
+                                          : AppStrings.tr('login'),
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: isLoggedIn ? FontWeight.w600 : FontWeight.normal,
@@ -288,7 +289,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
-                          tooltip: 'general_settings'.tr,
+                          tooltip: AppStrings.tr('general_settings'),
                           icon: Icon(
                             Icons.settings,
                             color: theme.colorScheme.onSurface.withOpacity(0.55),
@@ -298,7 +299,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
-                          tooltip: 'about_us'.tr,
+                          tooltip: AppStrings.tr('about_us'),
                           icon: Icon(
                             Icons.info_outline,
                             color: theme.colorScheme.onSurface.withOpacity(0.55),

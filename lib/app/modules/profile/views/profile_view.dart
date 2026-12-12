@@ -8,6 +8,7 @@ import '../../../theme/app_text_styles.dart';
 import '../../../utils/dev_utils.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../controllers/profile_controller.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 个人中心视图 (Studio Obsidian & Alabaster)
 class ProfileView extends GetView<ProfileController> {
@@ -18,10 +19,10 @@ class ProfileView extends GetView<ProfileController> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('profile_title'.tr),
+        title: Text(AppStrings.tr('profile_title')),
         actions: [
           IconButton(
-            tooltip: 'settings_title'.tr,
+            tooltip: AppStrings.tr('settings_title'),
             icon: const Icon(Icons.settings_outlined, size: 21),
             onPressed: controller.goToSettings,
           ),
@@ -44,40 +45,40 @@ class ProfileView extends GetView<ProfileController> {
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenuGroup(
                   context,
-                  title: 'profile_media_records'.tr,
+                  title: AppStrings.tr('profile_media_records'),
                   items: [
                     _MenuItem(
                       icon: Icons.download_outlined,
-                      title: 'profile_download_queue'.tr,
-                      subtitle: 'profile_download_queue_sub'.tr,
+                      title: AppStrings.tr('profile_download_queue'),
+                      subtitle: AppStrings.tr('profile_download_queue_sub'),
                       color: AppColors.primary,
                       onTap: controller.goToTasks,
                     ),
                     _MenuItem(
                       icon: Icons.history_rounded,
-                      title: 'profile_history'.tr,
-                      subtitle: 'profile_history_sub'.tr,
+                      title: AppStrings.tr('profile_history'),
+                      subtitle: AppStrings.tr('profile_history_sub'),
                       color: AppColors.info,
                       onTap: controller.goToHistory,
                     ),
                     _MenuItem(
                       icon: Icons.bookmark_outline_rounded,
-                      title: 'profile_favorites'.tr,
-                      subtitle: 'profile_favorites_sub'.tr,
+                      title: AppStrings.tr('profile_favorites'),
+                      subtitle: AppStrings.tr('profile_favorites_sub'),
                       color: AppColors.warning,
                       onTap: controller.goToFavorites,
                     ),
                     _MenuItem(
                       icon: Icons.swap_horiz_rounded,
-                      title: 'home_format_convert'.tr,
-                      subtitle: 'profile_convert_sub'.tr,
+                      title: AppStrings.tr('home_format_convert'),
+                      subtitle: AppStrings.tr('profile_convert_sub'),
                       color: AppColors.success,
                       onTap: controller.goToConvert,
                     ),
                     _MenuItem(
                       icon: Icons.compress_rounded,
-                      title: 'home_video_compress'.tr,
-                      subtitle: 'profile_compress_sub'.tr,
+                      title: AppStrings.tr('home_video_compress'),
+                      subtitle: AppStrings.tr('profile_compress_sub'),
                       color: AppColors.info,
                       onTap: controller.goToCompress,
                     ),
@@ -86,34 +87,34 @@ class ProfileView extends GetView<ProfileController> {
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenuGroup(
                   context,
-                  title: 'profile_system_support'.tr,
+                  title: AppStrings.tr('profile_system_support'),
                   items: [
                     _MenuItem(
                       icon: Icons.tune_rounded,
-                      title: 'settings_title'.tr,
-                      subtitle: 'profile_settings_sub'.tr,
+                      title: AppStrings.tr('settings_title'),
+                      subtitle: AppStrings.tr('profile_settings_sub'),
                       color: context.appTextPrimary,
                       onTap: controller.goToSettings,
                     ),
                     _MenuItem(
                       icon: Icons.feedback_outlined,
-                      title: 'profile_feedback'.tr,
-                      subtitle: 'profile_feedback_sub'.tr,
+                      title: AppStrings.tr('profile_feedback'),
+                      subtitle: AppStrings.tr('profile_feedback_sub'),
                       color: AppColors.warning,
                       onTap: () => Get.toNamed(Routes.FEEDBACK),
                     ),
                     _MenuItem(
                       icon: Icons.info_outline_rounded,
-                      title: 'profile_more'.tr,
-                      subtitle: 'profile_more_sub'.tr,
+                      title: AppStrings.tr('profile_more'),
+                      subtitle: AppStrings.tr('profile_more_sub'),
                       color: AppColors.primary,
                       onTap: controller.goToMore,
                     ),
                     if (DevUtils.isDevMode)
                       _MenuItem(
                         icon: Icons.developer_mode_rounded,
-                        title: 'profile_developer'.tr,
-                        subtitle: 'profile_developer_sub'.tr,
+                        title: AppStrings.tr('profile_developer'),
+                        subtitle: AppStrings.tr('profile_developer_sub'),
                         color: AppColors.info,
                         onTap: controller.goToDeveloper,
                       ),
@@ -135,7 +136,7 @@ class ProfileView extends GetView<ProfileController> {
                         color: AppColors.error,
                       ),
                       label: Text(
-                        'logout'.tr,
+                        AppStrings.tr('logout'),
                         style: const TextStyle(
                           color: AppColors.error,
                           fontWeight: FontWeight.w600,
@@ -190,7 +191,7 @@ class ProfileView extends GetView<ProfileController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'profile_login_title'.tr,
+                      AppStrings.tr('profile_login_title'),
                       style: AppTextStyles.titleSmall.copyWith(
                         color: context.appTextPrimary,
                         fontWeight: FontWeight.w700,
@@ -198,7 +199,7 @@ class ProfileView extends GetView<ProfileController> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'profile_login_sub'.tr,
+                      AppStrings.tr('profile_login_sub'),
                       style: AppTextStyles.bodySmall.copyWith(
                         color: context.appTextSecondary,
                       ),
@@ -215,7 +216,7 @@ class ProfileView extends GetView<ProfileController> {
                     vertical: 10,
                   ),
                 ),
-                child: Text('login'.tr),
+                child: Text(AppStrings.tr('login')),
               ),
             ],
           ),
@@ -267,7 +268,7 @@ class ProfileView extends GetView<ProfileController> {
                       ),
                       const SizedBox(width: 8),
                       StudioStatusBadge(
-                        label: 'profile_open_source_free'.tr,
+                        label: AppStrings.tr('profile_open_source_free'),
                         color: AppColors.success,
                       ),
                     ],

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide ScreenType;
+import '../../core/providers/app_provider_container.dart';
+import '../../core/theme/theme_provider.dart';
 import '../../services/theme_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -454,7 +456,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         if (Get.isRegistered<ThemeService>()) {
           Get.find<ThemeService>().switchTheme();
         } else {
-          Get.changeThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+          appProviderContainer
+              .read(themeModeProvider.notifier)
+              .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
         }
       },
     );

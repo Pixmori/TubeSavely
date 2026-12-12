@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/navigation/app_navigator.dart';
 import '../core/platform/app_platform.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class Utils {
   Utils._();
@@ -25,7 +26,7 @@ class Utils {
     final resolvedType = type ??
         (isError
             ? ToastificationType.error
-            : (title == 'tips'.tr || title == '提示'
+            : (title == AppStrings.tr('tips') || title == '提示'
                 ? ToastificationType.info
                 : ToastificationType.success));
 

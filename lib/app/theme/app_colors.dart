@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+
+import '../core/providers/app_provider_container.dart';
+import '../core/theme/theme_provider.dart';
 
 /// 应用语义化设计色彩系统 (Design Tokens)
 /// 遵循 UI/UX Pro Max 规范：Modern Precision Slate 风格
@@ -104,58 +106,91 @@ class AppColors {
     colors: [Color(0x22F32B2B), Colors.transparent],
   );
 
+  static bool get _isDark => appProviderContainer.read(isDarkModeProvider);
+
   // ==================== 动态主题色彩获取 (Getters) ====================
-  static Color get background =>
-      Get.isDarkMode ? _darkBackground : _lightBackground;
-  static Color get surface => Get.isDarkMode ? _darkSurface : _lightSurface;
+  static Color get background => _isDark ? _darkBackground : _lightBackground;
+  static Color get surface => _isDark ? _darkSurface : _lightSurface;
   static Color get surfaceContainerLow =>
-      Get.isDarkMode ? _darkSurfaceContainerLow : _lightSurfaceContainerLow;
+      _isDark ? _darkSurfaceContainerLow : _lightSurfaceContainerLow;
   static Color get surfaceContainer =>
-      Get.isDarkMode ? _darkSurfaceContainer : _lightSurfaceContainer;
+      _isDark ? _darkSurfaceContainer : _lightSurfaceContainer;
   static Color get surfaceContainerHigh =>
-      Get.isDarkMode ? _darkSurfaceContainerHigh : _lightSurfaceContainerHigh;
+      _isDark ? _darkSurfaceContainerHigh : _lightSurfaceContainerHigh;
   static Color get surfaceVariant =>
-      Get.isDarkMode ? _darkSurfaceVariant : _lightSurfaceVariant;
+      _isDark ? _darkSurfaceVariant : _lightSurfaceVariant;
 
   static Color get primaryContainer =>
-      Get.isDarkMode ? darkPrimaryContainer : lightPrimaryContainer;
+      _isDark ? darkPrimaryContainer : lightPrimaryContainer;
   static Color get onPrimaryContainer =>
-      Get.isDarkMode ? darkOnPrimaryContainer : lightOnPrimaryContainer;
+      _isDark ? darkOnPrimaryContainer : lightOnPrimaryContainer;
 
-  static Color get onPrimary =>
-      Get.isDarkMode ? _darkOnPrimary : _lightOnPrimary;
+  static Color get onPrimary => _isDark ? _darkOnPrimary : _lightOnPrimary;
   static Color get onBackground =>
-      Get.isDarkMode ? _darkOnBackground : _lightOnBackground;
-  static Color get onSurface =>
-      Get.isDarkMode ? _darkOnSurface : _lightOnSurface;
+      _isDark ? _darkOnBackground : _lightOnBackground;
+  static Color get onSurface => _isDark ? _darkOnSurface : _lightOnSurface;
   static Color get onSurfaceVariant =>
-      Get.isDarkMode ? _darkOnSurfaceVariant : _lightOnSurfaceVariant;
+      _isDark ? _darkOnSurfaceVariant : _lightOnSurfaceVariant;
 
   static Color get textPrimary =>
-      Get.isDarkMode ? _darkTextPrimary : _lightTextPrimary;
+      _isDark ? _darkTextPrimary : _lightTextPrimary;
   static Color get textSecondary =>
-      Get.isDarkMode ? _darkTextSecondary : _lightTextSecondary;
+      _isDark ? _darkTextSecondary : _lightTextSecondary;
   static Color get textTertiary =>
-      Get.isDarkMode ? _darkTextTertiary : _lightTextTertiary;
+      _isDark ? _darkTextTertiary : _lightTextTertiary;
 
-  static Color get border => Get.isDarkMode ? _darkBorder : _lightBorder;
+  static Color get border => _isDark ? _darkBorder : _lightBorder;
   static Color get borderSubtle =>
-      Get.isDarkMode ? _darkBorderSubtle : _lightBorderSubtle;
-  static Color get divider => Get.isDarkMode ? _darkDivider : _lightDivider;
+      _isDark ? _darkBorderSubtle : _lightBorderSubtle;
+  static Color get divider => _isDark ? _darkDivider : _lightDivider;
 }
 
-/// BuildContext 快捷扩展，优先从本地 Theme 读取（性能与自适应度优于 Get.isDarkMode）
+/// BuildContext 快捷扩展，优先从本地 Theme 读取（性能与自适应度优于全局状态）
 extension BuildContextAppColorsExtension on BuildContext {
   bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
   ColorScheme get colorScheme => Theme.of(this).colorScheme;
 
   Color get appPrimary => colorScheme.primary;
-  Color get appBackground => colorScheme.surface;
-  Color get appSurface => colorScheme.surface;
+  Color get appBackground =>
+      isDarkMode ? AppColors._darkBackground : AppColors._lightBackground;
+  Color get appSurface =>
+      isDarkMode ? AppColors._darkSurface : AppColors._lightSurface;
+  Color get appSurfaceContainerLow => isDarkMode
+      ? AppColors._darkSurfaceContainerLow
+      : AppColors._lightSurfaceContainerLow;
+  Color get appSurfaceContainer => isDarkMode
+      ? AppColors._darkSurfaceContainer
+      : AppColors._lightSurfaceContainer;
+  Color get appSurfaceContainerHigh => isDarkMode
+      ? AppColors._darkSurfaceContainerHigh
+      : AppColors._lightSurfaceContainerHigh;
+  Color get appSurfaceVariant => isDarkMode
+      ? AppColors._darkSurfaceVariant
+      : AppColors._lightSurfaceVariant;
+  Color get appPrimaryContainer =>
+      isDarkMode ? AppColors.darkPrimaryContainer : AppColors.lightPrimaryContainer;
+  Color get appOnPrimaryContainer => isDarkMode
+      ? AppColors.darkOnPrimaryContainer
+      : AppColors.lightOnPrimaryContainer;
+  Color get appOnPrimary =>
+      isDarkMode ? AppColors._darkOnPrimary : AppColors._lightOnPrimary;
+  Color get appOnBackground =>
+      isDarkMode ? AppColors._darkOnBackground : AppColors._lightOnBackground;
+  Color get appOnSurface =>
+      isDarkMode ? AppColors._darkOnSurface : AppColors._lightOnSurface;
+  Color get appOnSurfaceVariant => isDarkMode
+      ? AppColors._darkOnSurfaceVariant
+      : AppColors._lightOnSurfaceVariant;
   Color get appTextPrimary =>
       isDarkMode ? AppColors._darkTextPrimary : AppColors._lightTextPrimary;
   Color get appTextSecondary =>
       isDarkMode ? AppColors._darkTextSecondary : AppColors._lightTextSecondary;
+  Color get appTextTertiary =>
+      isDarkMode ? AppColors._darkTextTertiary : AppColors._lightTextTertiary;
   Color get appBorder =>
       isDarkMode ? AppColors._darkBorder : AppColors._lightBorder;
+  Color get appBorderSubtle =>
+      isDarkMode ? AppColors._darkBorderSubtle : AppColors._lightBorderSubtle;
+  Color get appDivider =>
+      isDarkMode ? AppColors._darkDivider : AppColors._lightDivider;
 }

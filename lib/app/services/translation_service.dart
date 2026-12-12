@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../core/i18n/locale_provider.dart';
+import '../core/providers/app_provider_container.dart';
 import '../data/providers/storage_provider.dart';
 
 class TranslationService extends GetxService {
@@ -37,7 +39,7 @@ class TranslationService extends GetxService {
 
   /// 更新语言
   void updateLocale(Locale locale) {
-    Get.updateLocale(locale);
+    appProviderContainer.read(localeProvider.notifier).setLocale(locale);
     _saveLocale(locale);
   }
 

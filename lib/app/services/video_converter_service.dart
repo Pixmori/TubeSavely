@@ -10,6 +10,7 @@ import 'video_processing/desktop_video_processing_service.dart';
 import 'video_processing/ffmpeg_installer_service.dart';
 import 'video_processing/video_processing_service.dart';
 import 'video_processing/video_processing_factory.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 视频转换任务状态
 enum ConversionStatus {
@@ -195,7 +196,7 @@ class VideoConverterService extends GetxService {
         if (_videoProcessingService is DesktopVideoProcessingService) {
           final installed = await (_videoProcessingService as DesktopVideoProcessingService).promptInstallFFmpeg();
           if (!installed) {
-            Utils.showSnackbar('tips'.tr, 'ffmpeg_not_found'.tr);
+            Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('ffmpeg_not_found'));
             return null;
           }
         }
@@ -230,7 +231,7 @@ class VideoConverterService extends GetxService {
       return task;
     } catch (e) {
       Logger.e('Error creating conversion task: $e');
-      Utils.showSnackbar('convert_failed'.tr, e.toString(), isError: true);
+      Utils.showSnackbar(AppStrings.tr('convert_failed'), e.toString(), isError: true);
       return null;
     }
   }
@@ -542,7 +543,7 @@ class VideoConverterService extends GetxService {
             // 更新任务进度
             final progressTask = updatedTask.copyWith(
               progress: clampedProgress,
-              statusMessage: 'convert_converting_status'.trParams({'progress': progressPct}),
+              statusMessage: AppStrings.tr('convert_converting_status', params: {'progress': progressPct}),
               updatedAt: now,
             );
 
@@ -570,7 +571,7 @@ class VideoConverterService extends GetxService {
           await _updateTask(failedTask);
 
           Logger.e('Video conversion error: ${error.toString()}');
-          Utils.showSnackbar('convert_failed'.tr, 'Error: ${error.toString()}', isError: true);
+          Utils.showSnackbar(AppStrings.tr('convert_failed'), 'Error: ${error.toString()}', isError: true);
 
           // 处理下一个任务
           isConverting.value = false;
@@ -623,7 +624,7 @@ class VideoConverterService extends GetxService {
           await _updateTask(failedTask);
 
           Logger.e('Output file does not exist or is empty: $outputPath');
-          Utils.showSnackbar('convert_failed'.tr, 'convert_output_empty'.tr, isError: true);
+          Utils.showSnackbar(AppStrings.tr('convert_failed'), AppStrings.tr('convert_output_empty'), isError: true);
         }
       } else {
         // 转换失败
@@ -636,7 +637,7 @@ class VideoConverterService extends GetxService {
         await _updateTask(failedTask);
 
         Logger.e('Conversion failed with null output path');
-        Utils.showSnackbar('convert_failed'.tr, 'convert_failed'.tr, isError: true);
+        Utils.showSnackbar(AppStrings.tr('convert_failed'), AppStrings.tr('convert_failed'), isError: true);
       }
 
       // 处理下一个任务
@@ -648,15 +649,15 @@ class VideoConverterService extends GetxService {
       Logger.e('Error converting video: $e');
 
       // 提供更友好的多语言错误信息
-      String userFriendlyError = 'convert_failed'.tr;
+      String userFriendlyError = AppStrings.tr('convert_failed');
       if (e.toString().contains('Source file does not exist')) {
-        userFriendlyError = 'convert_source_not_found'.tr;
+        userFriendlyError = AppStrings.tr('convert_source_not_found');
       } else if (e.toString().contains('Source file is empty')) {
-        userFriendlyError = 'convert_source_empty'.tr;
+        userFriendlyError = AppStrings.tr('convert_source_empty');
       } else if (e.toString().contains('Source file is not readable')) {
-        userFriendlyError = 'convert_source_unreadable'.tr;
+        userFriendlyError = AppStrings.tr('convert_source_unreadable');
       } else if (e.toString().contains('Target directory is not writable')) {
-        userFriendlyError = 'convert_target_unwritable'.tr;
+        userFriendlyError = AppStrings.tr('convert_target_unwritable');
       }
 
       // 更新任务状态为失败
@@ -669,7 +670,7 @@ class VideoConverterService extends GetxService {
       await _updateTask(failedTask);
 
       // 通知用户转换失败
-      Utils.showSnackbar('convert_failed'.tr, userFriendlyError, isError: true);
+      Utils.showSnackbar(AppStrings.tr('convert_failed'), userFriendlyError, isError: true);
 
       // 处理下一个任务
       isConverting.value = false;

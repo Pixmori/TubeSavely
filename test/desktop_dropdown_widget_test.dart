@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:tubesavely/app/core/i18n/locale_provider.dart';
+import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/data/models/video_compress_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/modules/desktop/views/desktop_compress_view.dart';
@@ -86,6 +89,9 @@ void main() {
   setUp(() {
     Get.testMode = true;
     Get.reset();
+    appProviderContainer
+        .read(localeProvider.notifier)
+        .setLocale(const Locale('zh', 'CN'));
   });
 
   tearDown(() {
@@ -101,11 +107,14 @@ void main() {
     Get.put<TranslationService>(translation);
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslations(),
-        locale: const Locale('zh', 'CN'),
-        home: const Scaffold(
-          body: SingleChildScrollView(child: DesktopSettingDialog()),
+      UncontrolledProviderScope(
+        container: appProviderContainer,
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh', 'CN'),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: DesktopSettingDialog()),
+          ),
         ),
       ),
     );
@@ -139,10 +148,13 @@ void main() {
     Get.put<VideoConverterService>(_FakeVideoConverterService());
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslations(),
-        locale: const Locale('zh', 'CN'),
-        home: const Scaffold(body: DesktopConvertView()),
+      UncontrolledProviderScope(
+        container: appProviderContainer,
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh', 'CN'),
+          home: const Scaffold(body: DesktopConvertView()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -161,10 +173,13 @@ void main() {
     final controller = Get.put<CompressController>(CompressController());
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslations(),
-        locale: const Locale('zh', 'CN'),
-        home: const Scaffold(body: DesktopCompressView()),
+      UncontrolledProviderScope(
+        container: appProviderContainer,
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh', 'CN'),
+          home: const Scaffold(body: DesktopCompressView()),
+        ),
       ),
     );
     await tester.pumpAndSettle();

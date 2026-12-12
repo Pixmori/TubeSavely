@@ -14,6 +14,7 @@ import '../../../widgets/adaptive/responsive_layout.dart';
 import '../../../widgets/skeleton/skeleton_loading.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../controllers/home_controller.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 首页视图 (Studio Obsidian & Alabaster 极简媒体工作室风)
 class HomeView extends GetView<HomeController> {
@@ -129,7 +130,7 @@ class HomeView extends GetView<HomeController> {
               ),
             ),
             Text(
-              'home_subtitle'.tr,
+              AppStrings.tr('home_subtitle'),
               style: AppTextStyles.labelSmall.copyWith(
                 color: context.appTextSecondary,
               ),
@@ -169,7 +170,7 @@ class HomeView extends GetView<HomeController> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isLoggedIn ? (user?.username ?? 'user'.tr) : 'home_not_logged_in'.tr,
+                    isLoggedIn ? (user?.username ?? AppStrings.tr('user')) : AppStrings.tr('home_not_logged_in'),
                     style: AppTextStyles.labelSmall.copyWith(
                       color: context.appTextPrimary,
                       fontWeight: FontWeight.w600,
@@ -197,7 +198,7 @@ class HomeView extends GetView<HomeController> {
           Row(
             children: [
               Text(
-                'home_paste_title'.tr,
+                AppStrings.tr('home_paste_title'),
                 style: AppTextStyles.titleSmall.copyWith(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.w600,
@@ -207,7 +208,7 @@ class HomeView extends GetView<HomeController> {
               TextButton.icon(
                 onPressed: controller.pasteAndParse,
                 icon: const Icon(Icons.content_paste_go_rounded, size: 15),
-                label: Text('home_paste_btn'.tr, style: const TextStyle(fontSize: 12)),
+                label: Text(AppStrings.tr('home_paste_btn'), style: const TextStyle(fontSize: 12)),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -476,7 +477,7 @@ class HomeView extends GetView<HomeController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'home_media_tools'.tr,
+          AppStrings.tr('home_media_tools'),
           style: AppTextStyles.titleSmall.copyWith(
             color: context.appTextPrimary,
             fontWeight: FontWeight.w700,
@@ -489,7 +490,7 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.swap_horiz_rounded,
-                title: 'home_format_convert'.tr,
+                title: AppStrings.tr('home_format_convert'),
                 subtitle: 'MP4 · MKV · MP3',
                 color: AppColors.info,
                 onTap: () => Get.toNamed(Routes.CONVERT),
@@ -500,8 +501,8 @@ class HomeView extends GetView<HomeController> {
               child: _buildToolCard(
                 context: context,
                 icon: Icons.compress_rounded,
-                title: 'home_video_compress'.tr,
-                subtitle: 'home_video_compress_sub'.tr,
+                title: AppStrings.tr('home_video_compress'),
+                subtitle: AppStrings.tr('home_video_compress_sub'),
                 color: AppColors.success,
                 onTap: () => Get.toNamed(Routes.COMPRESS),
               ),

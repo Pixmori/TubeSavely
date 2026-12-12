@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
+import '../core/i18n/locale_provider.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/theme/theme_provider.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
 import '../data/providers/api_provider.dart';
@@ -72,11 +75,15 @@ Future<void> initAsyncServices() async {
         await Get.find<StorageProvider>().init();
         await ThemeService.to.init();
         if (ThemeService.to.themeMode.value != ThemeMode.system) {
-          Get.changeThemeMode(ThemeService.to.themeMode.value);
+          appProviderContainer
+              .read(themeModeProvider.notifier)
+              .setThemeMode(ThemeService.to.themeMode.value);
         }
         final savedLocale = Get.find<TranslationService>().locale;
         if (savedLocale != null) {
-          Get.updateLocale(savedLocale);
+          appProviderContainer
+              .read(localeProvider.notifier)
+              .setLocale(savedLocale);
         }
       }(),
     ]);

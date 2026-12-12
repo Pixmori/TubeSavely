@@ -15,6 +15,7 @@ import '../../../services/media_download_request.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/system_proxy.dart';
 import '../../../utils/utils.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class DesktopDownloadItem {
   final VideoModel video;
@@ -106,7 +107,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       final text = clipboardData?.text?.trim() ?? '';
 
       if (text.isEmpty) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_empty'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_empty'));
         return;
       }
 
@@ -116,12 +117,12 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       if (match != null) {
         url = match.group(0)!;
       } else if (!text.startsWith('http://') && !text.startsWith('https://')) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_invalid'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_invalid'));
         return;
       }
 
       if (_items.any((item) => item.video.url == url)) {
-        Utils.showSnackbar('tips'.tr, 'toast_link_exists'.tr);
+        Utils.showSnackbar(AppStrings.tr('tips'), AppStrings.tr('toast_link_exists'));
         return;
       }
 
@@ -166,8 +167,8 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       }
     } catch (e) {
       Logger.e('Error parsing link: $e');
-      final msg = e is StateError ? e.message.toString() : 'toast_link_invalid'.tr;
-      Utils.showSnackbar('error'.tr, msg, isError: true);
+      final msg = e is StateError ? e.message.toString() : AppStrings.tr('toast_link_invalid');
+      Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -273,7 +274,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
         setState(() {
           item.isDownloading = false;
           item.progress = 1.0;
-          item.statusText = 'status_complete'.tr;
+          item.statusText = AppStrings.tr('status_complete');
           item.localPath = targetPath;
         });
       }
@@ -325,7 +326,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
     setState(() {
       item.isDownloading = true;
       item.progress = 0.0;
-      item.statusText = 'downloading'.tr;
+      item.statusText = AppStrings.tr('downloading');
       item.localPath = targetPath;
     });
 
@@ -375,7 +376,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
           setState(() {
             item.isDownloading = false;
             item.progress = 1.0;
-            item.statusText = 'status_complete'.tr;
+            item.statusText = AppStrings.tr('status_complete');
             item.localPath = targetPath;
           });
         }
@@ -394,11 +395,11 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       if (mounted) {
         setState(() {
           item.isDownloading = false;
-          item.statusText = 'status_failed'.tr;
+          item.statusText = AppStrings.tr('status_failed');
         });
       }
       final msg = e is StateError ? e.message.toString() : '视频下载失败，请稍后重试。';
-      Utils.showSnackbar('error'.tr, msg, isError: true);
+      Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
     }
   }
 
@@ -446,7 +447,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
       if (mounted) {
         setState(() {
           item.isDownloading = false;
-          item.statusText = 'status_complete'.tr;
+          item.statusText = AppStrings.tr('status_complete');
         });
       }
     }
@@ -515,7 +516,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                             strokeWidth: 2, color: primaryColor),
                       )
                     : Text(
-                        'parse_link'.tr,
+                        AppStrings.tr('parse_link'),
                         style: TextStyle(
                             color: primaryColor,
                             fontSize: 13,
@@ -532,7 +533,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
                 ),
                 onPressed: _downloadAll,
                 child: Text(
-                  'download_now'.tr,
+                  AppStrings.tr('download_now'),
                   style: TextStyle(
                       color: primaryColor,
                       fontSize: 13,
@@ -555,7 +556,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
               child: _items.isEmpty
                   ? Center(
                       child: Text(
-                        'download_tips'.tr,
+                        AppStrings.tr('download_tips'),
                         style: TextStyle(
                           fontSize: 13,
                           color: theme.colorScheme.onSurface.withOpacity(0.4),
@@ -791,7 +792,7 @@ class _DesktopDownloadViewState extends State<DesktopDownloadView>
               IconButton(
                 iconSize: 24,
                 splashRadius: 22,
-                tooltip: item.isDownloading ? 'downloading'.tr : 'download'.tr,
+                tooltip: item.isDownloading ? AppStrings.tr('downloading') : AppStrings.tr('download'),
                 icon: Icon(
                   item.isDownloading
                       ? Icons.hourglass_top

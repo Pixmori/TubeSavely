@@ -9,6 +9,7 @@ import '../../../theme/app_text_styles.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/studio_widgets.dart';
 import '../controllers/favorites_controller.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 class FavoritesView extends GetView<FavoritesController> {
   const FavoritesView({super.key});
@@ -17,15 +18,15 @@ class FavoritesView extends GetView<FavoritesController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: Text('profile_favorites'.tr)),
+      appBar: AppBar(title: Text(AppStrings.tr('profile_favorites'))),
       body: SafeArea(
         top: false,
         child: Obx(() {
           if (controller.favorites.isEmpty) {
             return EmptyState(
               icon: Icons.bookmark_border_rounded,
-              title: 'favorites_empty_title'.tr,
-              subtitle: 'favorites_empty_msg'.tr,
+              title: AppStrings.tr('favorites_empty_title'),
+              subtitle: AppStrings.tr('favorites_empty_msg'),
             );
           }
 
