@@ -1,17 +1,107 @@
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get/get.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/video_converter_service.dart';
+import '../../utils/constants.dart';
+import '../../utils/logger.dart';
 import '../models/download_task_model.dart';
 import '../models/user_model.dart';
 import '../models/video_model.dart';
-import '../../utils/constants.dart';
-import '../../services/video_converter_service.dart';
 
 class StorageProvider extends GetxService {
-  final _box = GetStorage();
+  static const String _favoritesKey = 'favorite_videos';
+  static const String _legacyMigratedKey = 'legacy_gs_migrated_v1';
+
+  SharedPreferences? _prefs;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  Future<void>? _initFuture;
+
+  /// 初始化并预加载 SharedPreferences 实例（可安全重复调用）。
+  Future<void> init({SharedPreferences? prefs}) async {
+    if (prefs != null) {
+      _prefs = prefs;
+      return;
+    }
+    if (_prefs != null) return;
+    _initFuture ??= () async {
+      _prefs = await SharedPreferences.getInstance();
+    }();
+    await _initFuture;
+  }
+
+  Future<SharedPreferences> _ensurePrefs() async {
+    if (_prefs != null) return _prefs!;
+    await init();
+    return _prefs!;
+  }
+
+  /// 一次性迁移旧版 GetStorage.gs 数据到 SharedPreferences。
+  ///
+  /// 仅在未迁移过且关键业务键为空时尝试读取旧文件，避免重复触发桌面端目录权限提示。
+  Future<void> migrateLegacyGetStorageIfNeeded({String? legacyFilePath}) async {
+    try {
+      final prefs = await _ensurePrefs();
+      if (prefs.getBool(_legacyMigratedKey) == true) return;
+
+      final hasExistingData = prefs.containsKey(Constants.STORAGE_SETTINGS) ||
+          prefs.containsKey(Constants.STORAGE_DOWNLOAD_HISTORY) ||
+          prefs.containsKey(Constants.STORAGE_USER_INFO) ||
+          prefs.containsKey(Constants.STORAGE_THEME_KEY) ||
+          prefs.containsKey('locale');
+      if (hasExistingData) {
+        await prefs.setBool(_legacyMigratedKey, true);
+        return;
+      }
+
+      File? legacyFile;
+      if (legacyFilePath != null && legacyFilePath.isNotEmpty) {
+        legacyFile = File(legacyFilePath);
+      } else {
+        final docsDir = await getApplicationDocumentsDirectory();
+        legacyFile = File('${docsDir.path}/GetStorage.gs');
+      }
+
+      if (!await legacyFile.exists()) {
+        await prefs.setBool(_legacyMigratedKey, true);
+        return;
+      }
+
+      final rawContent = await legacyFile.readAsString();
+      if (rawContent.trim().isEmpty) {
+        await prefs.setBool(_legacyMigratedKey, true);
+        return;
+      }
+
+      final decoded = jsonDecode(rawContent);
+      if (decoded is Map<String, dynamic>) {
+        for (final entry in decoded.entries) {
+          if (entry.key == Constants.STORAGE_USER_TOKEN &&
+              entry.value is String &&
+              (entry.value as String).isNotEmpty) {
+            final existingToken =
+                await _secureStorage.read(key: Constants.STORAGE_USER_TOKEN);
+            if (existingToken == null || existingToken.isEmpty) {
+              await _secureStorage.write(
+                key: Constants.STORAGE_USER_TOKEN,
+                value: entry.value as String,
+              );
+            }
+            continue;
+          }
+          await saveData(entry.key, entry.value);
+        }
+      }
+      await prefs.setBool(_legacyMigratedKey, true);
+    } catch (e) {
+      Logger.w('Legacy GetStorage migration skipped: $e');
+    }
+  }
 
   // 用户相关。认证令牌只保存在平台安全存储中。
   Future<void> saveUserToken(String token) async {
@@ -19,8 +109,8 @@ class StorageProvider extends GetxService {
       key: Constants.STORAGE_USER_TOKEN,
       value: token,
     );
-    // 清理旧版本遗留的明文 GetStorage token。
-    await _box.remove(Constants.STORAGE_USER_TOKEN);
+    final prefs = await _ensurePrefs();
+    await prefs.remove(Constants.STORAGE_USER_TOKEN);
   }
 
   Future<String?> getUserToken() async {
@@ -30,8 +120,8 @@ class StorageProvider extends GetxService {
       return secureToken;
     }
 
-    // 一次性迁移旧版本保存在 GetStorage 中的 token。
-    final legacyToken = _box.read<String>(Constants.STORAGE_USER_TOKEN);
+    final prefs = await _ensurePrefs();
+    final legacyToken = prefs.getString(Constants.STORAGE_USER_TOKEN);
     if (legacyToken != null && legacyToken.isNotEmpty) {
       await saveUserToken(legacyToken);
       return legacyToken;
@@ -41,15 +131,17 @@ class StorageProvider extends GetxService {
 
   Future<void> clearUserToken() async {
     await _secureStorage.delete(key: Constants.STORAGE_USER_TOKEN);
-    await _box.remove(Constants.STORAGE_USER_TOKEN);
+    final prefs = await _ensurePrefs();
+    await prefs.remove(Constants.STORAGE_USER_TOKEN);
   }
 
   Future<void> saveUserInfo(UserModel user) async {
-    await _box.write(Constants.STORAGE_USER_INFO, jsonEncode(user.toJson()));
+    final prefs = await _ensurePrefs();
+    await prefs.setString(Constants.STORAGE_USER_INFO, jsonEncode(user.toJson()));
   }
 
   UserModel? getUserInfo() {
-    final userJson = _box.read<String>(Constants.STORAGE_USER_INFO);
+    final userJson = _prefs?.getString(Constants.STORAGE_USER_INFO);
     if (userJson == null) return null;
     try {
       return UserModel.fromJson(jsonDecode(userJson));
@@ -60,19 +152,23 @@ class StorageProvider extends GetxService {
 
   Future<void> clearUserData() async {
     await clearUserToken();
-    await _box.remove(Constants.STORAGE_USER_INFO);
+    final prefs = await _ensurePrefs();
+    await prefs.remove(Constants.STORAGE_USER_INFO);
   }
 
   // 下载历史
   Future<void> saveDownloadHistory(List<VideoModel> videos) async {
+    final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         videos.map((video) => video.toJson()).toList();
-    await _box.write(Constants.STORAGE_DOWNLOAD_HISTORY, jsonEncode(jsonList));
+    await prefs.setString(
+      Constants.STORAGE_DOWNLOAD_HISTORY,
+      jsonEncode(jsonList),
+    );
   }
 
   Future<void> addToDownloadHistory(VideoModel video) async {
     final List<VideoModel> history = getDownloadHistory();
-    // 检查是否已存在相同URL的视频
     if (!history.any((v) => v.url == video.url)) {
       history.add(video);
       await saveDownloadHistory(history);
@@ -80,7 +176,7 @@ class StorageProvider extends GetxService {
   }
 
   List<VideoModel> getDownloadHistory() {
-    final historyJson = _box.read<String>(Constants.STORAGE_DOWNLOAD_HISTORY);
+    final historyJson = _prefs?.getString(Constants.STORAGE_DOWNLOAD_HISTORY);
     if (historyJson == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(historyJson);
@@ -91,14 +187,19 @@ class StorageProvider extends GetxService {
   }
 
   Future<void> clearDownloadHistory() async {
-    await _box.remove(Constants.STORAGE_DOWNLOAD_HISTORY);
+    final prefs = await _ensurePrefs();
+    await prefs.remove(Constants.STORAGE_DOWNLOAD_HISTORY);
   }
 
   // 下载任务
   Future<void> saveDownloadTasks(List<DownloadTaskModel> tasks) async {
+    final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         tasks.map((task) => task.toJson()).toList();
-    await _box.write(Constants.STORAGE_DOWNLOAD_TASKS, jsonEncode(jsonList));
+    await prefs.setString(
+      Constants.STORAGE_DOWNLOAD_TASKS,
+      jsonEncode(jsonList),
+    );
   }
 
   Future<void> addDownloadTask(DownloadTaskModel task) async {
@@ -123,7 +224,7 @@ class StorageProvider extends GetxService {
   }
 
   List<DownloadTaskModel> getDownloadTasks() {
-    final tasksJson = _box.read<String>(Constants.STORAGE_DOWNLOAD_TASKS);
+    final tasksJson = _prefs?.getString(Constants.STORAGE_DOWNLOAD_TASKS);
     if (tasksJson == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(tasksJson);
@@ -135,12 +236,15 @@ class StorageProvider extends GetxService {
 
   // 主题设置
   Future<void> saveThemeMode(ThemeMode mode) async {
-    await _box.write(Constants.STORAGE_THEME_KEY, mode.index);
+    final prefs = await _ensurePrefs();
+    await prefs.setInt(Constants.STORAGE_THEME_KEY, mode.index);
   }
 
   ThemeMode? getThemeMode() {
-    final index = _box.read<int>(Constants.STORAGE_THEME_KEY);
-    if (index == null) return null;
+    final index = _prefs?.getInt(Constants.STORAGE_THEME_KEY);
+    if (index == null || index < 0 || index >= ThemeMode.values.length) {
+      return null;
+    }
     return ThemeMode.values[index];
   }
 
@@ -202,8 +306,9 @@ class StorageProvider extends GetxService {
     if (video.qualities.isEmpty) return fallback;
     final target = getDefaultVideoQuality();
     final exact = video.qualities.firstWhereOrNull((q) {
-      final minDim =
-          (q.width > 0 && q.height > 0 && q.width < q.height) ? q.width : q.height;
+      final minDim = (q.width > 0 && q.height > 0 && q.width < q.height)
+          ? q.width
+          : q.height;
       return minDim == target ||
           q.label.toLowerCase() == '${target}p' ||
           (target == 2160 && q.label.toUpperCase() == '4K') ||
@@ -215,8 +320,9 @@ class StorageProvider extends GetxService {
     VideoQuality? bestUnder;
     int bestDim = -1;
     for (final q in video.qualities) {
-      final dim =
-          (q.width > 0 && q.height > 0 && q.width < q.height) ? q.width : q.height;
+      final dim = (q.width > 0 && q.height > 0 && q.width < q.height)
+          ? q.width
+          : q.height;
       if (dim > 0 && dim <= target && dim > bestDim) {
         bestDim = dim;
         bestUnder = q;
@@ -235,10 +341,8 @@ class StorageProvider extends GetxService {
   }
 
   // 收藏视频管理
-  static const String _favoritesKey = 'favorite_videos';
-
   List<VideoModel> getFavoriteVideos() {
-    final raw = _box.read<String>(_favoritesKey);
+    final raw = _prefs?.getString(_favoritesKey);
     if (raw == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(raw);
@@ -253,6 +357,7 @@ class StorageProvider extends GetxService {
   }
 
   Future<bool> toggleFavoriteVideo(VideoModel video) async {
+    final prefs = await _ensurePrefs();
     final favorites = getFavoriteVideos();
     final idx = favorites.indexWhere((v) => v.url == video.url);
     bool nowFavorited;
@@ -264,7 +369,7 @@ class StorageProvider extends GetxService {
       nowFavorited = true;
     }
     final jsonList = favorites.map((v) => v.toJson()).toList();
-    await _box.write(_favoritesKey, jsonEncode(jsonList));
+    await prefs.setString(_favoritesKey, jsonEncode(jsonList));
     return nowFavorited;
   }
 
@@ -274,9 +379,10 @@ class StorageProvider extends GetxService {
 
   // 应用设置
   Future<void> saveSetting(String key, dynamic value) async {
+    final prefs = await _ensurePrefs();
     final Map<String, dynamic> settings = getSettings();
     settings[key] = value;
-    await _box.write(Constants.STORAGE_SETTINGS, jsonEncode(settings));
+    await prefs.setString(Constants.STORAGE_SETTINGS, jsonEncode(settings));
   }
 
   dynamic getSetting(String key, {dynamic defaultValue}) {
@@ -285,10 +391,14 @@ class StorageProvider extends GetxService {
   }
 
   Map<String, dynamic> getSettings() {
-    final settingsJson = _box.read<String>(Constants.STORAGE_SETTINGS);
+    final settingsJson = _prefs?.getString(Constants.STORAGE_SETTINGS);
     if (settingsJson == null) return {};
     try {
-      return jsonDecode(settingsJson);
+      final decoded = jsonDecode(settingsJson);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      return {};
     } catch (e) {
       return {};
     }
@@ -296,26 +406,60 @@ class StorageProvider extends GetxService {
 
   // 通用方法
   Future<void> saveData(String key, dynamic value) async {
-    await _box.write(key, value);
+    final prefs = await _ensurePrefs();
+    if (value == null) {
+      await prefs.remove(key);
+    } else if (value is String) {
+      await prefs.setString(key, value);
+    } else if (value is int) {
+      await prefs.setInt(key, value);
+    } else if (value is double) {
+      await prefs.setDouble(key, value);
+    } else if (value is bool) {
+      await prefs.setBool(key, value);
+    } else if (value is List<String>) {
+      await prefs.setStringList(key, value);
+    } else {
+      await prefs.setString(key, jsonEncode(value));
+    }
   }
 
   dynamic getData(String key, {dynamic defaultValue}) {
-    return _box.read(key) ?? defaultValue;
+    final value = _prefs?.get(key);
+    if (value == null) return defaultValue;
+    if (value is String) {
+      final trimmed = value.trim();
+      if ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+          (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+        try {
+          return jsonDecode(value);
+        } catch (_) {
+          return value;
+        }
+      }
+    }
+    return value;
   }
 
   Future<void> removeData(String key) async {
-    await _box.remove(key);
+    final prefs = await _ensurePrefs();
+    await prefs.remove(key);
   }
 
   Future<void> clearAll() async {
-    await _box.erase();
+    final prefs = await _ensurePrefs();
+    await prefs.clear();
   }
 
   // 视频转换任务
   Future<void> saveConversionTasks(List<ConversionTask> tasks) async {
+    final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         tasks.map((task) => task.toJson()).toList();
-    await _box.write(Constants.STORAGE_CONVERSION_TASKS, jsonEncode(jsonList));
+    await prefs.setString(
+      Constants.STORAGE_CONVERSION_TASKS,
+      jsonEncode(jsonList),
+    );
   }
 
   Future<void> addConversionTask(ConversionTask task) async {
@@ -340,7 +484,7 @@ class StorageProvider extends GetxService {
   }
 
   List<ConversionTask> getConversionTasks() {
-    final tasksJson = _box.read<String>(Constants.STORAGE_CONVERSION_TASKS);
+    final tasksJson = _prefs?.getString(Constants.STORAGE_CONVERSION_TASKS);
     if (tasksJson == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(tasksJson);

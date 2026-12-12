@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:media_kit/media_kit.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
@@ -33,13 +32,13 @@ bool _isAsyncInitialized = false;
 Future<void> initCoreServices() async {
   Logger.i('正在注册核心基础服务...');
 
-  // 1. 注册核心本地存储（延迟到首帧渲染后在后台初始化 GetStorage，避免阻塞或黑屏弹权限）
+  // 1. 注册核心本地存储（延迟到首帧渲染后在后台初始化 SharedPreferences，避免阻塞首帧渲染）
   Get.put(StorageProvider(), permanent: true);
 
   // 2. 注册网络 API 提供者
   Get.put(ApiProvider(), permanent: true);
 
-  // 3. 注册主题服务与多语言翻译服务（先使用默认配置，待 GetStorage 就绪后自动同步）
+  // 3. 注册主题服务与多语言翻译服务（先使用默认配置，待存储就绪后自动同步）
   Get.put(ThemeService(), permanent: true);
   Get.put(TranslationService(), permanent: true);
 
@@ -58,10 +57,7 @@ Future<void> initAsyncServices() async {
     await Future.wait([
       SystemProxy.initialize(),
       () async {
-        await GetStorage.init();
-        if (!Get.isRegistered<GetStorage>()) {
-          Get.put(GetStorage(), permanent: true);
-        }
+        await Get.find<StorageProvider>().init();
         await ThemeService.to.init();
         if (ThemeService.to.themeMode.value != ThemeMode.system) {
           Get.changeThemeMode(ThemeService.to.themeMode.value);
@@ -179,6 +175,17 @@ Future<void> initAsyncServices() async {
     if (!_servicesReadyCompleter.isCompleted) {
       _servicesReadyCompleter.complete();
     }
+
+    // 延迟到首页呈现后再尝试一次性迁移旧 GetStorage.gs 数据，避免启动阶段弹出目录权限提示
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 1), () async {
+        try {
+          if (Get.isRegistered<StorageProvider>()) {
+            await Get.find<StorageProvider>().migrateLegacyGetStorageIfNeeded();
+          }
+        } catch (_) {}
+      }),
+    );
   }
 }
 
