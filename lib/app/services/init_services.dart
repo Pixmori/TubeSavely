@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:media_kit/media_kit.dart';
 import '../utils/logger.dart';
+import '../utils/system_proxy.dart';
 import '../data/providers/api_provider.dart';
 import '../data/providers/storage_provider.dart';
 import '../data/repositories/download_repository.dart';
@@ -27,26 +29,21 @@ Future<void> get servicesReady => _servicesReadyCompleter.future;
 
 bool _isAsyncInitialized = false;
 
-/// 阶段一：极速初始化核心基础服务（耗时 ~10-20ms，保障 runApp 瞬间执行）
+/// 阶段一：极速注册核心基础服务（0ms 同步，不阻塞 runApp，避免首帧黑屏）
 Future<void> initCoreServices() async {
-  Logger.i('正在初始化核心基础服务...');
+  Logger.i('正在注册核心基础服务...');
 
-  // 1. 注册核心本地存储
+  // 1. 注册核心本地存储（延迟到首帧渲染后在后台初始化 GetStorage，避免阻塞或黑屏弹权限）
   Get.put(StorageProvider(), permanent: true);
-  await GetStorage.init();
-  Get.put(GetStorage(), permanent: true);
 
   // 2. 注册网络 API 提供者
   Get.put(ApiProvider(), permanent: true);
 
-  // 3. 初始化并注册主题服务
-  final themeService = await ThemeService().init();
-  Get.put(themeService, permanent: true);
-
-  // 4. 注册多语言翻译服务
+  // 3. 注册主题服务与多语言翻译服务（先使用默认配置，待 GetStorage 就绪后自动同步）
+  Get.put(ThemeService(), permanent: true);
   Get.put(TranslationService(), permanent: true);
 
-  Logger.i('核心基础服务初始化完成');
+  Logger.i('核心基础服务注册完成');
 }
 
 /// 阶段二：后台并行初始化所有重型服务与仓库（不阻塞首帧渲染）
@@ -57,6 +54,25 @@ Future<void> initAsyncServices() async {
   Logger.i('正在后台并行初始化重型组件与业务服务...');
 
   try {
+    // 优先初始化存储与系统代理（已在 Splash 首帧呈现后执行）
+    await Future.wait([
+      SystemProxy.initialize(),
+      () async {
+        await GetStorage.init();
+        if (!Get.isRegistered<GetStorage>()) {
+          Get.put(GetStorage(), permanent: true);
+        }
+        await ThemeService.to.init();
+        if (ThemeService.to.themeMode.value != ThemeMode.system) {
+          Get.changeThemeMode(ThemeService.to.themeMode.value);
+        }
+        final savedLocale = Get.find<TranslationService>().locale;
+        if (savedLocale != null) {
+          Get.updateLocale(savedLocale);
+        }
+      }(),
+    ]);
+
     const initTimeout = Duration(seconds: 5);
 
     // 并行组 1：播放器与 MediaKit
@@ -166,15 +182,8 @@ Future<void> initAsyncServices() async {
   }
 }
 
-/// 统一入口：移动端非阻塞快速启动，桌面端等待就绪
+/// 统一入口：全端非阻塞快速启动，立即呈现启动页后再在后台并行加载服务
 Future<void> initServices() async {
   await initCoreServices();
-
-  if (GetPlatform.isMobile) {
-    // 移动端：后台并行加载，让 runApp 毫秒级展示
-    unawaited(initAsyncServices());
-  } else {
-    // 桌面端：在展示主窗口前加载完毕
-    await initAsyncServices();
-  }
+  unawaited(initAsyncServices());
 }

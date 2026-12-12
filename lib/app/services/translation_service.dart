@@ -8,14 +8,18 @@ class TranslationService extends GetxService {
 
   /// 获取当前语言
   Locale? get locale {
-    final String? localeString = _box.read(_key);
-    if (localeString == null) return null;
-    
-    final parts = localeString.split('_');
-    if (parts.length == 2) {
-      return Locale(parts[0], parts[1]);
-    } else {
-      return Locale(parts[0]);
+    try {
+      final String? localeString = _box.read(_key);
+      if (localeString == null) return null;
+
+      final parts = localeString.split('_');
+      if (parts.length == 2) {
+        return Locale(parts[0], parts[1]);
+      } else {
+        return Locale(parts[0]);
+      }
+    } catch (_) {
+      return null;
     }
   }
 

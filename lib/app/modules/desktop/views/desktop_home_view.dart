@@ -28,11 +28,13 @@ class DesktopHomeView extends StatefulWidget {
 class _DesktopHomeViewState extends State<DesktopHomeView> {
   DesktopTabType _currentTab = DesktopTabType.download;
   late final PageController _pageController;
+  late final Future<PackageInfo> _packageInfoFuture;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
+    _packageInfoFuture = PackageInfo.fromPlatform();
   }
 
   @override
@@ -96,7 +98,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           ),
                           const SizedBox(width: 6),
                           FutureBuilder<PackageInfo>(
-                            future: PackageInfo.fromPlatform(),
+                            future: _packageInfoFuture,
                             builder: (context, snapshot) {
                               final version = snapshot.data?.version ?? '1.1.0';
                               return Text(

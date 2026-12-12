@@ -39,11 +39,11 @@ class SplashController extends GetxController
   Future<void> _startStartupFlow() async {
     try {
       // 既保障 Logo 动画平滑播放完毕（800ms，避免突兀闪跳）
-      // 又等待后台服务就绪（设置 1500ms 超时上限兜底，保障网络不佳时绝不卡死）
+      // 又等待后台服务就绪（设置 10s 超时上限兜底，兼容首次启动系统权限弹窗确认时间）
       await Future.wait([
         Future.delayed(const Duration(milliseconds: 800)),
         servicesReady.timeout(
-          const Duration(milliseconds: 3000),
+          const Duration(seconds: 10),
           onTimeout: () {
             Logger.w('后台服务初始化已达安全超时上限，立即放行跳转主页');
           },
@@ -56,19 +56,21 @@ class SplashController extends GetxController
     }
   }
 
-  // 导航到首页
+  // 导航到首页（桌面端进入 DesktopHomeView，移动端进入 MainView）
   void _navigateToHome() {
     if (isClosed) return;
+    final targetRoute =
+        GetPlatform.isMobile ? Routes.MAIN : Routes.DESKTOP_HOME;
     try {
-      Logger.d('All repositories & services ready, navigating to main');
-      Get.offAllNamed(Routes.MAIN);
+      Logger.d('All repositories & services ready, navigating to $targetRoute');
+      Get.offAllNamed(targetRoute);
     } catch (e) {
-      Logger.e('Error navigating to main: $e');
+      Logger.e('Error navigating to $targetRoute: $e');
 
       // 降级防卡死保护，仅尝试一次快速跳转
       Future.delayed(const Duration(milliseconds: 300), () {
         if (!isClosed) {
-          Get.offAllNamed(Routes.MAIN);
+          Get.offAllNamed(targetRoute);
         }
       });
     }

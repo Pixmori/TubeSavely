@@ -13,15 +13,11 @@ import 'app/services/theme_service.dart';
 import 'app/services/translation_service.dart';
 import 'app/theme/app_theme.dart';
 import 'app/translations/app_translations.dart';
-import 'app/utils/system_proxy.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 自动探测并注入系统 HTTP 代理（适配非 TUN 模式）
-  await SystemProxy.initialize();
-
-  // 初始化服务（移动端仅同步耗时~15ms的核心服务，后台并发重型服务）
+  // 极速注册核心服务，不阻塞首帧渲染（系统代理与存储初始化在后台并发执行）
   await initServices();
 
   // 设置系统UI样式
@@ -74,7 +70,7 @@ class MyApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: ThemeService.to.themeMode.value,
-          initialRoute: Routes.DESKTOP_HOME,
+          initialRoute: AppPages.INITIAL,
           getPages: AppPages.routes,
           defaultTransition: Transition.fade,
           transitionDuration: const Duration(milliseconds: 200),

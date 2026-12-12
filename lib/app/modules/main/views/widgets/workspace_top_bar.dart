@@ -63,14 +63,14 @@ class WorkspaceTopBar extends StatelessWidget {
           height: 32,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+              colors: [Color(0xFFF32B2B), Color(0xFFC91C1C)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFE11D48).withValues(alpha: 0.3),
+                color: const Color(0xFFF32B2B).withValues(alpha: 0.3),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),

@@ -93,7 +93,7 @@ class AppSpacing {
   /// 品牌色微光阴影（用于高亮按钮或主要激活态）
   static const List<BoxShadow> shadowPrimaryGlow = [
     BoxShadow(
-      color: Color(0x3DE11D48),
+      color: Color(0x3DF32B2B),
       blurRadius: 14,
       offset: Offset(0, 4),
     ),

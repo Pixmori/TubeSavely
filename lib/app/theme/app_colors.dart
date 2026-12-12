@@ -8,22 +8,22 @@ class AppColors {
   AppColors._();
 
   // ==================== 核心品牌色 (Brand Colors) ====================
-  /// 现代高精品牌红 (Crimson Flare) - 相比纯红更具质感与呼吸感
-  static const Color primary = Color(0xFFE11D48);
-  static const Color primaryLight = Color(0xFFFB7185);
-  static const Color primaryDark = Color(0xFFBE123C);
+  /// 应用图标主品牌红 (#F32B2B) - 与 AppIcon 保持一致
+  static const Color primary = Color(0xFFF32B2B);
+  static const Color primaryLight = Color(0xFFFA5C5C);
+  static const Color primaryDark = Color(0xFFC91C1C);
   static const Color primaryLegacy = Color(0xFFFF0014);
 
   // 强调色 (Accent)
-  static const Color accent = Color(0xFFF43F5E);
-  static const Color accentLight = Color(0xFFFDA4AF);
-  static const Color accentDark = Color(0xFF9F1239);
+  static const Color accent = Color(0xFFFF4545);
+  static const Color accentLight = Color(0xFFFF8F8F);
+  static const Color accentDark = Color(0xFFA61414);
 
   // 容器色 (Containers)
-  static const Color lightPrimaryContainer = Color(0xFFFFE4E6);
-  static const Color lightOnPrimaryContainer = Color(0xFF881337);
-  static const Color darkPrimaryContainer = Color(0xFF4C0519);
-  static const Color darkOnPrimaryContainer = Color(0xFFFECDD3);
+  static const Color lightPrimaryContainer = Color(0xFFFFE5E5);
+  static const Color lightOnPrimaryContainer = Color(0xFF8A0E0E);
+  static const Color darkPrimaryContainer = Color(0xFF4A0D0D);
+  static const Color darkOnPrimaryContainer = Color(0xFFFFC7C7);
 
   // ==================== 状态色 (Semantic Status) ====================
   static const Color success = Color(0xFF10B981); // Emerald
@@ -45,13 +45,13 @@ class AppColors {
   // 阴影与微光
   static const Color shadow = Color(0x1A000000);
   static const Color darkShadow = Color(0x40000000);
-  static const Color primaryGlow = Color(0x33E11D48);
+  static const Color primaryGlow = Color(0x33F32B2B);
 
   // 品牌色透明度变体
-  static const Color primaryLight5 = Color(0x0DE11D48);   // 5%
-  static const Color primaryLight10 = Color(0x1AE11D48);  // 10%
-  static const Color primaryLight20 = Color(0x33E11D48);  // 20%
-  static const Color primaryLight25 = Color(0x40E11D48);  // 25%
+  static const Color primaryLight5 = Color(0x0DF32B2B);   // 5%
+  static const Color primaryLight10 = Color(0x1AF32B2B);  // 10%
+  static const Color primaryLight20 = Color(0x33F32B2B);  // 20%
+  static const Color primaryLight25 = Color(0x40F32B2B);  // 25%
 
   // ==================== 浅色表面层级 (Alabaster Studio) ====================
   static const Color _lightBackground = Color(0xFFFAFAFA);         // Alabaster 基底
@@ -95,13 +95,13 @@ class AppColors {
   static const LinearGradient primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFE11D48), Color(0xFFF43F5E)],
+    colors: [Color(0xFFF32B2B), Color(0xFFFF4545)],
   );
 
   static const LinearGradient heroGlowGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x22E11D48), Colors.transparent],
+    colors: [Color(0x22F32B2B), Colors.transparent],
   );
 
   // ==================== 动态主题色彩获取 (Getters) ====================

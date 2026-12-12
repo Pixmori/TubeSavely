@@ -22,7 +22,7 @@ class SplashView extends GetView<SplashController> {
             center: Alignment(0, -0.15),
             radius: 0.9,
             colors: [
-              Color(0x26E11D48),
+              Color(0x26F32B2B),
               Color(0xFF09090B),
             ],
           ),
