@@ -175,4 +175,24 @@ void main() {
       expect(storage.getDownloadTasks(), isEmpty);
     },
   );
+
+  test(
+    'user token persistence uses SharedPreferences on macOS without keychain',
+    () async {
+      expect(await storage.getUserToken(), isNull);
+
+      await storage.saveUserToken('test-jwt-token');
+      expect(await storage.getUserToken(), 'test-jwt-token');
+
+      await storage.saveUserToken('');
+      expect(await storage.getUserToken(), isNull);
+
+      await storage.saveUserToken('test-jwt-token-2');
+      expect(await storage.getUserToken(), 'test-jwt-token-2');
+
+      await storage.clearUserToken();
+      expect(await storage.getUserToken(), isNull);
+    },
+    skip: !Platform.isMacOS ? 'macOS-only keychain fallback test' : null,
+  );
 }
