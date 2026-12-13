@@ -7,7 +7,11 @@ $ErrorActionPreference = "Stop"
 
 if (-not $SkipFlutterBuild) {
   Write-Host "==> Building Flutter Windows Release..." -ForegroundColor Cyan
-  flutter build windows --release
+  if (Test-Path ".env") {
+    flutter build windows --release --dart-define-from-file=.env
+  } else {
+    flutter build windows --release
+  }
 }
 
 $versionLine = Select-String -Path "pubspec.yaml" -Pattern "^version:\s*(.+)"

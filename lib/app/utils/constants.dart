@@ -28,9 +28,11 @@ class Constants {
   static const int API_TIMEOUT = 15000; // 15秒
   static const int API_RETRY_COUNT = 2;
 
-  // 第三方API密钥
-  static const String YOUTUBE_API_KEY =
-      'AIzaSyADR-Ta0hTEBjcaOlbzY3ZYIagqaXj9n9c'; // 需要替换为实际的YouTube API密钥
+  // 第三方API密钥（通过 --dart-define=YOUTUBE_API_KEY=... 或 --dart-define-from-file=.env 注入）
+  static const String YOUTUBE_API_KEY = String.fromEnvironment(
+    'YOUTUBE_API_KEY',
+    defaultValue: '',
+  );
 
   // 存储键
   static const String STORAGE_THEME_KEY = 'theme_mode';
