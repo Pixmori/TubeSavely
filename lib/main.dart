@@ -62,6 +62,26 @@ void main() async {
   }
 }
 
+const _windowStyleChannel = MethodChannel('com.tubesavely/window_style');
+bool? _lastSyncedWindowsTitleBarDark;
+
+void _syncWindowsTitleBarTheme(bool isDark) {
+  if (!AppPlatform.isWindows || _lastSyncedWindowsTitleBarDark == isDark) {
+    return;
+  }
+  _lastSyncedWindowsTitleBarDark = isDark;
+  final captionColor =
+      isDark ? AppTheme.darkCardBackground : AppTheme.lightCardBackground;
+  unawaited(
+    _windowStyleChannel
+        .invokeMethod<void>('setTitleBarTheme', <String, Object>{
+          'isDark': isDark,
+          'color': captionColor.toARGB32(),
+        })
+        .catchError((_) {}),
+  );
+}
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -69,6 +89,10 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    if (AppPlatform.isWindows) {
+      final isDark = ref.watch(isDarkModeProvider);
+      _syncWindowsTitleBarTheme(isDark);
+    }
 
     // 桌面平台：直接使用原生桌面缩放，启动原生专属 DesktopHomeView，绝不套用移动端 360px 缩放
     if (!AppPlatform.isMobile) {
