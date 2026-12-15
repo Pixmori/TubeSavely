@@ -94,55 +94,148 @@ class MediaDownloadRequest {
 
   static const _audioExtensions = {'mp3', 'm4a', 'opus', 'aac', 'ogg'};
 
-  /// 构建下载请求：常规直链走源站 GET；YouTube / 小红书 / B站 / 快手 / HLS / 纯视频流走服务端 /api/v1/videos/download 中转与音视频合并。
-  /// 选择音频格式（mp3/m4a/webm 等）时选最高码率音轨，YouTube 音频由服务端转码为 MP3。
-  factory MediaDownloadRequest.forVideo(VideoModel video, String? token,
-      {String? quality, String? format, bool includeAudio = true}) {
+  static int _formatEstimatedBytes(VideoFormat format, int? duration) {
+    if (format.fileSize != null && format.fileSize! > 0) {
+      return format.fileSize!;
+    }
+    if ((format.tbr ?? 0) > 0 && (duration ?? 0) > 0) {
+      return (duration! * format.tbr! * 1000 / 8).round();
+    }
+    return 0;
+  }
+
+  static VideoFormat? _selectFormat(
+    VideoModel video, {
+    String? quality,
+    String? format,
+  }) {
     final normalizedFormat = format?.toLowerCase();
     final wantsAudio =
         normalizedFormat != null && _audioExtensions.contains(normalizedFormat);
 
-    VideoFormat? selected;
     if (wantsAudio) {
       // Prefer the best audio track overall; the requested container is
       // only a hint because YouTube audio is transcoded to MP3 anyway.
-      selected = bestAudioFormat(video);
+      final bestAudio = bestAudioFormat(video);
+      if (bestAudio != null) return bestAudio;
     }
-    if (selected == null) {
-      var candidates = video.formats
+
+    var candidates = video.formats
+        .where((entry) =>
+            entry.url.isNotEmpty &&
+            (normalizedFormat == null ||
+                entry.label.toLowerCase() == normalizedFormat) &&
+            (wantsAudio || (entry.vcodec ?? '').toLowerCase() != 'none'))
+        .toList();
+    if (candidates.isEmpty && normalizedFormat != null) {
+      candidates = video.formats
           .where((entry) =>
               entry.url.isNotEmpty &&
-              (normalizedFormat == null ||
-                  entry.label.toLowerCase() == normalizedFormat))
+              entry.label.toLowerCase() == normalizedFormat)
           .toList();
-      if (candidates.isEmpty && normalizedFormat != null) {
-        candidates =
-            video.formats.where((entry) => entry.url.isNotEmpty).toList();
+    }
+    if (candidates.isEmpty) {
+      candidates = video.formats
+          .where((entry) =>
+              entry.url.isNotEmpty &&
+              (wantsAudio || (entry.vcodec ?? '').toLowerCase() != 'none'))
+          .toList();
+    }
+    if (candidates.isEmpty) {
+      candidates = video.formats.where((entry) => entry.url.isNotEmpty).toList();
+    }
+    if (candidates.isEmpty) return null;
+
+    final normalizedQuality = _normalizeQuality(quality);
+    if (normalizedQuality != null) {
+      final exactMatches = <VideoFormat>[];
+      for (final candidate in candidates) {
+        final height = candidate.height ?? 0;
+        final width = candidate.width ?? 0;
+        final size = width > 0 && height > width ? width : height;
+        if (size > 0 && normalizedQuality == '${size}p') {
+          exactMatches.add(candidate);
+        }
       }
-      if (candidates.isNotEmpty) {
-        selected = candidates.first;
-        final normalizedQuality = _normalizeQuality(quality);
-        for (final candidate in candidates) {
-          final height = candidate.height ?? 0;
-          final width = candidate.width ?? 0;
-          final size = width > 0 && height > width ? width : height;
-          if (normalizedQuality != null && normalizedQuality == '${size}p') {
-            selected = candidate;
-            break;
-          }
+      if (exactMatches.isNotEmpty) {
+        exactMatches.sort((a, b) =>
+            _formatEstimatedBytes(b, video.duration)
+                .compareTo(_formatEstimatedBytes(a, video.duration)));
+        return exactMatches.first;
+      }
+    }
+    return candidates.first;
+  }
+
+  static int _estimateBytesForSelection(
+    VideoModel video,
+    VideoFormat? selected, {
+    String? quality,
+    bool includeAudio = true,
+  }) {
+    final isYouTubeAudio =
+        _isYouTube(video) && selected != null && _isAudioFormat(selected);
+    if (isYouTubeAudio && (video.duration ?? 0) > 0) {
+      return video.duration! * 192 * 1000 ~/ 8;
+    }
+    if (selected != null) {
+      var bytes = _formatEstimatedBytes(selected, video.duration);
+      final isVideoOnly = (selected.vcodec ?? '').toLowerCase() != 'none' &&
+          (selected.acodec ?? '').toLowerCase() == 'none';
+      if (bytes > 0 && includeAudio && isVideoOnly) {
+        final audio = bestAudioFormat(video);
+        if (audio != null) {
+          bytes += _formatEstimatedBytes(audio, video.duration);
+        }
+      }
+      if (bytes > 0) return bytes;
+    }
+    if ((video.duration ?? 0) > 0 && video.qualities.isNotEmpty) {
+      final normalizedQuality = _normalizeQuality(quality);
+      for (final q in video.qualities) {
+        if (normalizedQuality != null &&
+            _normalizeQuality(q.label) == normalizedQuality &&
+            q.bitrate > 0) {
+          return (video.duration! * q.bitrate / 8).round();
         }
       }
     }
+    return 0;
+  }
 
+  /// 预估所选清晰度/格式的下载文件大小（字节，未知时返回 0）。
+  static int estimateBytes(
+    VideoModel video, {
+    String? quality,
+    String? format,
+    bool includeAudio = true,
+  }) {
+    final selected = _selectFormat(video, quality: quality, format: format);
+    return _estimateBytesForSelection(
+      video,
+      selected,
+      quality: quality,
+      includeAudio: includeAudio,
+    );
+  }
+
+  /// 构建下载请求：常规直链走源站 GET；YouTube / 小红书 / B站 / 快手 / HLS / 纯视频流走服务端 /api/v1/videos/download 中转与音视频合并。
+  /// 选择音频格式（mp3/m4a/opus 等）时选最高码率音轨，YouTube 音频由服务端转码为 MP3。
+  factory MediaDownloadRequest.forVideo(VideoModel video, String? token,
+      {String? quality, String? format, bool includeAudio = true}) {
+    final selected = _selectFormat(video, quality: quality, format: format);
     final isYouTubeAudio =
         _isYouTube(video) && selected != null && _isAudioFormat(selected);
     final outputExtension = isYouTubeAudio
         ? 'mp3'
         : (selected?.label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '') ??
             '');
-    final estimatedBytes = isYouTubeAudio && (video.duration ?? 0) > 0
-        ? video.duration! * 192 * 1000 ~/ 8
-        : (selected?.fileSize ?? 0);
+    final estimatedBytes = _estimateBytesForSelection(
+      video,
+      selected,
+      quality: quality,
+      includeAudio: includeAudio,
+    );
 
     if (_requiresServerRelay(video, selected)) {
       return MediaDownloadRequest(

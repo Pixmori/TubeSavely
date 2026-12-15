@@ -647,7 +647,7 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
                   task.statusMessage ?? (task.status == ConversionStatus.pending ? AppStrings.tr('convert_queuing') : AppStrings.tr('convert_transcoding')),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.textSecondary,
-                    fontSize: 10,
+                    fontSize: 11,
                   ),
                 ),
                 Text(

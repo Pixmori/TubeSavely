@@ -6,6 +6,7 @@ import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../data/models/video_model.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../../services/media_download_request.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
@@ -385,6 +386,14 @@ class _VideoDetailViewState extends State<VideoDetailView> {
             .toList()
         : const ['MP4', 'MKV', 'MP3'];
 
+    final estimatedBytes = MediaDownloadRequest.estimateBytes(
+      video,
+      quality: controller.selectedQuality,
+      format: controller.selectedFormat,
+    );
+    final sizeText =
+        estimatedBytes > 0 ? Utils.formatFileSize(estimatedBytes) : '';
+
     return SizedBox(
       width: double.infinity,
       child: StudioCard(
@@ -411,12 +420,36 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                 ],
               ),
             ),
-          Text(
-            AppStrings.tr('detail_resolution'),
-            style: AppTextStyles.titleSmall.copyWith(
-              color: context.appTextPrimary,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Text(
+                AppStrings.tr('detail_resolution'),
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: context.appTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              if (sizeText.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    sizeText,
+                    style: AppTextStyles.dataSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(

@@ -197,4 +197,59 @@ void main() {
       expect(request.url, endsWith('/api/v1/videos/download'), reason: url);
     }
   });
+
+  test('estimateBytes falls back to tbr * duration and adds audio for video-only streams', () {
+    final video = VideoModel.fromJson({
+      'video_id': 'est-1',
+      'title': 'Estimate Fixture',
+      'url': 'https://www.youtube.com/watch?v=est-1',
+      'platform': 'YouTube',
+      'duration': 100,
+      'formats': [
+        {
+          'format_id': '137',
+          'ext': 'mp4',
+          'width': 1920,
+          'height': 1080,
+          'vcodec': 'avc1',
+          'acodec': 'none',
+          'tbr': 4000,
+          'url': 'https://cdn.example.com/1080.mp4',
+        },
+        {
+          'format_id': '18',
+          'ext': 'mp4',
+          'width': 1280,
+          'height': 720,
+          'vcodec': 'avc1',
+          'acodec': 'mp4a',
+          'filesize': 10 * 1024 * 1024,
+          'url': 'https://cdn.example.com/720.mp4',
+        },
+        {
+          'format_id': '251',
+          'ext': 'webm',
+          'vcodec': 'none',
+          'acodec': 'opus',
+          'tbr': 160,
+          'filesize': 2 * 1024 * 1024,
+          'url': 'https://cdn.example.com/audio.webm',
+        },
+      ],
+    });
+
+    final expected1080 = (100 * 4000 * 1000 / 8).round() + 2 * 1024 * 1024;
+    expect(
+      MediaDownloadRequest.estimateBytes(video, quality: '1080p', format: 'MP4'),
+      expected1080,
+    );
+    expect(
+      MediaDownloadRequest.estimateBytes(video, quality: '720p', format: 'MP4'),
+      10 * 1024 * 1024,
+    );
+    expect(
+      MediaDownloadRequest.estimateBytes(video, quality: '1080p', format: 'MP3'),
+      100 * 192 * 1000 ~/ 8,
+    );
+  });
 }
