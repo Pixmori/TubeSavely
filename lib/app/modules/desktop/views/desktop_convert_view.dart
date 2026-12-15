@@ -358,12 +358,13 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: isCompleted ? FontWeight.w600 : FontWeight.normal,
                       color: statusColor,
                     ),
                   ),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: ClipRRect(
@@ -379,13 +380,22 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        isCompleted
-                            ? '100%'
-                            : '${(task.progress * 100).toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          isCompleted
+                              ? '100%'
+                              : '${(task.progress * 100).toStringAsFixed(0)}%',
+                          textHeightBehavior: const TextHeightBehavior(
+                            applyHeightToFirstAscent: false,
+                            applyHeightToLastDescent: false,
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
                         ),
                       ),
                     ],

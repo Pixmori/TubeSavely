@@ -30,6 +30,7 @@ class DesktopDownloadItem {
   bool isDownloading;
   bool isFailed;
   String? localPath;
+  int totalBytes;
 
   DesktopDownloadItem({
     required this.video,
@@ -40,6 +41,7 @@ class DesktopDownloadItem {
     this.isDownloading = false,
     this.isFailed = false,
     this.localPath,
+    this.totalBytes = 0,
   })  : selectedQuality = selectedQuality ??
             (video.qualities.isNotEmpty
                 ? video.qualities.first.label
@@ -104,28 +106,106 @@ class DesktopDownloadItem {
     return labels.isNotEmpty ? labels : const ['MP4'];
   }
 
+  static String _normalizeQualityLabel(String quality) {
+    final normalized = quality.trim().toLowerCase();
+    if (normalized == '8k') return '4320p';
+    if (normalized == '4k') return '2160p';
+    if (normalized == '2k') return '1440p';
+    return normalized;
+  }
+
+  static int _formatEstimatedBytes(VideoFormat format, int? duration) {
+    if (format.fileSize != null && format.fileSize! > 0) {
+      return format.fileSize!;
+    }
+    if ((format.tbr ?? 0) > 0 && (duration ?? 0) > 0) {
+      return (duration! * format.tbr! * 1000 / 8).round();
+    }
+    return 0;
+  }
+
   VideoFormat? get matchedFormat {
     if (video.formats.isEmpty) return null;
     final normFormat = selectedFormat.toLowerCase();
-    if (const {'mp3', 'm4a', 'opus', 'aac', 'ogg'}
-        .contains(normFormat)) {
+    if (const {'mp3', 'm4a', 'opus', 'aac', 'ogg'}.contains(normFormat)) {
       return MediaDownloadRequest.bestAudioFormat(video);
     }
     var candidates = video.formats
-        .where((f) => f.url.isNotEmpty && f.label.toLowerCase() == normFormat)
+        .where((f) =>
+            f.url.isNotEmpty &&
+            f.label.toLowerCase() == normFormat &&
+            (f.vcodec ?? '').toLowerCase() != 'none')
         .toList();
+    if (candidates.isEmpty) {
+      candidates = video.formats
+          .where((f) => f.url.isNotEmpty && f.label.toLowerCase() == normFormat)
+          .toList();
+    }
+    if (candidates.isEmpty) {
+      candidates = video.formats
+          .where((f) => f.url.isNotEmpty && (f.vcodec ?? '').toLowerCase() != 'none')
+          .toList();
+    }
     if (candidates.isEmpty) {
       candidates = video.formats.where((f) => f.url.isNotEmpty).toList();
     }
     if (candidates.isEmpty) return null;
-    final normQuality = selectedQuality.toLowerCase();
+    final normQuality = _normalizeQualityLabel(selectedQuality);
+    final exactMatches = <VideoFormat>[];
     for (final c in candidates) {
       final h = c.height ?? 0;
       final w = c.width ?? 0;
       final size = w > 0 && h > w ? w : h;
-      if (normQuality == '${size}p') return c;
+      if (size > 0 && normQuality == '${size}p') {
+        exactMatches.add(c);
+      }
+    }
+    if (exactMatches.isNotEmpty) {
+      exactMatches.sort((a, b) =>
+          _formatEstimatedBytes(b, video.duration)
+              .compareTo(_formatEstimatedBytes(a, video.duration)));
+      return exactMatches.first;
     }
     return candidates.first;
+  }
+
+  /// 计算当前所选分辨率/格式的预估字节数（用于卡片展示并随下拉切换实时更新）
+  int estimatedBytes({bool includeAudio = true}) {
+    final matched = matchedFormat;
+    final isYouTubeAudio =
+        _isYouTube && (matched?.vcodec ?? '').toLowerCase() == 'none';
+    if (isYouTubeAudio && (video.duration ?? 0) > 0) {
+      return video.duration! * 192 * 1000 ~/ 8;
+    }
+    if (matched != null) {
+      var bytes = _formatEstimatedBytes(matched, video.duration);
+      final isVideoOnly = (matched.vcodec ?? '').toLowerCase() != 'none' &&
+          (matched.acodec ?? '').toLowerCase() == 'none';
+      if (bytes > 0 && includeAudio && isVideoOnly) {
+        final audio = MediaDownloadRequest.bestAudioFormat(video);
+        if (audio != null) {
+          bytes += _formatEstimatedBytes(audio, video.duration);
+        }
+      }
+      if (bytes > 0) return bytes;
+    }
+    if ((video.duration ?? 0) > 0 && video.qualities.isNotEmpty) {
+      final normQuality = _normalizeQualityLabel(selectedQuality);
+      for (final q in video.qualities) {
+        if (_normalizeQualityLabel(q.label) == normQuality && q.bitrate > 0) {
+          return (video.duration! * q.bitrate / 8).round();
+        }
+      }
+    }
+    return 0;
+  }
+
+  /// 当前应展示的文件大小字节数（下载中或已完成优先采用真实/响应头总大小）
+  int displayBytes({bool includeAudio = true}) {
+    if ((isDownloading || (!isFailed && progress >= 1.0)) && totalBytes > 0) {
+      return totalBytes;
+    }
+    return estimatedBytes(includeAudio: includeAudio);
   }
 }
 
@@ -323,6 +403,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           0;
       if (total <= 0) total = response.contentLength ?? 0;
       if (total <= 0) total = mediaRequest?.estimatedBytes ?? 0;
+      if (total > 0 && mounted && item.totalBytes != total) {
+        setState(() {
+          item.totalBytes = total;
+        });
+      }
       int received = 0;
       int lastReceived = 0;
       final file = File(targetPath);
@@ -366,6 +451,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         setState(() {
           item.isDownloading = false;
           item.progress = 1.0;
+          item.totalBytes = received;
           item.statusText = _formatFileSize(received);
           item.localPath = targetPath;
         });
@@ -417,6 +503,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       item.isDownloading = true;
       item.isFailed = false;
       item.progress = 0.0;
+      item.totalBytes = 0;
       item.statusText = AppStrings.tr('downloading');
       item.localPath = targetPath;
     });
@@ -475,6 +562,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           setState(() {
             item.isDownloading = false;
             item.progress = 1.0;
+            item.totalBytes = savedBytes;
             item.statusText = _formatFileSize(savedBytes);
             item.localPath = targetPath;
           });
@@ -565,25 +653,32 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     }
   }
 
-  void _openFileDirectory(String? filePath) async {
-    if (filePath != null && await File(filePath).exists()) {
+  Future<void> _openFileDirectory(String? filePath) async {
+    final trimmedFile = filePath?.trim() ?? '';
+    if (trimmedFile.isNotEmpty && await File(trimmedFile).exists()) {
       if (Platform.isMacOS) {
-        await Process.run('open', ['-R', filePath]);
+        await Process.run('open', ['-R', trimmedFile]);
         return;
       }
       if (Platform.isWindows) {
-        await Process.run('explorer.exe', ['/select,$filePath']);
+        final winPath = trimmedFile.replaceAll('/', '\\');
+        await Process.run('explorer.exe', ['/select,', winPath]);
         return;
       }
     }
-    final dir = filePath != null
-        ? File(filePath).parent.path
-        : _storage.getDownloadPath();
-    if (dir.isEmpty) return;
+    var dir = _storage.getDownloadPath().trim();
+    if (dir.isEmpty) {
+      final docs = await getApplicationDocumentsDirectory();
+      dir = '${docs.path}${Platform.pathSeparator}downloads';
+    }
+    final directory = Directory(dir);
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
     if (Platform.isMacOS) {
       await Process.run('open', [dir]);
     } else if (Platform.isWindows) {
-      await Process.run('explorer.exe', [dir]);
+      await Process.run('explorer.exe', [dir.replaceAll('/', '\\')]);
     } else if (Platform.isLinux) {
       await Process.run('xdg-open', [dir]);
     }
@@ -931,14 +1026,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   Widget _buildDownloadItemCard(DesktopDownloadItem item, {Key? key}) {
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
-    final matched = item.matchedFormat;
-    // YouTube audio size shown is the MP3 output estimate, matching the
-    // download total, not the source track size.
-    final isYouTubeAudio = item._isYouTube &&
-        (matched?.vcodec ?? '').toLowerCase() == 'none';
-    final sizeText = isYouTubeAudio && (item.video.duration ?? 0) > 0
-        ? _formatFileSize(item.video.duration! * 192 * 1000 ~/ 8)
-        : (matched?.formattedFileSize ?? '');
+    final bytes = item.displayBytes(includeAudio: _storage.getMergeAudio());
+    final sizeText = bytes > 0 ? _formatFileSize(bytes) : '';
 
     return Container(
       key: key,
@@ -1026,6 +1115,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                         onChanged: (val) {
                           setState(() {
                             item.selectedQuality = val;
+                            item.totalBytes = 0;
+                            if (item.progress >= 1.0 || item.isFailed) {
+                              item.progress = 0.0;
+                              item.isFailed = false;
+                              item.statusText = '';
+                            }
                           });
                         },
                       ),
@@ -1037,6 +1132,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                         onChanged: (val) {
                           setState(() {
                             item.selectedFormat = val;
+                            item.totalBytes = 0;
+                            if (item.progress >= 1.0 || item.isFailed) {
+                              item.progress = 0.0;
+                              item.isFailed = false;
+                              item.statusText = '';
+                            }
                           });
                         },
                       ),
@@ -1051,7 +1152,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.green.shade600,
                               ),
@@ -1066,9 +1167,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
+                                  .withValues(alpha: 0.68),
                             ),
                           ),
                         ],
@@ -1081,7 +1182,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: item.isFailed
                                     ? Colors.red.shade600
                                     : primaryColor,
@@ -1093,6 +1194,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                     ],
                   ),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: ClipRRect(
@@ -1119,15 +1221,24 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        (!item.isDownloading &&
-                                !item.isFailed &&
-                                item.progress >= 1.0)
-                            ? '100%'
-                            : '${(item.progress * 100).toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          (!item.isDownloading &&
+                                  !item.isFailed &&
+                                  item.progress >= 1.0)
+                              ? '100%'
+                              : '${(item.progress * 100).toStringAsFixed(0)}%',
+                          textHeightBehavior: const TextHeightBehavior(
+                            applyHeightToFirstAscent: false,
+                            applyHeightToLastDescent: false,
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
                         ),
                       ),
                     ],
