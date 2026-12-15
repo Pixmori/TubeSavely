@@ -15,6 +15,7 @@ import '../../../utils/constants.dart';
 import '../../../widgets/app_about_dialog.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import '../widgets/desktop_dropdown.dart';
+import '../../video/compress/providers/compress_provider.dart';
 import 'desktop_about_dialog.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
@@ -109,13 +110,15 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
     _autoRecode = _storage.getSetting('desktop_auto_recode', defaultValue: false) == true;
     _mergeAudio = _storage.getSetting('desktop_merge_audio', defaultValue: true) == true;
 
-    final savedDir = _storage.getDownloadPath();
-    if (savedDir.isNotEmpty && await Directory(savedDir).exists()) {
+    final savedDir = _storage.getDownloadPath().trim();
+    final docDir = await getApplicationDocumentsDirectory();
+    final docsPath = docDir.path.replaceAll(RegExp(r'[/\\]+$'), '');
+    if (savedDir.isNotEmpty &&
+        savedDir.replaceAll(RegExp(r'[/\\]+$'), '') != docsPath &&
+        await Directory(savedDir).exists()) {
       _cacheDir = savedDir;
     } else {
-      final docDir = await getApplicationDocumentsDirectory();
-      _cacheDir = docDir.path;
-      _storage.setDownloadPath(_cacheDir);
+      _cacheDir = await _storage.resolveBaseOutputDir();
     }
 
     if (mounted) setState(() {});
@@ -288,7 +291,10 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
                       setState(() {
                         _cacheDir = result;
                       });
-                      _storage.setDownloadPath(result);
+                      await _storage.setDownloadPath(result);
+                      await ref
+                          .read(compressProvider.notifier)
+                          .syncDefaultOutputDir();
                     }
                   },
                   borderRadius: BorderRadius.circular(4),

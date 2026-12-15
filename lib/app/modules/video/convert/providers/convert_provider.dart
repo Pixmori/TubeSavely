@@ -4,11 +4,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/providers/app_services_providers.dart';
 import '../../../../data/models/download_task_model.dart';
+import '../../../../data/providers/storage_provider.dart';
 import '../../../../data/repositories/video_converter_repository.dart';
 import '../../../../services/download_service.dart';
 import '../../../../services/video_converter_service.dart';
@@ -67,12 +67,14 @@ class ConvertNotifier extends Notifier<ConvertState> {
   late final VideoConverterRepository _videoConverterRepository;
   late final VideoConverterService _videoConverterService;
   late final DownloadService _downloadService;
+  late final StorageProvider _storageProvider;
 
   @override
   ConvertState build() {
     _videoConverterRepository = ref.read(videoConverterRepositoryProvider);
     _videoConverterService = ref.read(videoConverterServiceProvider);
     _downloadService = ref.read(downloadServiceProvider);
+    _storageProvider = ref.read(storageProvider);
     return const ConvertState();
   }
 
@@ -230,8 +232,8 @@ class ConvertNotifier extends Notifier<ConvertState> {
 
   Future<void> openOutputFolder() async {
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final convertDir = Directory('${appDir.path}/converted');
+      final convertPath = await _storageProvider.resolveConvertedDir();
+      final convertDir = Directory(convertPath);
 
       if (await convertDir.exists()) {
         if (Platform.isAndroid || Platform.isIOS) {

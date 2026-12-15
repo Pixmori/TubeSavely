@@ -10,15 +10,18 @@ import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart'
     as providers;
+import 'package:tubesavely/app/data/models/activity_record_model.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../utils/utils.dart';
 import 'media_download_request.dart';
+import 'record_service.dart';
 
 class DownloadService with ChangeNotifier {
   final StorageProvider _storageProvider;
+  final RecordService _recordService;
   final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
   final Set<String> _retryingTasks = {};
@@ -28,11 +31,46 @@ class DownloadService with ChangeNotifier {
 
   DownloadService({
     StorageProvider? storageProvider,
+    RecordService? recordService,
     Future<bool> Function(DownloadTask)? enqueue,
-  })
-      : _storageProvider = storageProvider ??
+  })  : _storageProvider = storageProvider ??
             appProviderContainer.read(providers.storageProvider),
+        _recordService = recordService ??
+            appProviderContainer.read(providers.recordServiceProvider),
         _enqueue = enqueue ?? ((task) => FileDownloader().enqueue(task));
+
+  void _recordDownloadOutcome(
+    DownloadTaskModel task,
+    RecordStatus status, {
+    String? errorMessage,
+  }) {
+    final elapsedMs = DateTime.now().difference(task.createdAt).inMilliseconds;
+    final originalUrl = task.requestBody?['url']?.toString().trim();
+    final resolvedSourceUrl =
+        (originalUrl != null && originalUrl.isNotEmpty) ? originalUrl : task.url;
+    unawaited(
+      _recordService
+          .recordDownload(
+            title: task.title,
+            sourceUrl: resolvedSourceUrl,
+            outputPath: task.savePath,
+            thumbnail: task.thumbnail,
+            platform: task.platform,
+            quality: task.quality,
+            format: task.format,
+            fileSizeBytes: task.totalBytes > 0
+                ? task.totalBytes
+                : task.downloadedBytes,
+            status: status,
+            errorMessage: errorMessage ?? task.errorMessage,
+            videoId: task.videoId,
+            durationMs: elapsedMs > 0 ? elapsedMs : null,
+          )
+          .then<void>((_) {}, onError: (Object e, StackTrace _) {
+            Logger.w('Failed to record download history: $e');
+          }),
+    );
+  }
 
   Future<DownloadService> init() async {
     _loadPersistedTasks();
@@ -64,7 +102,7 @@ class DownloadService with ChangeNotifier {
             } catch (_) {}
           }
 
-          tasks[index] = existingTask.copyWith(
+          final updatedTask = existingTask.copyWith(
             status: newStatus,
             savePath: resolvedPath,
             totalBytes: total,
@@ -73,10 +111,16 @@ class DownloadService with ChangeNotifier {
                 ? DateTime.now()
                 : existingTask.completedAt,
           );
+          tasks[index] = updatedTask;
           notifyListeners();
           await _persistTasks();
 
-          if (update.status == TaskStatus.failed) {
+          if (update.status == TaskStatus.complete) {
+            _recordDownloadOutcome(updatedTask, RecordStatus.success);
+          } else if (update.status == TaskStatus.canceled) {
+            _recordDownloadOutcome(updatedTask, RecordStatus.canceled);
+          } else if (update.status == TaskStatus.failed ||
+              update.status == TaskStatus.notFound) {
             final desc = update.exception?.description ?? '';
             final code = update.responseStatusCode;
             Logger.e(
@@ -94,6 +138,11 @@ class DownloadService with ChangeNotifier {
                 }
               } catch (_) {}
             }
+            _recordDownloadOutcome(
+              updatedTask,
+              RecordStatus.failed,
+              errorMessage: reason,
+            );
             Utils.showSnackbar(
               AppStrings.tr('download_failed'),
               '${existingTask.title}: $reason',
@@ -162,13 +211,8 @@ class DownloadService with ChangeNotifier {
     }
   }
 
-  Future<String> getDefaultDownloadPath() async {
-    final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory('${docs.path}${Platform.pathSeparator}downloads');
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    return dir.path;
+  Future<String> getDefaultDownloadPath() {
+    return _storageProvider.resolveDownloadsDir();
   }
 
   Future<DownloadTaskModel?> enqueueNewTask(
@@ -216,26 +260,30 @@ class DownloadService with ChangeNotifier {
       final String fileName =
           '${cleanTitle}_$quality.${mediaRequest.outputExtension}';
 
-      // 确保默认下载目录在 applicationDocuments/downloads 下，与 FileDownloader baseDirectory 一致
+      // 统一按方案 1 落入 <根目录>/downloads
       final docsDir = await getApplicationDocumentsDirectory();
+      final configuredBase = await storage.resolveBaseOutputDir();
+      final defaultDownloadsDir = await storage.resolveDownloadsDir();
+      String resolvedDirPath = defaultDownloadsDir;
+      if (savePath != null && savePath.isNotEmpty) {
+        final trimmed = savePath.replaceAll(RegExp(r'[/\\]+$'), '');
+        if (trimmed != configuredBase) {
+          if (Directory(savePath).existsSync()) {
+            resolvedDirPath = savePath;
+          } else if (savePath.endsWith('.$format')) {
+            resolvedDirPath = File(savePath).parent.path;
+          }
+        }
+      }
       BaseDirectory baseDir = BaseDirectory.applicationDocuments;
       String subDirectory = 'downloads';
-      String resolvedDirPath =
-          '${docsDir.path}${Platform.pathSeparator}$subDirectory';
-      if (savePath != null && savePath.isNotEmpty) {
-        if (Directory(savePath).existsSync()) {
-          resolvedDirPath = savePath;
-        } else if (savePath.endsWith('.$format')) {
-          resolvedDirPath = File(savePath).parent.path;
-        }
-        if (resolvedDirPath.startsWith(docsDir.path)) {
-          subDirectory = resolvedDirPath
-              .substring(docsDir.path.length)
-              .replaceAll(RegExp(r'^[/\\]+'), '');
-        } else {
-          baseDir = BaseDirectory.root;
-          subDirectory = resolvedDirPath;
-        }
+      if (resolvedDirPath.startsWith(docsDir.path)) {
+        subDirectory = resolvedDirPath
+            .substring(docsDir.path.length)
+            .replaceAll(RegExp(r'^[/\\]+'), '');
+      } else {
+        baseDir = BaseDirectory.root;
+        subDirectory = resolvedDirPath;
       }
       final targetDir = Directory(resolvedDirPath);
       if (!await targetDir.exists()) {
@@ -291,9 +339,15 @@ class DownloadService with ChangeNotifier {
         Logger.e('FileDownloader().enqueue returned false for $taskId');
         final idx = tasks.indexWhere((t) => t.id == taskId);
         if (idx != -1) {
-          tasks[idx] = tasks[idx].copyWith(status: DownloadStatus.failed);
+          final failedTask = tasks[idx].copyWith(status: DownloadStatus.failed);
+          tasks[idx] = failedTask;
           notifyListeners();
           await _persistTasks();
+          _recordDownloadOutcome(
+            failedTask,
+            RecordStatus.failed,
+            errorMessage: 'Enqueue failed',
+          );
         }
         return null;
       }
@@ -415,16 +469,42 @@ class DownloadService with ChangeNotifier {
           totalBytes: received,
           downloadedBytes: received);
       await _persistTasks();
+      final completedTask = tasks.cast<DownloadTaskModel?>().firstWhere(
+            (t) => t?.id == taskId,
+            orElse: () => taskModel.copyWith(
+              status: DownloadStatus.completed,
+              totalBytes: received,
+              downloadedBytes: received,
+              savePath: targetPath,
+            ),
+          );
+      if (completedTask != null) {
+        _recordDownloadOutcome(completedTask, RecordStatus.success);
+      }
     } catch (e) {
       try {
         await sink?.close();
       } catch (_) {}
       sink = null;
+      final currentTask = tasks.cast<DownloadTaskModel?>().firstWhere(
+            (t) => t?.id == taskId,
+            orElse: () => taskModel,
+          );
       if (_cancelledRelayTasks.contains(taskId)) {
         _updateTask(taskId, status: DownloadStatus.canceled);
+        if (currentTask != null) {
+          _recordDownloadOutcome(currentTask, RecordStatus.canceled);
+        }
       } else {
         Logger.e('Relay download failed ($taskId): $e');
         _updateTask(taskId, status: DownloadStatus.failed);
+        if (currentTask != null) {
+          _recordDownloadOutcome(
+            currentTask,
+            RecordStatus.failed,
+            errorMessage: e is StateError ? e.message : '$e',
+          );
+        }
         Utils.showSnackbar(
           AppStrings.tr('download_failed'),
           '${taskModel.title}: $e',

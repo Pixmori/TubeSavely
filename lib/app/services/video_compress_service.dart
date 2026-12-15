@@ -5,9 +5,11 @@ import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../core/i18n/app_strings.dart';
+import '../core/providers/app_provider_container.dart';
+import '../core/providers/app_services_providers.dart' as providers;
 import '../data/models/video_compress_model.dart';
+import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../widgets/ffmpeg_install_dialog.dart';
 import 'video_processing/ffmpeg_command_builder.dart';
@@ -15,6 +17,7 @@ import 'video_processing/ffmpeg_installer_service.dart';
 
 /// 视频压缩核心服务
 class VideoCompressService {
+  final StorageProvider _storageProvider;
   String? _ffmpegPath;
   String? _ffprobePath;
   bool _isInitialized = false;
@@ -29,7 +32,9 @@ class VideoCompressService {
 
   bool get isAvailable => _isMobile ? _isInitialized : _ffmpegPath != null;
 
-  VideoCompressService() {
+  VideoCompressService({StorageProvider? storageProvider})
+      : _storageProvider = storageProvider ??
+            appProviderContainer.read(providers.storageProvider) {
     initEnvironment();
   }
 
@@ -79,19 +84,10 @@ class VideoCompressService {
     return false;
   }
 
-  /// 获取默认压缩输出目录
+  /// 获取默认压缩输出目录（统一走 <根目录>/compressed）
   Future<String> getDefaultOutputDir() async {
     try {
-      Directory? dir;
-      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-        dir = await getDownloadsDirectory();
-      }
-      dir ??= await getApplicationDocumentsDirectory();
-      final outputDir = Directory(p.join(dir.path, 'TubeSavely_Compressed'));
-      if (!await outputDir.exists()) {
-        await outputDir.create(recursive: true);
-      }
-      return outputDir.path;
+      return await _storageProvider.resolveCompressedDir();
     } catch (e) {
       Logger.e('Error getting default output dir: $e');
       return Directory.current.path;

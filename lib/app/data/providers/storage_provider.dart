@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -307,6 +308,52 @@ class StorageProvider {
   String getDownloadPath() {
     return getSetting('download_path', defaultValue: '') as String? ?? '';
   }
+
+  /// 解析统一根目录（优先读取设置页的 download_path，未设置时默认 <Documents>/TubeSavely）
+  Future<String> resolveBaseOutputDir() async {
+    var base = getDownloadPath().trim().replaceAll(RegExp(r'[/\\]+$'), '');
+    if (base.isEmpty) {
+      final docs = await getApplicationDocumentsDirectory();
+      final docsPath = docs.path.replaceAll(RegExp(r'[/\\]+$'), '');
+      base = p.join(docsPath, 'TubeSavely');
+      await setDownloadPath(base);
+    } else if (p.basename(base).toLowerCase() == 'documents') {
+      try {
+        final docs = await getApplicationDocumentsDirectory();
+        final docsPath = docs.path.replaceAll(RegExp(r'[/\\]+$'), '');
+        if (base == docsPath) {
+          base = p.join(docsPath, 'TubeSavely');
+          await setDownloadPath(base);
+        }
+      } catch (_) {}
+    }
+    if (base.endsWith(':')) {
+      base = '$base${Platform.pathSeparator}';
+    }
+    final dir = Directory(base);
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return base;
+  }
+
+  Future<String> _resolveSubOutputDir(String subDir) async {
+    final base = await resolveBaseOutputDir();
+    final dir = Directory(p.join(base, subDir));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir.path;
+  }
+
+  /// 下载输出目录：<根目录>/downloads
+  Future<String> resolveDownloadsDir() => _resolveSubOutputDir('downloads');
+
+  /// 转换输出目录：<根目录>/converted
+  Future<String> resolveConvertedDir() => _resolveSubOutputDir('converted');
+
+  /// 压缩输出目录：<根目录>/compressed
+  Future<String> resolveCompressedDir() => _resolveSubOutputDir('compressed');
 
   int getDefaultVideoQuality() {
     final val = getSetting('default_video_quality',

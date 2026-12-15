@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/providers/app_provider_container.dart';
@@ -5,6 +6,7 @@ import '../../core/providers/app_services_providers.dart' as providers;
 import '../models/video_model.dart';
 import '../providers/api_provider.dart';
 import '../providers/storage_provider.dart';
+import '../../services/record_service.dart';
 import '../../services/video_parser_service.dart';
 import '../../utils/logger.dart';
 import '../../utils/constants.dart';
@@ -13,17 +15,21 @@ class VideoRepository {
   final ApiProvider _apiProvider;
   final StorageProvider _storageProvider;
   final VideoParserService _videoParserService;
+  final RecordService _recordService;
 
   VideoRepository({
     ApiProvider? apiProvider,
     StorageProvider? storageProvider,
     VideoParserService? videoParserService,
+    RecordService? recordService,
   })  : _apiProvider =
             apiProvider ?? appProviderContainer.read(providers.apiProvider),
         _storageProvider = storageProvider ??
             appProviderContainer.read(providers.storageProvider),
         _videoParserService = videoParserService ??
-            appProviderContainer.read(providers.videoParserServiceProvider);
+            appProviderContainer.read(providers.videoParserServiceProvider),
+        _recordService = recordService ??
+            appProviderContainer.read(providers.recordServiceProvider);
 
   bool _isDirectMediaUrl(String candidate) {
     final uri = Uri.tryParse(candidate);
@@ -59,7 +65,36 @@ class VideoRepository {
   }
 
   // 解析视频链接（统一本地解析优先，本地无真实直链时自动回退服务端解析）
-  Future<VideoModel?> parseVideo(String url) async {
+  Future<VideoModel?> parseVideo(
+    String url, {
+    bool recordHistory = true,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+
+    void logParse({
+      VideoModel? video,
+      required bool success,
+      String? errorMessage,
+      String? parseSource,
+    }) {
+      if (!recordHistory) return;
+      stopwatch.stop();
+      unawaited(
+        _recordService
+            .recordParse(
+              url: url,
+              video: video,
+              success: success,
+              errorMessage: errorMessage,
+              durationMs: stopwatch.elapsedMilliseconds,
+              parseSource: parseSource,
+            )
+            .then<void>((_) {}, onError: (Object e, StackTrace _) {
+              Logger.w('Failed to record parse history: $e');
+            }),
+      );
+    }
+
     try {
       // YouTube 本地解析只能生成占位格式且要先请求 oEmbed（国内网络最长
       // 白等 6 秒超时），必然回退服务端，直接走服务端解析。
@@ -71,6 +106,7 @@ class VideoRepository {
           isYouTube ? null : await _videoParserService.parseVideo(url);
       if (localVideo != null && _hasPlayableStream(localVideo, url)) {
         Logger.d('Video parsed successfully using local VideoParserService');
+        logParse(video: localVideo, success: true, parseSource: 'local');
         return localVideo;
       }
 
@@ -87,10 +123,15 @@ class VideoRepository {
             final code = map['code'];
             final data = map['data'];
             if ((code == 200 || code == '200' || code == null) && data is Map) {
-              return VideoModel.fromJson(Map<String, dynamic>.from(data));
+              final parsed =
+                  VideoModel.fromJson(Map<String, dynamic>.from(data));
+              logParse(video: parsed, success: true, parseSource: 'backend');
+              return parsed;
             }
             if (map.containsKey('title') || map.containsKey('qualities')) {
-              return VideoModel.fromJson(map);
+              final parsed = VideoModel.fromJson(map);
+              logParse(video: parsed, success: true, parseSource: 'backend');
+              return parsed;
             }
             backendError =
                 (map['msg'] ?? map['detail'] ?? map['message'])?.toString();
@@ -111,15 +152,27 @@ class VideoRepository {
       }
 
       if (backendError != null && backendError.isNotEmpty) {
+        logParse(
+          video: localVideo,
+          success: false,
+          errorMessage: backendError,
+          parseSource: 'backend',
+        );
         throw StateError(backendError);
       }
 
       Logger.w('Failed to parse video: $url');
+      logParse(
+        video: localVideo,
+        success: false,
+        errorMessage: 'No playable stream found',
+      );
       return null;
     } on StateError {
       rethrow;
     } catch (e) {
       Logger.e('Error parsing video: $e');
+      logParse(success: false, errorMessage: '$e');
       return null;
     }
   }

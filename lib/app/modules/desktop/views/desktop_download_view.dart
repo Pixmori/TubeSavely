@@ -8,13 +8,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
+import '../../../data/models/activity_record_model.dart';
 import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/media_download_request.dart';
+import '../../../services/record_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/system_proxy.dart';
 import '../../../utils/utils.dart';
@@ -209,9 +211,22 @@ class DesktopDownloadItem {
   }
 }
 
+/// 用于外部（如记录弹窗）触发桌面端下载页解析链接的轻量控制器
+class DesktopDownloadController {
+  Future<bool> Function(String url)? _onParseUrl;
+
+  Future<bool> parseUrl(String url) async {
+    final handler = _onParseUrl;
+    if (handler == null) return false;
+    return handler(url);
+  }
+}
+
 /// 桌面端专属下载主页面（完全兼容原生桌面端布局）
 class DesktopDownloadView extends ConsumerStatefulWidget {
-  const DesktopDownloadView({super.key});
+  const DesktopDownloadView({super.key, this.controller});
+
+  final DesktopDownloadController? controller;
 
   @override
   ConsumerState<DesktopDownloadView> createState() =>
@@ -223,6 +238,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   late final StorageProvider _storage = ref.read(storageProvider);
   late final VideoRepository _videoRepository =
       ref.read(videoRepositoryProvider);
+  late final RecordService _recordService = ref.read(recordServiceProvider);
 
   final List<DesktopDownloadItem> _items = [];
   final TextEditingController _urlController = TextEditingController();
@@ -232,7 +248,32 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller?._onParseUrl = _handleExternalParseUrl;
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopDownloadView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (oldWidget.controller?._onParseUrl == _handleExternalParseUrl) {
+        oldWidget.controller?._onParseUrl = null;
+      }
+      widget.controller?._onParseUrl = _handleExternalParseUrl;
+    }
+  }
+
+  Future<bool> _handleExternalParseUrl(String url) async {
+    if (_isParsing) return false;
+    return _parseAndAddUrl(url);
+  }
+
+  @override
   void dispose() {
+    if (widget.controller?._onParseUrl == _handleExternalParseUrl) {
+      widget.controller?._onParseUrl = null;
+    }
     _urlController.dispose();
     super.dispose();
   }
@@ -478,25 +519,15 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   Future<void> _startDownload(DesktopDownloadItem item) async {
     if (item.isDownloading) return;
 
-    var saveDir = _storage.getDownloadPath().trim();
-    if (saveDir.isEmpty) {
-      final docs = await getApplicationDocumentsDirectory();
-      saveDir = '${docs.path}${Platform.pathSeparator}downloads';
-      await _storage.setDownloadPath(saveDir);
+    if (_storage.getDownloadPath().trim().isEmpty) {
+      final base = await _storage.resolveBaseOutputDir();
+      await _storage.setDownloadPath(base);
     }
-    saveDir = saveDir.replaceAll(RegExp(r'[/\\]+$'), '');
-    if (saveDir.endsWith(':')) {
-      saveDir = '$saveDir${Platform.pathSeparator}';
-    }
-    final dir = Directory(saveDir);
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
+    final saveDir = await _storage.resolveDownloadsDir();
 
     var fileName = item.downloadFileName;
     var safeExt = fileName.split('.').last;
-    final separator = saveDir.endsWith(Platform.pathSeparator) ? '' : Platform.pathSeparator;
-    var targetPath = '$saveDir$separator$fileName';
+    var targetPath = p.join(saveDir, fileName);
     Logger.i('Desktop download targetPath: $targetPath');
 
     setState(() {
@@ -521,8 +552,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     if (mediaRequest.outputExtension != safeExt) {
       safeExt = mediaRequest.outputExtension;
       fileName = '${fileName.substring(0, fileName.length - fileName.split('.').last.length)}$safeExt';
-      targetPath = '$saveDir$separator$fileName';
+      targetPath = p.join(saveDir, fileName);
     }
+
+    final stopwatch = Stopwatch()..start();
+    var didRecode = false;
 
     try {
       String downloadUrl = mediaRequest.url;
@@ -567,6 +601,26 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             item.localPath = targetPath;
           });
         }
+        stopwatch.stop();
+        unawaited(
+          _recordService
+              .recordDownload(
+                title: item.video.title,
+                sourceUrl: item.video.url,
+                outputPath: targetPath,
+                thumbnail: item.video.thumbnail,
+                platform: item.video.platform,
+                quality: item.selectedQuality,
+                format: safeExt.toUpperCase(),
+                fileSizeBytes: savedBytes,
+                status: RecordStatus.success,
+                videoId: item.video.id,
+                durationMs: stopwatch.elapsedMilliseconds,
+              )
+              .then<void>((_) {}, onError: (Object err, StackTrace _) {
+                Logger.w('Failed to record desktop HLS download: $err');
+              }),
+        );
         return;
       }
 
@@ -575,10 +629,41 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
 
       if (_storage.getAutoRecode() &&
           const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
+        didRecode = true;
         await _autoRecodeIfNeeded(targetPath, safeExt, item);
       }
+
+      int finalBytes = item.totalBytes;
+      try {
+        final f = File(targetPath);
+        if (await f.exists()) {
+          finalBytes = await f.length();
+        }
+      } catch (_) {}
+      stopwatch.stop();
+      unawaited(
+        _recordService
+            .recordDownload(
+              title: item.video.title,
+              sourceUrl: item.video.url,
+              outputPath: targetPath,
+              thumbnail: item.video.thumbnail,
+              platform: item.video.platform,
+              quality: item.selectedQuality,
+              format: safeExt.toUpperCase(),
+              fileSizeBytes: finalBytes,
+              status: RecordStatus.success,
+              videoId: item.video.id,
+              durationMs: stopwatch.elapsedMilliseconds,
+              recoded: didRecode,
+            )
+            .then<void>((_) {}, onError: (Object err, StackTrace _) {
+              Logger.w('Failed to record desktop download: $err');
+            }),
+      );
     } catch (e) {
       Logger.e('Error downloading video: $e');
+      stopwatch.stop();
       if (mounted) {
         setState(() {
           item.isDownloading = false;
@@ -587,6 +672,25 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         });
       }
       final msg = e is StateError ? e.message.toString() : AppStrings.tr('dl_failed_retry');
+      unawaited(
+        _recordService
+            .recordDownload(
+              title: item.video.title,
+              sourceUrl: item.video.url,
+              outputPath: targetPath,
+              thumbnail: item.video.thumbnail,
+              platform: item.video.platform,
+              quality: item.selectedQuality,
+              format: safeExt.toUpperCase(),
+              status: RecordStatus.failed,
+              errorMessage: msg,
+              videoId: item.video.id,
+              durationMs: stopwatch.elapsedMilliseconds,
+            )
+            .then<void>((_) {}, onError: (Object err, StackTrace _) {
+              Logger.w('Failed to record desktop download failure: $err');
+            }),
+      );
       Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
     }
   }
@@ -666,15 +770,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         return;
       }
     }
-    var dir = _storage.getDownloadPath().trim();
-    if (dir.isEmpty) {
-      final docs = await getApplicationDocumentsDirectory();
-      dir = '${docs.path}${Platform.pathSeparator}downloads';
-    }
-    final directory = Directory(dir);
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
-    }
+    final dir = await _storage.resolveDownloadsDir();
     if (Platform.isMacOS) {
       await Process.run('open', [dir]);
     } else if (Platform.isWindows) {
@@ -1032,7 +1128,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     return Container(
       key: key,
       margin: const EdgeInsets.only(bottom: 12),
-      height: 102,
+      height: 104,
+      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(8),
@@ -1045,16 +1142,14 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 左侧 130x94 缩略图
+          // 左侧缩略图（与右侧标题、进度条上下对齐）
           ClipRRect(
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(8),
-              bottomLeft: Radius.circular(8),
-            ),
+            borderRadius: BorderRadius.circular(6),
             child: SizedBox(
-              width: 130,
-              height: 102,
+              width: 134,
+              height: 84,
               child: item.video.thumbnail != null &&
                       item.video.thumbnail!.isNotEmpty
                   ? CachedNetworkImage(
@@ -1088,22 +1183,27 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
 
           // 中间信息与进度条
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    item.video.title.isNotEmpty
-                        ? item.video.title
-                        : 'video.mp4',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                  SizedBox(
+                    height: 36,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        item.video.title.isNotEmpty
+                            ? item.video.title
+                            : 'video.mp4',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
                   Row(
@@ -1245,7 +1345,6 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                   ),
                 ],
               ),
-            ),
           ),
           const SizedBox(width: 8),
 

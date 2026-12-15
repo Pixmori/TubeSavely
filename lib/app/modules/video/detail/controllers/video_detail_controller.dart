@@ -207,7 +207,10 @@ class VideoDetailController with ChangeNotifier {
       try {
         isParsing = true;
         _notify();
-        final parsed = await _videoRepository.parseVideo(current.url);
+        final parsed = await _videoRepository.parseVideo(
+          current.url,
+          recordHistory: !silent,
+        );
         if (parsed != null &&
             (parsed.formats.isNotEmpty || parsed.qualities.isNotEmpty)) {
           setVideo(parsed);
@@ -473,12 +476,6 @@ class VideoDetailController with ChangeNotifier {
         await _videoPlayerRepository.playVideo(url: videoUrl, video: video);
         isPlaying = true;
         _notify();
-
-        try {
-          await _videoRepository.addToDownloadHistory(video!);
-        } catch (historyError) {
-          Logger.e('添加到历史记录时出错: $historyError');
-        }
       } else {
         Utils.showSnackbar(
           AppStrings.tr('error'),

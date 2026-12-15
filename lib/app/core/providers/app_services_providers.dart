@@ -12,6 +12,7 @@ import '../../data/repositories/video_player_repository.dart';
 import '../../data/repositories/video_repository.dart';
 import '../../services/download_service.dart';
 import '../../services/init_services.dart';
+import '../../services/record_service.dart';
 import '../../services/user_service.dart';
 import '../../services/video_compress_service.dart';
 import '../../services/video_converter_service.dart';
@@ -37,15 +38,25 @@ final videoParserServiceProvider = Provider<VideoParserService>((ref) {
 });
 
 final videoCompressServiceProvider = Provider<VideoCompressService>((ref) {
-  return VideoCompressService();
+  return VideoCompressService(storageProvider: ref.read(storageProvider));
+});
+
+final recordServiceProvider = Provider<RecordService>((ref) {
+  return RecordService(storageProvider: ref.read(storageProvider));
 });
 
 final downloadServiceProvider = Provider<DownloadService>((ref) {
-  return DownloadService(storageProvider: ref.read(storageProvider));
+  return DownloadService(
+    storageProvider: ref.read(storageProvider),
+    recordService: ref.read(recordServiceProvider),
+  );
 });
 
 final videoConverterServiceProvider = Provider<VideoConverterService>((ref) {
-  return VideoConverterService(storageProvider: ref.read(storageProvider));
+  return VideoConverterService(
+    storageProvider: ref.read(storageProvider),
+    recordService: ref.read(recordServiceProvider),
+  );
 });
 
 final videoPlayerServiceProvider = Provider<VideoPlayerService>((ref) {
@@ -73,6 +84,7 @@ final videoRepositoryProvider = Provider<VideoRepository>((ref) {
     apiProvider: ref.read(apiProvider),
     storageProvider: ref.read(storageProvider),
     videoParserService: ref.read(videoParserServiceProvider),
+    recordService: ref.read(recordServiceProvider),
   );
 });
 

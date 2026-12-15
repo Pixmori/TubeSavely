@@ -4,13 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
+import '../../../data/models/activity_record_model.dart';
+import '../../../utils/utils.dart';
 import '../../../widgets/user_avatar.dart';
+import '../../video/compress/providers/compress_provider.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 import 'desktop_auth_dialog.dart';
 import 'desktop_compress_view.dart';
 import 'desktop_convert_view.dart';
 import 'desktop_download_view.dart';
+import 'desktop_records_dialog.dart';
 import 'desktop_setting_dialog.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
@@ -32,6 +36,61 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   DesktopTabType _currentTab = DesktopTabType.download;
   late final PageController _pageController;
   late final Future<PackageInfo> _packageInfoFuture;
+  final DesktopDownloadController _downloadController =
+      DesktopDownloadController();
+
+  RecordType _initialRecordTypeForCurrentTab() {
+    return switch (_currentTab) {
+      DesktopTabType.download => RecordType.download,
+      DesktopTabType.convert => RecordType.convert,
+      DesktopTabType.compress => RecordType.compress,
+    };
+  }
+
+  void _openRecordsDialog(BuildContext context) {
+    DesktopRecordsDialog.show(
+      context,
+      initialType: _initialRecordTypeForCurrentTab(),
+      onReparseUrl: (url) {
+        _switchTab(DesktopTabType.download);
+        _downloadController.parseUrl(url);
+      },
+      onSendToConvert: (filePath) async {
+        final exists = await File(filePath).exists();
+        if (!mounted) return;
+        if (!exists) {
+          Utils.showSnackbar(
+            AppStrings.tr('tips'),
+            AppStrings.tr('file_not_exist'),
+            isError: true,
+          );
+          return;
+        }
+        _switchTab(DesktopTabType.convert);
+        final preferredFormat =
+            ref.read(storageProvider).getDefaultVideoFormat().toLowerCase();
+        await ref.read(videoConverterServiceProvider).createTask(
+              sourceFilePath: filePath,
+              format: preferredFormat,
+              resolution: '原画质',
+            );
+      },
+      onSendToCompress: (filePath) async {
+        final exists = await File(filePath).exists();
+        if (!mounted) return;
+        if (!exists) {
+          Utils.showSnackbar(
+            AppStrings.tr('tips'),
+            AppStrings.tr('file_not_exist'),
+            isError: true,
+          );
+          return;
+        }
+        _switchTab(DesktopTabType.compress);
+        await ref.read(compressProvider.notifier).addVideoFiles([filePath]);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -280,6 +339,16 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
+                          tooltip: AppStrings.tr('records_center_title'),
+                          icon: Icon(
+                            Icons.history_rounded,
+                            color: theme.colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                          onPressed: () => _openRecordsDialog(context),
+                        ),
+                        IconButton(
+                          iconSize: 20,
+                          splashRadius: 18,
                           tooltip: AppStrings.tr('general_settings'),
                           icon: Icon(
                             Icons.settings,
@@ -319,10 +388,10 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                 child: PageView(
                   controller: _pageController,
                   physics: const NeverScrollableScrollPhysics(),
-                  children: const [
-                    DesktopDownloadView(),
-                    DesktopConvertView(),
-                    DesktopCompressView(),
+                  children: [
+                    DesktopDownloadView(controller: _downloadController),
+                    const DesktopConvertView(),
+                    const DesktopCompressView(),
                   ],
                 ),
               ),

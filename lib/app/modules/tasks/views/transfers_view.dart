@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
+import '../../../data/models/activity_record_model.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../../history/providers/history_provider.dart';
+import '../../history/providers/records_provider.dart';
 import '../../history/views/history_view.dart';
 import '../../main/providers/main_provider.dart';
 import '../providers/tasks_provider.dart';
@@ -67,7 +68,8 @@ class _TransfersViewState extends ConsumerState<TransfersView>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tasksEditing = ref.watch(tasksProvider).isEditing;
-    final historyEditing = ref.watch(historyProvider).isEditing;
+    final historyEditing =
+        ref.watch(recordsProvider(RecordsScope.mobileTransfers)).isEditing;
     final isEditing = _currentTab == 0 ? tasksEditing : historyEditing;
 
     return Scaffold(
@@ -89,7 +91,11 @@ class _TransfersViewState extends ConsumerState<TransfersView>
               if (_currentTab == 0) {
                 ref.read(tasksProvider.notifier).toggleEditMode();
               } else {
-                ref.read(historyProvider.notifier).toggleEditMode();
+                ref
+                    .read(
+                      recordsProvider(RecordsScope.mobileTransfers).notifier,
+                    )
+                    .toggleEditMode();
               }
             },
           ),
@@ -99,7 +105,11 @@ class _TransfersViewState extends ConsumerState<TransfersView>
         controller: _tabController,
         children: const [
           TasksView(embedded: true),
-          HistoryView(embedded: true),
+          HistoryView(
+            embedded: true,
+            initialType: RecordType.download,
+            scope: RecordsScope.mobileTransfers,
+          ),
         ],
       ),
     );
