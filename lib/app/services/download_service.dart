@@ -370,6 +370,17 @@ class DownloadService with ChangeNotifier {
         } catch (_) {}
         throw StateError(message);
       }
+      final contentType = response.headers['content-type'] ?? '';
+      if (contentType.contains('json') || contentType.contains('text/')) {
+        var message = AppStrings.tr('dl_failed_retry');
+        try {
+          final decoded = jsonDecode(await response.stream.bytesToString());
+          if (decoded is Map && decoded['msg'] != null) {
+            message = decoded['msg'].toString();
+          }
+        } catch (_) {}
+        throw StateError(message);
+      }
       var total = int.tryParse(
               response.headers['x-estimated-content-length'] ?? '') ??
           0;
@@ -380,7 +391,8 @@ class DownloadService with ChangeNotifier {
       sink = File(targetPath).openWrite();
       var received = 0;
       var lastNotify = DateTime.now();
-      await for (final chunk in response.stream) {
+      await for (final chunk
+          in response.stream.timeout(const Duration(seconds: 60))) {
         if (_cancelledRelayTasks.contains(taskId)) {
           throw StateError('cancelled');
         }
@@ -492,7 +504,8 @@ class DownloadService with ChangeNotifier {
       final filePath = task.savePath != null && task.savePath!.isNotEmpty
           ? task.savePath!
           : '${docsDir.path}${Platform.pathSeparator}downloads${Platform.pathSeparator}$fileName';
-      final pending = task.copyWith(status: DownloadStatus.pending);
+      final pending = task.copyWith(
+          status: DownloadStatus.pending, downloadedBytes: 0);
       final index = tasks.indexWhere((t) => t.id == task.id);
       if (index != -1) tasks[index] = pending;
       notifyListeners();

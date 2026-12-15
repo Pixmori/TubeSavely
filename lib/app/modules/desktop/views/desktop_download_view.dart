@@ -107,7 +107,7 @@ class DesktopDownloadItem {
   VideoFormat? get matchedFormat {
     if (video.formats.isEmpty) return null;
     final normFormat = selectedFormat.toLowerCase();
-    if (const {'mp3', 'm4a', 'webm', 'opus', 'aac', 'ogg'}
+    if (const {'mp3', 'm4a', 'opus', 'aac', 'ogg'}
         .contains(normFormat)) {
       return MediaDownloadRequest.bestAudioFormat(video);
     }

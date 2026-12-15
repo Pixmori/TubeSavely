@@ -92,7 +92,7 @@ class MediaDownloadRequest {
     return audios.isEmpty ? null : audios.first;
   }
 
-  static const _audioExtensions = {'mp3', 'm4a', 'webm', 'opus', 'aac', 'ogg'};
+  static const _audioExtensions = {'mp3', 'm4a', 'opus', 'aac', 'ogg'};
 
   /// 构建下载请求：常规直链走源站 GET；YouTube / 小红书 / B站 / 快手 / HLS / 纯视频流走服务端 /api/v1/videos/download 中转与音视频合并。
   /// 选择音频格式（mp3/m4a/webm 等）时选最高码率音轨，YouTube 音频由服务端转码为 MP3。
