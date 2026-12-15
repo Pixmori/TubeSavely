@@ -61,8 +61,14 @@ class VideoRepository {
   // 解析视频链接（统一本地解析优先，本地无真实直链时自动回退服务端解析）
   Future<VideoModel?> parseVideo(String url) async {
     try {
+      // YouTube 本地解析只能生成占位格式且要先请求 oEmbed（国内网络最长
+      // 白等 6 秒超时），必然回退服务端，直接走服务端解析。
+      final lowerUrl = url.toLowerCase();
+      final isYouTube =
+          lowerUrl.contains('youtube.com/') || lowerUrl.contains('youtu.be/');
       // 1. 优先使用客户端本地解析器（免登录、使用用户本地网络）
-      final localVideo = await _videoParserService.parseVideo(url);
+      final localVideo =
+          isYouTube ? null : await _videoParserService.parseVideo(url);
       if (localVideo != null && _hasPlayableStream(localVideo, url)) {
         Logger.d('Video parsed successfully using local VideoParserService');
         return localVideo;

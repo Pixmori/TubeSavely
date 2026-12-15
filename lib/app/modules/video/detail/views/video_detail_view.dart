@@ -373,8 +373,16 @@ class _VideoDetailViewState extends State<VideoDetailView> {
     final qualityLabels = video.qualities.isNotEmpty
         ? video.qualities.map((q) => q.label).toSet().toList()
         : const ['1080P', '720P', '480P'];
+    final isYouTube = (video.platform ?? '').toLowerCase() == 'youtube' ||
+        video.url.toLowerCase().contains('youtube.com/') ||
+        video.url.toLowerCase().contains('youtu.be/');
     final formatLabels = video.formats.isNotEmpty
-        ? video.formats.map((f) => f.label).toSet().toList()
+        ? video.formats
+            .map((f) => isYouTube && (f.vcodec ?? '').toLowerCase() == 'none'
+                ? 'MP3'
+                : f.label)
+            .toSet()
+            .toList()
         : const ['MP4', 'MKV', 'MP3'];
 
     return SizedBox(

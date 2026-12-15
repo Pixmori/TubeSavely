@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 import 'package:tubesavely/app/core/providers/app_provider_container.dart';
@@ -21,6 +22,8 @@ class DownloadService with ChangeNotifier {
   final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
   final Set<String> _retryingTasks = {};
+  final Map<String, http.Client> _relayClients = {};
+  final Set<String> _cancelledRelayTasks = {};
   final Future<bool> Function(DownloadTask) _enqueue;
 
   DownloadService({
@@ -203,7 +206,15 @@ class DownloadService with ChangeNotifier {
       if (cleanTitle.length > 80) {
         cleanTitle = cleanTitle.substring(0, 80).trim();
       }
-      final String fileName = '${cleanTitle}_$quality.$format';
+      final storage = _storageProvider;
+      final token = await storage.getUserToken();
+      final mediaRequest = MediaDownloadRequest.forVideo(
+          video, token,
+          quality: quality,
+          format: format,
+          includeAudio: storage.getMergeAudio());
+      final String fileName =
+          '${cleanTitle}_$quality.${mediaRequest.outputExtension}';
 
       // 确保默认下载目录在 applicationDocuments/downloads 下，与 FileDownloader baseDirectory 一致
       final docsDir = await getApplicationDocumentsDirectory();
@@ -233,14 +244,6 @@ class DownloadService with ChangeNotifier {
       final fullFilePath =
           '$resolvedDirPath${Platform.pathSeparator}$fileName';
 
-      final storage = _storageProvider;
-      final token = await storage.getUserToken();
-      final mediaRequest = MediaDownloadRequest.forVideo(
-          video, token,
-          quality: quality,
-          format: format,
-          includeAudio: storage.getMergeAudio());
-
       final DownloadTaskModel taskModel = DownloadTaskModel(
         id: taskId,
         videoId: video.id ?? '',
@@ -253,6 +256,7 @@ class DownloadService with ChangeNotifier {
         savePath: fullFilePath,
         requestUrl: mediaRequest.url,
         requestBody: mediaRequest.body,
+        totalBytes: mediaRequest.estimatedBytes,
         status: DownloadStatus.pending,
         createdAt: DateTime.now(),
       );
@@ -275,6 +279,11 @@ class DownloadService with ChangeNotifier {
         allowPause: mediaRequest.method == 'GET',
         metaData: taskId,
       );
+
+      if (mediaRequest.body != null) {
+        unawaited(_startRelayDownload(taskModel, mediaRequest, fullFilePath));
+        return taskModel;
+      }
 
       _taskCache[taskId] = bgTask;
       final enqueued = await FileDownloader().enqueue(bgTask);
@@ -312,7 +321,114 @@ class DownloadService with ChangeNotifier {
   }
 
   Future<bool> cancelTask(String taskId) async {
+    final relayClient = _relayClients[taskId];
+    if (relayClient != null) {
+      _cancelledRelayTasks.add(taskId);
+      relayClient.close();
+      _updateTask(taskId, status: DownloadStatus.canceled);
+      return true;
+    }
     return await FileDownloader().cancelTaskWithId(taskId);
+  }
+
+  void _updateTask(String taskId,
+      {DownloadStatus? status, int? totalBytes, int? downloadedBytes}) {
+    final index = tasks.indexWhere((task) => task.id == taskId);
+    if (index == -1) return;
+    tasks[index] = tasks[index].copyWith(
+      status: status,
+      totalBytes: totalBytes,
+      downloadedBytes: downloadedBytes,
+      completedAt: status == DownloadStatus.completed
+          ? DateTime.now()
+          : tasks[index].completedAt,
+    );
+    notifyListeners();
+  }
+
+  /// Stream a server-relay (POST) download, reporting real progress from
+  /// bytes received against the server estimated size.
+  Future<void> _startRelayDownload(DownloadTaskModel taskModel,
+      MediaDownloadRequest mediaRequest, String targetPath) async {
+    final taskId = taskModel.id;
+    final client = http.Client();
+    _relayClients[taskId] = client;
+    IOSink? sink;
+    try {
+      _updateTask(taskId, status: DownloadStatus.downloading);
+      final request = http.Request('POST', Uri.parse(mediaRequest.url));
+      request.headers.addAll(mediaRequest.headers);
+      request.body = jsonEncode(mediaRequest.body);
+      final response = await client.send(request);
+      if (response.statusCode >= 400) {
+        var message = 'HTTP ${response.statusCode}';
+        try {
+          final decoded = jsonDecode(await response.stream.bytesToString());
+          if (decoded is Map && decoded['msg'] != null) {
+            message = decoded['msg'].toString();
+          }
+        } catch (_) {}
+        throw StateError(message);
+      }
+      var total = int.tryParse(
+              response.headers['x-estimated-content-length'] ?? '') ??
+          0;
+      if (total <= 0) total = response.contentLength ?? 0;
+      if (total <= 0) total = mediaRequest.estimatedBytes;
+      if (total > 0) _updateTask(taskId, totalBytes: total);
+
+      sink = File(targetPath).openWrite();
+      var received = 0;
+      var lastNotify = DateTime.now();
+      await for (final chunk in response.stream) {
+        if (_cancelledRelayTasks.contains(taskId)) {
+          throw StateError('cancelled');
+        }
+        sink.add(chunk);
+        received += chunk.length;
+        final now = DateTime.now();
+        if (now.difference(lastNotify).inMilliseconds >= 250) {
+          lastNotify = now;
+          _updateTask(taskId,
+              downloadedBytes: received,
+              totalBytes: total > received ? total : received);
+        }
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      if (received == 0) throw StateError('The downloaded media file is empty');
+      _updateTask(taskId,
+          status: DownloadStatus.completed,
+          totalBytes: received,
+          downloadedBytes: received);
+      await _persistTasks();
+    } catch (e) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      sink = null;
+      if (_cancelledRelayTasks.contains(taskId)) {
+        _updateTask(taskId, status: DownloadStatus.canceled);
+      } else {
+        Logger.e('Relay download failed ($taskId): $e');
+        _updateTask(taskId, status: DownloadStatus.failed);
+        Utils.showSnackbar(
+          AppStrings.tr('download_failed'),
+          '${taskModel.title}: $e',
+          isError: true,
+        );
+      }
+      try {
+        final partial = File(targetPath);
+        if (await partial.exists()) await partial.delete();
+      } catch (_) {}
+      await _persistTasks();
+    } finally {
+      _relayClients.remove(taskId);
+      _cancelledRelayTasks.remove(taskId);
+      client.close();
+    }
   }
 
   Future<bool> retryTask(String taskId) async {
@@ -372,6 +488,23 @@ class DownloadService with ChangeNotifier {
             if (source != null && source.host.isNotEmpty)
               'Referer': '${source.scheme}://${source.host}/',
           };
+    if (isPostRelay) {
+      final filePath = task.savePath != null && task.savePath!.isNotEmpty
+          ? task.savePath!
+          : '${docsDir.path}${Platform.pathSeparator}downloads${Platform.pathSeparator}$fileName';
+      final pending = task.copyWith(status: DownloadStatus.pending);
+      final index = tasks.indexWhere((t) => t.id == task.id);
+      if (index != -1) tasks[index] = pending;
+      notifyListeners();
+      await _persistTasks();
+      unawaited(_startRelayDownload(
+        pending,
+        MediaDownloadRequest(targetUrl, headers, task.requestBody,
+            estimatedBytes: task.totalBytes),
+        filePath,
+      ));
+      return true;
+    }
     final bgTask = DownloadTask(
       taskId: task.id,
       url: targetUrl,

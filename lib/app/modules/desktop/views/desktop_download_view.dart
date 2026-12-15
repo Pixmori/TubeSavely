@@ -82,9 +82,22 @@ class DesktopDownloadItem {
     return labels.isNotEmpty ? labels : const ['Original'];
   }
 
+  bool get _isYouTube {
+    final lowerUrl = video.url.toLowerCase();
+    return (video.platform ?? '').toLowerCase() == 'youtube' ||
+        lowerUrl.contains('youtube.com/') ||
+        lowerUrl.contains('youtu.be/');
+  }
+
   List<String> get availableFormats {
     final labels = video.formats
-        .map((f) => f.label.trim().toUpperCase())
+        .map((f) {
+          // YouTube audio tracks are delivered as MP3 by the server.
+          if (_isYouTube && (f.vcodec ?? '').toLowerCase() == 'none') {
+            return 'MP3';
+          }
+          return f.label.trim().toUpperCase();
+        })
         .where((l) => l.isNotEmpty)
         .toSet()
         .toList();
@@ -94,6 +107,10 @@ class DesktopDownloadItem {
   VideoFormat? get matchedFormat {
     if (video.formats.isEmpty) return null;
     final normFormat = selectedFormat.toLowerCase();
+    if (const {'mp3', 'm4a', 'webm', 'opus', 'aac', 'ogg'}
+        .contains(normFormat)) {
+      return MediaDownloadRequest.bestAudioFormat(video);
+    }
     var candidates = video.formats
         .where((f) => f.url.isNotEmpty && f.label.toLowerCase() == normFormat)
         .toList();
@@ -301,7 +318,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         throw StateError(AppStrings.tr('dl_html_content_error'));
       }
 
-      final total = response.contentLength ?? 0;
+      var total = int.tryParse(
+              response.headers['x-estimated-content-length'] ?? '') ??
+          0;
+      if (total <= 0) total = response.contentLength ?? 0;
+      if (total <= 0) total = mediaRequest?.estimatedBytes ?? 0;
       int received = 0;
       int lastReceived = 0;
       final file = File(targetPath);
@@ -386,10 +407,10 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       await dir.create(recursive: true);
     }
 
-    final fileName = item.downloadFileName;
-    final safeExt = fileName.split('.').last;
+    var fileName = item.downloadFileName;
+    var safeExt = fileName.split('.').last;
     final separator = saveDir.endsWith(Platform.pathSeparator) ? '' : Platform.pathSeparator;
-    final targetPath = '$saveDir$separator$fileName';
+    var targetPath = '$saveDir$separator$fileName';
     Logger.i('Desktop download targetPath: $targetPath');
 
     setState(() {
@@ -408,6 +429,13 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       format: item.selectedFormat,
       includeAudio: _storage.getMergeAudio(),
     );
+    // Filename extension must match what is actually delivered
+    // (YouTube audio arrives as MP3 whatever track was selected).
+    if (mediaRequest.outputExtension != safeExt) {
+      safeExt = mediaRequest.outputExtension;
+      fileName = '${fileName.substring(0, fileName.length - fileName.split('.').last.length)}$safeExt';
+      targetPath = '$saveDir$separator$fileName';
+    }
 
     try {
       String downloadUrl = mediaRequest.url;
@@ -904,7 +932,13 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
     final matched = item.matchedFormat;
-    final sizeText = matched?.formattedFileSize ?? '';
+    // YouTube audio size shown is the MP3 output estimate, matching the
+    // download total, not the source track size.
+    final isYouTubeAudio = item._isYouTube &&
+        (matched?.vcodec ?? '').toLowerCase() == 'none';
+    final sizeText = isYouTubeAudio && (item.video.duration ?? 0) > 0
+        ? _formatFileSize(item.video.duration! * 192 * 1000 ~/ 8)
+        : (matched?.formattedFileSize ?? '');
 
     return Container(
       key: key,
