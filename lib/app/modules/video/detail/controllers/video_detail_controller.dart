@@ -226,7 +226,9 @@ class VideoDetailController with ChangeNotifier {
         if (!silent) {
           Utils.showSnackbar(
             AppStrings.tr('error'),
-            AppStrings.tr('detail_parse_failed_detail', params: {'error': '$e'}),
+            AppStrings.tr('detail_parse_failed_detail', params: {
+              'error': e is StateError ? e.message : '$e',
+            }),
             isError: true,
           );
         }

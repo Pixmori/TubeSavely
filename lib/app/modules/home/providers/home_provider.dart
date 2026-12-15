@@ -196,7 +196,9 @@ class HomeNotifier extends Notifier<HomeState> {
       Logger.e('解析视频时出错: $e');
       Utils.showSnackbar(
         AppStrings.tr('error'),
-        AppStrings.tr('home_parse_error_detail', params: {'error': '$e'}),
+        AppStrings.tr('home_parse_error_detail', params: {
+          'error': e is StateError ? e.message : '$e',
+        }),
         isError: true,
       );
     } finally {

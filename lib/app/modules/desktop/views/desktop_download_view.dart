@@ -184,10 +184,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       });
 
       // 优先调用 VideoRepository 进行解析（本地解析器优先，后端 API 回退）
-      final video = await _videoRepository.parseVideo(url).timeout(
-            const Duration(seconds: 30),
-            onTimeout: () => null,
-          );
+      final video = await _videoRepository.parseVideo(url);
 
       late final DesktopDownloadItem addedItem;
       if (video != null) {

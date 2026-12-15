@@ -70,7 +70,7 @@ class VideoRepository {
 
       // 2. 本地解析失败或仅返回占位页链接时，自动回退服务端解析（服务端集成 yt-dlp）
       Logger.d(
-          'Local parser returned no playable stream, falling back to backend API: $url');
+          'Local parser returned no playable stream, falling back to backend API');
       String? backendError;
       try {
         final response = await _apiProvider.parseVideo(url);
@@ -95,7 +95,9 @@ class VideoRepository {
             backendError =
                 (body['msg'] ?? body['detail'] ?? body['message'])?.toString();
           }
-          backendError ??= 'HTTP ${response.statusCode ?? "unknown"}';
+          backendError ??= response.statusCode == null
+              ? response.statusText
+              : 'HTTP ${response.statusCode}';
         }
       } catch (apiError) {
         Logger.w('Backend API parsing error: $apiError');

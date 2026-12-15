@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
+import '../../core/i18n/app_strings.dart';
 import '../../core/platform/app_platform.dart';
 import '../../utils/constants.dart';
 import '../../utils/logger.dart';
@@ -49,7 +52,7 @@ class ApiProvider {
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 25),
-                receiveTimeout: const Duration(seconds: 25),
+                receiveTimeout: const Duration(seconds: 45),
                 validateStatus: (_) => true,
               ),
             ) {
@@ -332,22 +335,35 @@ class ApiProvider {
 
   // ==================== 视频相关 ====================
 
-  /// 解析视频链接（使用独立 25s 超时实例）
+  /// Allow the backend to finish its YouTube failover before timing out.
   Future<AppHttpResponse<dynamic>> parseVideo(String url) async {
+    final requestId = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+        '${Random.secure().nextInt(1 << 24).toRadixString(36)}';
+    final timer = Stopwatch()..start();
+    var stage = 'session';
+    int? httpStatus;
+    int? apiCode;
+    String? failure;
     try {
       final revision = _sessionRevision;
       final token = _authToken ?? await _storageProvider.getUserToken();
+      stage = 'request';
       final response = await _parseDio.get<dynamic>(
         '${Constants.API_BASE_URL}/api/v1/videos/parse',
         queryParameters: {'url': url},
         options: Options(
           headers: {
             'Accept': 'application/json',
+            'X-Request-ID': requestId,
             if (token != null && token.isNotEmpty)
               'Authorization': 'Bearer $token',
           },
         ),
       );
+      stage = 'response';
+      httpStatus = response.statusCode;
+      final body = response.data;
+      if (body is Map) apiCode = int.tryParse('${body['code']}');
       final wrapped = AppHttpResponse<dynamic>.fromDio(
         statusCode: response.statusCode,
         statusMessage: response.statusMessage,
@@ -360,11 +376,28 @@ class ApiProvider {
       }
       return wrapped;
     } on DioException catch (e) {
-      return _errorResponseFromDioException(e);
+      failure = e.type.name;
+      httpStatus = e.response?.statusCode;
+      if (httpStatus != null) return _errorResponseFromDioException(e);
+      final messageKey = switch (e.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout => 'parse_timeout',
+        DioExceptionType.connectionError ||
+        DioExceptionType.badCertificate => 'parse_connection_failed',
+        _ => 'home_parse_failed_url',
+      };
+      return AppHttpResponse<dynamic>(statusText: AppStrings.tr(messageKey));
     } catch (e) {
+      failure = e.runtimeType.toString();
       return AppHttpResponse<dynamic>(
-        statusCode: 500,
-        statusText: e.toString(),
+        statusText: AppStrings.tr('home_parse_failed_url'),
+      );
+    } finally {
+      debugPrint(
+        '[TubeSavely] parse id=$requestId stage=$stage '
+        'http=${httpStatus ?? "-"} code=${apiCode ?? "-"} '
+        'error=${failure ?? "-"} elapsed_ms=${timer.elapsedMilliseconds}',
       );
     }
   }

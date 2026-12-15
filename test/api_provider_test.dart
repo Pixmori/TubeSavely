@@ -5,9 +5,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tubesavely/app/core/i18n/app_strings.dart';
+import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/providers/api_provider.dart';
 import 'package:tubesavely/app/data/providers/app_http_response.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
+import 'package:tubesavely/app/data/repositories/video_repository.dart';
+import 'package:tubesavely/app/services/video_parser_service.dart';
 import 'package:tubesavely/app/utils/constants.dart';
 
 class _StubAdapter implements HttpClientAdapter {
@@ -38,6 +42,11 @@ ResponseBody _jsonResponse(Map<String, dynamic> body, int statusCode) {
       Headers.contentTypeHeader: ['application/json; charset=utf-8'],
     },
   );
+}
+
+class _NoLocalStream extends VideoParserService {
+  @override
+  Future<VideoModel?> parseVideo(String url) async => null;
 }
 
 class _MemoryStorageProvider extends StorageProvider {
@@ -87,7 +96,7 @@ void main() {
       parseDio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 25),
-          receiveTimeout: const Duration(seconds: 25),
+          receiveTimeout: const Duration(seconds: 45),
           validateStatus: (_) => true,
         ),
       );
@@ -173,7 +182,7 @@ void main() {
       });
     }
 
-    test('parseVideo uses dedicated 25s parseDio and sends token', () async {
+    test('parseVideo sends the token and a request ID for each attempt', () async {
       storage.token = 'parse-token';
       final response = await apiProvider.parseVideo('https://youtu.be/abc');
 
@@ -182,6 +191,47 @@ void main() {
           'https://youtu.be/abc');
       expect(parseAdapter.lastOptions?.headers['Authorization'],
           'Bearer parse-token');
+      final id = parseAdapter.lastOptions!.headers['X-Request-ID'];
+      expect(id, isNotEmpty);
+      await apiProvider.parseVideo('https://youtu.be/abc');
+      expect(parseAdapter.lastOptions!.headers['X-Request-ID'], isNot(id));
+    });
+
+    test('parse distinguishes transport failures from HTTP and API errors', () async {
+      final repository = VideoRepository(
+        apiProvider: apiProvider,
+        storageProvider: storage,
+        videoParserService: _NoLocalStream(),
+      );
+      const url = 'https://youtu.be/abcdefghijk';
+      for (final entry in {
+        DioExceptionType.receiveTimeout: 'parse_timeout',
+        DioExceptionType.connectionError: 'parse_connection_failed',
+      }.entries) {
+        parseDio.httpClientAdapter = _StubAdapter((options) async {
+          throw DioException(requestOptions: options, type: entry.key);
+        });
+        final response = await apiProvider.parseVideo(url);
+        expect(response.statusCode, isNull);
+        await expectLater(
+          repository.parseVideo(url),
+          throwsA(isA<StateError>().having(
+            (e) => e.message, 'message', AppStrings.tr(entry.value),
+          )),
+        );
+      }
+      for (final status in [200, 500]) {
+        parseDio.httpClientAdapter = _StubAdapter((options) async =>
+            _jsonResponse({'code': 500, 'msg': 'Server error'}, status));
+        await expectLater(
+          repository.parseVideo(url),
+          throwsA(isA<StateError>().having(
+            (e) => e.message, 'message', 'Server error',
+          )),
+        );
+      }
+      parseDio.httpClientAdapter = parseAdapter;
+      expect((await repository.parseVideo(url))?.title, 'Demo');
     });
 
     test('handleResponse returns error on non-200 business code', () {
