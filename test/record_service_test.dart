@@ -495,7 +495,7 @@ void main() {
   });
 
   test(
-      'StorageProvider resolves downloads, converted, and compressed subdirs under configured root',
+      'StorageProvider resolves downloads, converted, and compressed subdirs under TubeSavely in configured root',
       () async {
     final tempRoot = await Directory.systemTemp.createTemp('unified_dirs_');
     addTearDown(() => tempRoot.delete(recursive: true));
@@ -509,11 +509,17 @@ void main() {
     final convertedDir = await storage.resolveConvertedDir();
     final compressedDir = await storage.resolveCompressedDir();
 
-    expect(downloadsDir, p.join(tempRoot.path, 'downloads'));
-    expect(convertedDir, p.join(tempRoot.path, 'converted'));
-    expect(compressedDir, p.join(tempRoot.path, 'compressed'));
+    final expectedBase = p.join(tempRoot.path, 'TubeSavely');
+    expect(storage.getDownloadPath(), expectedBase);
+    expect(downloadsDir, p.join(expectedBase, 'downloads'));
+    expect(convertedDir, p.join(expectedBase, 'converted'));
+    expect(compressedDir, p.join(expectedBase, 'compressed'));
     expect(await Directory(downloadsDir).exists(), isTrue);
     expect(await Directory(convertedDir).exists(), isTrue);
     expect(await Directory(compressedDir).exists(), isTrue);
+
+    // Selecting an existing TubeSavely folder should not nest TubeSavely/TubeSavely
+    await storage.setDownloadPath(expectedBase);
+    expect(await storage.resolveBaseOutputDir(), expectedBase);
   });
 }

@@ -110,16 +110,7 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
     _autoRecode = _storage.getSetting('desktop_auto_recode', defaultValue: false) == true;
     _mergeAudio = _storage.getSetting('desktop_merge_audio', defaultValue: true) == true;
 
-    final savedDir = _storage.getDownloadPath().trim();
-    final docDir = await getApplicationDocumentsDirectory();
-    final docsPath = docDir.path.replaceAll(RegExp(r'[/\\]+$'), '');
-    if (savedDir.isNotEmpty &&
-        savedDir.replaceAll(RegExp(r'[/\\]+$'), '') != docsPath &&
-        await Directory(savedDir).exists()) {
-      _cacheDir = savedDir;
-    } else {
-      _cacheDir = await _storage.resolveBaseOutputDir();
-    }
+    _cacheDir = await _storage.resolveBaseOutputDir();
 
     if (mounted) setState(() {});
   }
@@ -288,10 +279,13 @@ class _DesktopSettingDialogState extends ConsumerState<DesktopSettingDialog> {
                       initialDirectory: _cacheDir,
                     );
                     if (result != null && mounted) {
-                      setState(() {
-                        _cacheDir = result;
-                      });
                       await _storage.setDownloadPath(result);
+                      final resolved = await _storage.resolveBaseOutputDir();
+                      if (mounted) {
+                        setState(() {
+                          _cacheDir = resolved;
+                        });
+                      }
                       await ref
                           .read(compressProvider.notifier)
                           .syncDefaultOutputDir();

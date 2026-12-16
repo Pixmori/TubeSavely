@@ -309,7 +309,7 @@ class StorageProvider {
     return getSetting('download_path', defaultValue: '') as String? ?? '';
   }
 
-  /// 解析统一根目录（优先读取设置页的 download_path，未设置时默认 <Documents>/TubeSavely）
+  /// 解析统一根目录（未设置时默认 <Documents>/TubeSavely；自定义目录统一落到 <目录>/TubeSavely）
   Future<String> resolveBaseOutputDir() async {
     var base = getDownloadPath().trim().replaceAll(RegExp(r'[/\\]+$'), '');
     if (base.isEmpty) {
@@ -317,18 +317,14 @@ class StorageProvider {
       final docsPath = docs.path.replaceAll(RegExp(r'[/\\]+$'), '');
       base = p.join(docsPath, 'TubeSavely');
       await setDownloadPath(base);
-    } else if (p.basename(base).toLowerCase() == 'documents') {
-      try {
-        final docs = await getApplicationDocumentsDirectory();
-        final docsPath = docs.path.replaceAll(RegExp(r'[/\\]+$'), '');
-        if (base == docsPath) {
-          base = p.join(docsPath, 'TubeSavely');
-          await setDownloadPath(base);
-        }
-      } catch (_) {}
-    }
-    if (base.endsWith(':')) {
-      base = '$base${Platform.pathSeparator}';
+    } else {
+      if (base.endsWith(':')) {
+        base = '$base${Platform.pathSeparator}';
+      }
+      if (p.basename(base).toLowerCase() != 'tubesavely') {
+        base = p.join(base, 'TubeSavely');
+        await setDownloadPath(base);
+      }
     }
     final dir = Directory(base);
     if (!await dir.exists()) {
