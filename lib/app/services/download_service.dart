@@ -324,7 +324,7 @@ class DownloadService with ChangeNotifier {
         updates: Updates.statusAndProgress,
         requiresWiFi: storage.getWifiOnly(),
         retries: 3,
-        allowPause: mediaRequest.method == 'GET',
+        allowPause: false,
         metaData: taskId,
       );
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -6,6 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../data/models/video_model.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
+import 'media_download_request.dart';
 
 /// 播放器状态
 enum PlayerStatus {
@@ -36,6 +38,11 @@ class VideoPlayerService with ChangeNotifier {
   Player? _player;
   VideoController? _videoController;
   bool _listenersAttached = false;
+  HttpServer? _relayServer;
+  final Map<String, MediaDownloadRequest> _relayRequests = {};
+  final Map<String, ({HttpClient client, HttpClientResponse response})>
+      _preparedRelayStreams = {};
+  int _relaySeq = 0;
 
   // 当前播放状态
   final ValueNotifier<PlayerStatus> status =
@@ -197,8 +204,10 @@ class VideoPlayerService with ChangeNotifier {
       Logger.d('Stopped any current playback');
 
       // 打开媒体
+      final isLocalRelay = url.startsWith('http://127.0.0.1:') ||
+          url.startsWith('http://localhost:');
       await SystemProxy.refresh();
-      await _applySystemProxyToPlayer();
+      await _applySystemProxyToPlayer(bypassProxy: isLocalRelay);
       Logger.d('Opening media: $url');
 
       // 对于YouTube链接，我们需要使用特殊的处理
@@ -305,6 +314,10 @@ class VideoPlayerService with ChangeNotifier {
 
   /// 停止播放
   Future<void> stop() async {
+    for (final s in _preparedRelayStreams.values) {
+      s.client.close(force: true);
+    }
+    _preparedRelayStreams.clear();
     if (_player != null) {
       Logger.d('Stopping playback');
       try {
@@ -392,12 +405,14 @@ class VideoPlayerService with ChangeNotifier {
   }
 
   /// 将当前系统 HTTP 代理同步到 libmpv（适配非 TUN 模式）
-  Future<void> _applySystemProxyToPlayer() async {
+  Future<void> _applySystemProxyToPlayer({bool bypassProxy = false}) async {
     try {
       final platform = _player?.platform;
       if (platform is NativePlayer) {
         await platform.setProperty('hwdec', 'auto-safe');
-        final proxyUrl = SystemProxy.httpProxyUrl ?? '';
+        await platform.setProperty('network-timeout', '60');
+        await platform.setProperty('force-seekable', 'yes');
+        final proxyUrl = bypassProxy ? '' : (SystemProxy.httpProxyUrl ?? '');
         await platform.setProperty('http-proxy', proxyUrl);
         if (proxyUrl.isNotEmpty) {
           Logger.d('Applied http-proxy to media_kit player: $proxyUrl');
@@ -408,8 +423,122 @@ class VideoPlayerService with ChangeNotifier {
     }
   }
 
+  /// 为需要服务端 POST 中转的平台（如 YouTube / B站 / 小红书 / 快手 / HLS）
+  /// 预先建立上游 POST 流连接并注册本地 HTTP GET 代理，避免 libmpv 等待服务端合流超时。
+  Future<String> registerRelayRequest(MediaDownloadRequest request) async {
+    if (_relayServer == null) {
+      _relayServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      _relayServer!.listen(_handleRelayHttpRequest);
+      Logger.d('Player local relay server started on port ${_relayServer!.port}');
+    }
+    // 清理未消费的旧预备流与历史映射
+    for (final old in _preparedRelayStreams.values) {
+      old.client.close(force: true);
+    }
+    _preparedRelayStreams.clear();
+    _relayRequests.clear();
+
+    final id = (++_relaySeq).toString();
+    _relayRequests[id] = request;
+
+    final prepared = await _openUpstreamRelay(request);
+    _preparedRelayStreams[id] = prepared;
+    return 'http://127.0.0.1:${_relayServer!.port}/stream?id=$id';
+  }
+
+  Future<({HttpClient client, HttpClientResponse response})> _openUpstreamRelay(
+    MediaDownloadRequest relayReq,
+  ) async {
+    final client = HttpClient();
+    final proxyUrl = SystemProxy.httpProxyUrl;
+    if (proxyUrl != null && proxyUrl.isNotEmpty) {
+      final proxyUri = Uri.tryParse(proxyUrl);
+      if (proxyUri != null && proxyUri.host.isNotEmpty) {
+        final port = proxyUri.hasPort ? proxyUri.port : 80;
+        client.findProxy = (_) => 'PROXY ${proxyUri.host}:$port; DIRECT';
+      }
+    }
+
+    final upstreamReq = await client.postUrl(Uri.parse(relayReq.url));
+    relayReq.headers.forEach((k, v) {
+      upstreamReq.headers.set(k, v);
+    });
+    if (relayReq.body != null) {
+      final bodyBytes = utf8.encode(jsonEncode(relayReq.body));
+      upstreamReq.contentLength = bodyBytes.length;
+      upstreamReq.add(bodyBytes);
+    }
+
+    final upstreamRes = await upstreamReq.close();
+    Logger.d(
+      'Player relay response: status=${upstreamRes.statusCode} '
+      'ct=${upstreamRes.headers.contentType} len=${upstreamRes.contentLength}',
+    );
+    if (upstreamRes.statusCode >= 400) {
+      client.close(force: true);
+      throw StateError('HTTP ${upstreamRes.statusCode}');
+    }
+    final ct = upstreamRes.headers.contentType?.mimeType ?? '';
+    if (ct.contains('json') || ct.startsWith('text/')) {
+      client.close(force: true);
+      throw StateError('Unexpected content-type: $ct');
+    }
+    return (client: client, response: upstreamRes);
+  }
+
+  Future<void> _handleRelayHttpRequest(HttpRequest httpRequest) async {
+    Logger.d('Player relay hit: ${httpRequest.method} ${httpRequest.uri}');
+    final id = httpRequest.uri.queryParameters['id'];
+    final relayReq = id != null ? _relayRequests[id] : null;
+    if (relayReq == null) {
+      httpRequest.response.statusCode = HttpStatus.notFound;
+      await httpRequest.response.close();
+      return;
+    }
+
+    if (httpRequest.method == 'HEAD') {
+      httpRequest.response.statusCode = HttpStatus.ok;
+      httpRequest.response.headers.contentType = ContentType('video', 'mp4');
+      await httpRequest.response.close();
+      return;
+    }
+
+    HttpClient? client;
+    try {
+      final prepared = id != null ? _preparedRelayStreams.remove(id) : null;
+      final streamConn = prepared ?? await _openUpstreamRelay(relayReq);
+      client = streamConn.client;
+      final upstreamRes = streamConn.response;
+
+      httpRequest.response.statusCode = upstreamRes.statusCode;
+      httpRequest.response.bufferOutput = false;
+      final contentType = upstreamRes.headers.contentType;
+      httpRequest.response.headers.contentType =
+          contentType ?? ContentType('video', 'mp4');
+      if (upstreamRes.contentLength > 0) {
+        httpRequest.response.contentLength = upstreamRes.contentLength;
+      }
+
+      await upstreamRes.pipe(httpRequest.response);
+    } catch (e) {
+      Logger.w('Player relay stream ended/failed: $e');
+      try {
+        await httpRequest.response.close();
+      } catch (_) {}
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
   /// 释放资源
   void onClose() {
+    for (final s in _preparedRelayStreams.values) {
+      s.client.close(force: true);
+    }
+    _preparedRelayStreams.clear();
+    _relayRequests.clear();
+    _relayServer?.close(force: true);
+    _relayServer = null;
     _player?.dispose();
     _player = null;
     _videoController = null;

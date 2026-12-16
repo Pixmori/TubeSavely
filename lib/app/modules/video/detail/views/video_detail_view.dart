@@ -7,6 +7,7 @@ import '../../../../core/navigation/app_navigator.dart';
 import '../../../../data/models/video_model.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../services/media_download_request.dart';
+import '../../../../services/video_player_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
@@ -134,12 +135,23 @@ class _VideoDetailViewState extends State<VideoDetailView> {
         child: Container(
           color: Colors.black,
           child: Builder(builder: (context) {
-            if (controller.isPlaying) {
+            if (controller.isPlaying ||
+                controller.playerStatus == PlayerStatus.loading ||
+                controller.playerStatus == PlayerStatus.paused) {
               return Stack(
                 children: [
                   Positioned.fill(
                     child: Video(controller: controller.videoController),
                   ),
+                  if (controller.playerStatus == PlayerStatus.loading)
+                    const Positioned.fill(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    ),
                   Positioned.fill(
                     child: GestureDetector(
                       onTap: controller.toggleControls,
@@ -386,14 +398,6 @@ class _VideoDetailViewState extends State<VideoDetailView> {
             .toList()
         : const ['MP4', 'MKV', 'MP3'];
 
-    final estimatedBytes = MediaDownloadRequest.estimateBytes(
-      video,
-      quality: controller.selectedQuality,
-      format: controller.selectedFormat,
-    );
-    final sizeText =
-        estimatedBytes > 0 ? Utils.formatFileSize(estimatedBytes) : '';
-
     return SizedBox(
       width: double.infinity,
       child: StudioCard(
@@ -420,36 +424,12 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                 ],
               ),
             ),
-          Row(
-            children: [
-              Text(
-                AppStrings.tr('detail_resolution'),
-                style: AppTextStyles.titleSmall.copyWith(
-                  color: context.appTextPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              if (sizeText.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    sizeText,
-                    style: AppTextStyles.dataSmall.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-            ],
+          Text(
+            AppStrings.tr('detail_resolution'),
+            style: AppTextStyles.titleSmall.copyWith(
+              color: context.appTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -565,11 +545,28 @@ class _VideoDetailViewState extends State<VideoDetailView> {
               child: Builder(builder: (context) {
                 final q = controller.selectedQuality;
                 final f = controller.selectedFormat;
+                final video = controller.video;
+                final estimatedBytes = video != null
+                    ? MediaDownloadRequest.estimateBytes(
+                        video,
+                        quality: q,
+                        format: f,
+                      )
+                    : 0;
+                final sizeText = estimatedBytes > 0
+                    ? Utils.formatFileSize(estimatedBytes)
+                    : '';
+                final baseLabel = AppStrings.tr(
+                  'detail_download_btn',
+                  params: {'format': f, 'quality': q},
+                );
                 return StudioPrimaryButton(
                   height: 46,
                   label: controller.isDownloading
                       ? AppStrings.tr('detail_adding_queue')
-                      : AppStrings.tr('detail_download_btn', params: {'format': f, 'quality': q}),
+                      : (sizeText.isNotEmpty
+                          ? '$baseLabel · $sizeText'
+                          : baseLabel),
                   icon: Icons.download_rounded,
                   isLoading: controller.isDownloading,
                   onPressed: controller.downloadVideo,

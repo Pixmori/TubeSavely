@@ -12,6 +12,7 @@ import '../../../../data/providers/storage_provider.dart';
 import '../../../../data/repositories/download_repository.dart';
 import '../../../../data/repositories/video_player_repository.dart';
 import '../../../../data/repositories/video_repository.dart';
+import '../../../../services/media_download_request.dart';
 import '../../../../services/video_parser_service.dart';
 import '../../../../services/video_player_service.dart';
 import '../../../../utils/logger.dart';
@@ -139,7 +140,9 @@ class VideoDetailController with ChangeNotifier {
     _playerSyncTimer?.cancel();
     _hideControlsTimer?.cancel();
     _videoPlayerService.removeListener(_onPlayerServiceChanged);
-    if (isPlaying) {
+    if (isPlaying ||
+        playerStatus == PlayerStatus.loading ||
+        playerStatus == PlayerStatus.paused) {
       _videoPlayerRepository.stopVideo();
     }
     super.dispose();
@@ -342,50 +345,35 @@ class VideoDetailController with ChangeNotifier {
 
       String videoUrl = '';
 
-      if (video!.formats.isNotEmpty) {
-        final candidates = video!.formats
-            .where((f) =>
-                f.url.isNotEmpty &&
-                !f.url.contains('youtube.com/watch') &&
-                (f.vcodec ?? '').toLowerCase() != 'none')
-            .toList();
-
-        int scoreFormat(VideoFormat f) {
-          int score = 0;
-          final vc = (f.vcodec ?? '').toLowerCase();
-          final ac = (f.acodec ?? '').toLowerCase();
-          final lbl = f.label.toLowerCase();
-          if (lbl == 'mp4') score += 20;
-          if (vc.contains('avc') || vc.contains('h264')) score += 30;
-          if (vc.contains('vp9') ||
-              vc.contains('av01') ||
-              vc.contains('h265') ||
-              vc.contains('hev')) {
-            score -= 10;
+      if (video!.formats.isNotEmpty || video!.qualities.isNotEmpty) {
+        final token = await _storageProvider.getUserToken();
+        // 在线预览优先选用 360p/480p 渐进式 MP4（体积小、moov 前置、免服务端长时间合流）
+        final availableQualities =
+            video!.qualities.map((q) => q.label.toLowerCase()).toSet();
+        String previewQuality = selectedQuality;
+        if (availableQualities.contains('360p')) {
+          previewQuality = '360p';
+        } else if (availableQualities.contains('480p')) {
+          previewQuality = '480p';
+        }
+        final mediaRequest = MediaDownloadRequest.forVideo(
+          video!,
+          token,
+          quality: previewQuality,
+          format: 'mp4',
+          includeAudio: true,
+        );
+        if (mediaRequest.body != null) {
+          _videoPlayerService.status.value = PlayerStatus.loading;
+          playerStatus = PlayerStatus.loading;
+          _notify();
+          videoUrl = await _videoPlayerService.registerRelayRequest(mediaRequest);
+          if (_disposed) {
+            await _videoPlayerRepository.stopVideo();
+            return;
           }
-          if (ac.isNotEmpty && ac != 'none') score += 25;
-          if (!f.url.toLowerCase().contains('.m3u8')) score += 10;
-          return score;
-        }
-
-        if (candidates.isNotEmpty) {
-          candidates.sort((a, b) => scoreFormat(b).compareTo(scoreFormat(a)));
-          videoUrl = candidates.first.url;
-        } else {
-          videoUrl = video!.formats.first.url;
-        }
-      } else if (video!.qualities.isNotEmpty) {
-        for (var quality in video!.qualities) {
-          if (quality.url.contains('.mp4') ||
-              quality.url.contains('.m3u8') ||
-              quality.url.contains('.webm') ||
-              !quality.url.contains('youtube.com/watch')) {
-            videoUrl = quality.url;
-            break;
-          }
-        }
-        if (videoUrl.isEmpty && video!.qualities.isNotEmpty) {
-          videoUrl = video!.qualities.first.url;
+        } else if (mediaRequest.url.isNotEmpty) {
+          videoUrl = mediaRequest.url;
         }
       } else {
         videoUrl = video!.url;
@@ -491,6 +479,8 @@ class VideoDetailController with ChangeNotifier {
         isError: true,
       );
       isPlaying = false;
+      playerStatus = PlayerStatus.error;
+      _videoPlayerService.status.value = PlayerStatus.error;
       _notify();
     }
   }

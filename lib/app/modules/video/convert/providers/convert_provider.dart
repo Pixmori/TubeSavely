@@ -53,6 +53,9 @@ class ConvertNotifier extends Notifier<ConvertState> {
     'mov',
     'webm',
     'mp3',
+    'aac',
+    'flac',
+    'wav',
   ];
 
   static const List<String> availableResolutions = [

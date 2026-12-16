@@ -115,9 +115,9 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSettingsCard(context),
-          const SizedBox(height: AppSpacing.lg),
-          _buildFileSelectorCard(context),
+          _buildFileSelectorCard(context, isCompact: true),
+          const SizedBox(height: AppSpacing.md),
+          _buildSettingsCard(context, isCompact: true),
           const SizedBox(height: AppSpacing.lg),
           _buildTaskListSection(context),
           const SizedBox(height: AppSpacing.xxl),
@@ -157,12 +157,12 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
   }
 
   // ==================== 1. 转换参数设置卡片 ====================
-  Widget _buildSettingsCard(BuildContext context) {
+  Widget _buildSettingsCard(BuildContext context, {bool isCompact = false}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
@@ -201,61 +201,142 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // 目标格式胶囊
-          Text(
-            AppStrings.tr('convert_target_format'),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
+          if (isCompact)
+            Builder(builder: (context) {
+              final state = ref.watch(convertProvider);
+              final notifier = ref.read(convertProvider.notifier);
+              return Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: state.selectedFormat,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: AppStrings.tr('convert_target_format'),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
+                        ),
+                      ),
+                      items: ConvertNotifier.availableFormats
+                          .map((format) => DropdownMenuItem(
+                                value: format,
+                                child: Text(
+                                  format.toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) notifier.setFormat(val);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: state.selectedResolution,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: AppStrings.tr('convert_target_resolution'),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
+                        ),
+                      ),
+                      items: ConvertNotifier.availableResolutions
+                          .map((resolution) => DropdownMenuItem(
+                                value: resolution,
+                                child: Text(
+                                  resolution == '原画质'
+                                      ? AppStrings.tr('convert_original_quality')
+                                      : resolution,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) notifier.setResolution(val);
+                      },
+                    ),
+                  ),
+                ],
+              );
+            })
+          else ...[
+            // 目标格式胶囊
+            Text(
+              AppStrings.tr('convert_target_format'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Builder(builder: (context) {
-            final selectedFormat = ref.watch(convertProvider).selectedFormat;
-            final notifier = ref.read(convertProvider.notifier);
-            return Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: ConvertNotifier.availableFormats.map((format) {
-                final isSelected = selectedFormat == format;
-                return _buildPresetChip(
-                  context: context,
-                  label: format.toUpperCase(),
-                  isSelected: isSelected,
-                  onTap: () => notifier.setFormat(format),
-                );
-              }).toList(),
-            );
-          }),
-          const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xs),
+            Builder(builder: (context) {
+              final selectedFormat = ref.watch(convertProvider).selectedFormat;
+              final notifier = ref.read(convertProvider.notifier);
+              return Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: ConvertNotifier.availableFormats.map((format) {
+                  final isSelected = selectedFormat == format;
+                  return _buildPresetChip(
+                    context: context,
+                    label: format.toUpperCase(),
+                    isSelected: isSelected,
+                    onTap: () => notifier.setFormat(format),
+                  );
+                }).toList(),
+              );
+            }),
+            const SizedBox(height: AppSpacing.md),
 
-          // 目标分辨率胶囊
-          Text(
-            AppStrings.tr('convert_target_resolution'),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
+            // 目标分辨率胶囊
+            Text(
+              AppStrings.tr('convert_target_resolution'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Builder(builder: (context) {
-            final selectedResolution =
-                ref.watch(convertProvider).selectedResolution;
-            final notifier = ref.read(convertProvider.notifier);
-            return Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: ConvertNotifier.availableResolutions.map((resolution) {
-                final isSelected = selectedResolution == resolution;
-                return _buildPresetChip(
-                  context: context,
-                  label: resolution == '原画质'
-                      ? AppStrings.tr('convert_original_quality')
-                      : resolution,
-                  isSelected: isSelected,
-                  onTap: () => notifier.setResolution(resolution),
-                );
-              }).toList(),
-            );
-          }),
+            const SizedBox(height: AppSpacing.xs),
+            Builder(builder: (context) {
+              final selectedResolution =
+                  ref.watch(convertProvider).selectedResolution;
+              final notifier = ref.read(convertProvider.notifier);
+              return Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: ConvertNotifier.availableResolutions.map((resolution) {
+                  final isSelected = selectedResolution == resolution;
+                  return _buildPresetChip(
+                    context: context,
+                    label: resolution == '原画质'
+                        ? AppStrings.tr('convert_original_quality')
+                        : resolution,
+                    isSelected: isSelected,
+                    onTap: () => notifier.setResolution(resolution),
+                  );
+                }).toList(),
+              );
+            }),
+          ],
         ],
       ),
     );
@@ -295,12 +376,12 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
   }
 
   // ==================== 2. 待转换文件选择卡片 ====================
-  Widget _buildFileSelectorCard(BuildContext context) {
+  Widget _buildFileSelectorCard(BuildContext context, {bool isCompact = false}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
@@ -357,7 +438,7 @@ class _ConvertViewState extends ConsumerState<ConvertView> {
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  padding: EdgeInsets.symmetric(vertical: isCompact ? 18 : 28),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusMd),

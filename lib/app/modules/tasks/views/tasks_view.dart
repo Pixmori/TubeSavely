@@ -313,20 +313,13 @@ class TasksView extends ConsumerWidget {
                   task.status == DownloadStatus.pending)
                 _actionIcon(
                   context,
-                  icon: Icons.pause_rounded,
-                  tooltip: AppStrings.tr('pause'),
-                  onTap: () => notifier.pauseTask(task.id),
-                ),
-              if (task.status == DownloadStatus.paused)
-                _actionIcon(
-                  context,
-                  icon: Icons.play_arrow_rounded,
-                  tooltip: AppStrings.tr('resume'),
-                  color: AppColors.primary,
-                  onTap: () => notifier.resumeTask(task.id),
+                  icon: Icons.close_rounded,
+                  tooltip: AppStrings.tr('cancel'),
+                  onTap: () => notifier.cancelTask(task.id),
                 ),
               if (task.status == DownloadStatus.failed ||
-                  task.status == DownloadStatus.canceled)
+                  task.status == DownloadStatus.canceled ||
+                  task.status == DownloadStatus.paused)
                 _actionIcon(
                   context,
                   icon: Icons.refresh_rounded,
