@@ -7,6 +7,7 @@ import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/activity_record_model.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/user_avatar.dart';
+import '../../more/providers/more_provider.dart';
 import '../../video/compress/providers/compress_provider.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
@@ -97,6 +98,9 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
     super.initState();
     _pageController = PageController(initialPage: 0);
     _packageInfoFuture = PackageInfo.fromPlatform();
+    Future.microtask(
+      () => ref.read(moreProvider.notifier).checkForUpdates(silent: true),
+    );
   }
 
   @override
@@ -115,6 +119,10 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   @override
   Widget build(BuildContext context) {
     ref.watch(localeProvider);
+    final isCheckingUpdate =
+        ref.watch(moreProvider.select((s) => s.isCheckingUpdate));
+    final hasUpdate = ref.watch(moreProvider.select((s) => s.hasUpdate));
+    final latestTag = ref.watch(moreProvider.select((s) => s.latestTag));
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
     final isMac = Platform.isMacOS;
@@ -164,11 +172,111 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                             future: _packageInfoFuture,
                             builder: (context, snapshot) {
                               final version = snapshot.data?.version ?? '1.2.0';
-                              return Text(
-                                version,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurface.withOpacity(0.4),
+                              return Tooltip(
+                                message: hasUpdate && latestTag != null
+                                    ? AppStrings.tr('more_new_version_found',
+                                        params: {'tag': latestTag})
+                                    : AppStrings.tr('more_check_update'),
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(50),
+                                      onTap: isCheckingUpdate
+                                          ? null
+                                          : () => ref
+                                              .read(moreProvider.notifier)
+                                              .checkForUpdates(),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(50),
+                                          color: hasUpdate
+                                              ? primaryColor.withValues(
+                                                  alpha: 0.1)
+                                              : theme.colorScheme.onSurface
+                                                  .withValues(alpha: 0.055),
+                                          border: Border.all(
+                                            color: hasUpdate
+                                                ? primaryColor.withValues(
+                                                    alpha: 0.35)
+                                                : theme.dividerColor
+                                                    .withValues(alpha: 0.38),
+                                            width: 0.7,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'v$version',
+                                              textHeightBehavior:
+                                                  const TextHeightBehavior(
+                                                applyHeightToFirstAscent: false,
+                                                applyHeightToLastDescent: false,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                height: 1.0,
+                                                fontWeight: FontWeight.w500,
+                                                color: hasUpdate
+                                                    ? primaryColor
+                                                    : theme
+                                                        .colorScheme.onSurface
+                                                        .withValues(
+                                                            alpha: 0.68),
+                                              ),
+                                            ),
+                                            if (isCheckingUpdate) ...[
+                                              const SizedBox(width: 4),
+                                              SizedBox(
+                                                width: 9,
+                                                height: 9,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 1.4,
+                                                  color: primaryColor,
+                                                ),
+                                              ),
+                                            ] else if (hasUpdate) ...[
+                                              const SizedBox(width: 4),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 4.5,
+                                                        vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: primaryColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(50),
+                                                ),
+                                                child: const Text(
+                                                  'NEW',
+                                                  textHeightBehavior:
+                                                      TextHeightBehavior(
+                                                    applyHeightToFirstAscent:
+                                                        false,
+                                                    applyHeightToLastDescent:
+                                                        false,
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 8.5,
+                                                    height: 1.0,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.3,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               );
                             },

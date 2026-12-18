@@ -40,7 +40,17 @@ class VideoRepository {
         path.endsWith('.webm') ||
         path.endsWith('.m3u8') ||
         path.endsWith('.flv') ||
-        path.endsWith('.mkv');
+        path.endsWith('.mkv') ||
+        path.endsWith('.avi') ||
+        path.endsWith('.ts') ||
+        path.endsWith('.mp3') ||
+        path.endsWith('.m4a') ||
+        path.endsWith('.aac') ||
+        path.endsWith('.wav') ||
+        path.endsWith('.flac') ||
+        path.endsWith('.ogg') ||
+        path.endsWith('.opus') ||
+        path.endsWith('.wma');
   }
 
   bool _hasPlayableStream(VideoModel video, String sourceUrl) {

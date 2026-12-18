@@ -17,6 +17,7 @@ import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/media_download_request.dart';
 import '../../../services/record_service.dart';
+import '../../../services/video_thumbnail_service.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/system_proxy.dart';
 import '../../../utils/utils.dart';
@@ -32,7 +33,10 @@ class DesktopDownloadItem {
   bool isDownloading;
   bool isFailed;
   String? localPath;
+  String? localThumbnailPath;
   int totalBytes;
+  int downloadedBytes;
+  bool isExactTotal;
 
   DesktopDownloadItem({
     required this.video,
@@ -43,7 +47,10 @@ class DesktopDownloadItem {
     this.isDownloading = false,
     this.isFailed = false,
     this.localPath,
+    this.localThumbnailPath,
     this.totalBytes = 0,
+    this.downloadedBytes = 0,
+    this.isExactTotal = false,
   })  : selectedQuality = selectedQuality ??
             (video.qualities.isNotEmpty
                 ? video.qualities.first.label
@@ -241,6 +248,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   late final RecordService _recordService = ref.read(recordServiceProvider);
 
   final List<DesktopDownloadItem> _items = [];
+  final Set<DesktopDownloadItem> _extractingThumbs = {};
   final TextEditingController _urlController = TextEditingController();
   bool _isParsing = false;
   bool _isStartingDownload = false;
@@ -356,6 +364,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         setState(() {
           _items.add(addedItem);
         });
+        unawaited(_extractThumbnailIfNeeded(addedItem));
         if (autoStart) {
           unawaited(_startDownload(addedItem));
         }
@@ -373,6 +382,35 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           _isStartingDownload = false;
         });
       }
+    }
+  }
+
+  /// 为无封面的直链视频（含 .mp4 / .m3u8 等）通过 FFmpeg 异步抽取首帧作为缩略图
+  Future<void> _extractThumbnailIfNeeded(
+    DesktopDownloadItem item, {
+    String? sourcePath,
+  }) async {
+    if ((item.video.thumbnail ?? '').isNotEmpty) return;
+    if ((item.localThumbnailPath ?? '').isNotEmpty) return;
+    if (_extractingThumbs.contains(item)) return;
+
+    final hasLocalSource =
+        sourcePath != null && sourcePath.isNotEmpty && await File(sourcePath).exists();
+    final input = hasLocalSource ? sourcePath : item.video.url.trim();
+    if (input.isEmpty || !VideoThumbnailService.isDirectVideoUrl(input)) {
+      return;
+    }
+
+    _extractingThumbs.add(item);
+    try {
+      final thumbPath = await VideoThumbnailService.extractThumbnail(input);
+      if (thumbPath != null && mounted) {
+        setState(() {
+          item.localThumbnailPath = thumbPath;
+        });
+      }
+    } finally {
+      _extractingThumbs.remove(item);
     }
   }
 
@@ -413,9 +451,20 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         if (mediaRequest.body != null)
           request.body = jsonEncode(mediaRequest.body);
       }
-      final response = await client
+      var response = await client
           .send(request)
           .timeout(Duration(seconds: mediaRequest?.method == 'POST' ? 180 : 45));
+
+      if (response.statusCode == 403 && (mediaRequest?.method ?? 'GET') == 'GET') {
+        try {
+          await response.stream.drain<void>();
+        } catch (_) {}
+        final cleanRequest = http.Request('GET', Uri.parse(resolvedUrl));
+        cleanRequest.headers['User-Agent'] = 'TubeSavely/1.2.0';
+        response = await client
+            .send(cleanRequest)
+            .timeout(const Duration(seconds: 45));
+      }
 
       if (response.statusCode >= 400) {
         var message = 'HTTP ${response.statusCode}';
@@ -442,11 +491,19 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         throw StateError(AppStrings.tr('dl_html_content_error'));
       }
 
-      var total = int.tryParse(
-              response.headers['x-estimated-content-length'] ?? '') ??
-          0;
-      if (total <= 0) total = response.contentLength ?? 0;
-      if (total <= 0) total = mediaRequest?.estimatedBytes ?? 0;
+      final exactContentLength = response.contentLength ?? 0;
+      final isExactTotal = exactContentLength > 0;
+      var total = exactContentLength;
+      if (!isExactTotal) {
+        final serverEstimated = int.tryParse(
+                response.headers['x-estimated-content-length'] ?? '') ??
+            0;
+        final localEstimated = mediaRequest?.estimatedBytes ?? 0;
+        total = serverEstimated > localEstimated
+            ? serverEstimated
+            : localEstimated;
+      }
+      item.isExactTotal = isExactTotal;
       if (total > 0 && mounted && item.totalBytes != total) {
         setState(() {
           item.totalBytes = total;
@@ -474,13 +531,15 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           final speedText = _formatSpeed(bytesPerSec);
           if (mounted) {
             setState(() {
+              item.downloadedBytes = received;
               if (total > 0) {
-                item.progress = (received / total).clamp(0.0, 1.0);
-                item.statusText = speedText;
-              } else {
-                final mb = (received / (1024 * 1024)).toStringAsFixed(1);
-                item.statusText = '$mb MB · $speedText';
+                if (received > total) {
+                  total = received;
+                  item.totalBytes = received;
+                }
+                item.progress = (received / total).clamp(0.0, 0.99);
               }
+              item.statusText = speedText;
             });
           }
         }
@@ -495,7 +554,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         setState(() {
           item.isDownloading = false;
           item.progress = 1.0;
+          item.downloadedBytes = received;
           item.totalBytes = received;
+          item.isExactTotal = true;
           item.statusText = _formatFileSize(received);
           item.localPath = targetPath;
         });
@@ -538,6 +599,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       item.isFailed = false;
       item.progress = 0.0;
       item.totalBytes = 0;
+      item.downloadedBytes = 0;
+      item.isExactTotal = false;
       item.statusText = AppStrings.tr('downloading');
       item.localPath = targetPath;
     });
@@ -577,21 +640,58 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       if (mediaRequest.method == 'GET' &&
           downloadUrl.toLowerCase().contains('.m3u8')) {
         await SystemProxy.refresh();
-        final ffmpegArgs = <String>[
-          '-y',
+        final proxyArgs = <String>[
           if (SystemProxy.httpProxyUrl != null) ...[
             '-http_proxy',
             SystemProxy.httpProxyUrl!,
           ],
-          '-i',
-          downloadUrl,
-          '-c',
-          'copy',
-          targetPath,
         ];
-        final session = await FFmpegKit.executeWithArguments(ffmpegArgs);
-        final rc = await session.getReturnCode();
-        if (!ReturnCode.isSuccess(rc) || !await File(targetPath).exists()) {
+        final shouldTranscode = _storage.getAutoRecode();
+        var hlsSuccess = false;
+
+        if (!shouldTranscode) {
+          final copyArgs = <String>[
+            '-y',
+            ...proxyArgs,
+            '-i',
+            downloadUrl,
+            '-c',
+            'copy',
+            if (safeExt == 'mp4') ...['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart'],
+            targetPath,
+          ];
+          final session = await FFmpegKit.executeWithArguments(copyArgs);
+          final rc = await session.getReturnCode();
+          hlsSuccess = ReturnCode.isSuccess(rc) &&
+              await File(targetPath).exists() &&
+              await File(targetPath).length() > 0;
+        }
+
+        // 若直接封装失败（如非 H.264/AAC 编码）或开启了自动转码兼容，则转码为标准 MP4 (H.264 + AAC)
+        if (!hlsSuccess) {
+          didRecode = true;
+          final transcodeArgs = <String>[
+            '-y',
+            ...proxyArgs,
+            '-i',
+            downloadUrl,
+            '-c:v',
+            'libx264',
+            '-preset',
+            'fast',
+            '-c:a',
+            'aac',
+            if (safeExt == 'mp4') ...['-movflags', '+faststart'],
+            targetPath,
+          ];
+          final session = await FFmpegKit.executeWithArguments(transcodeArgs);
+          final rc = await session.getReturnCode();
+          hlsSuccess = ReturnCode.isSuccess(rc) &&
+              await File(targetPath).exists() &&
+              await File(targetPath).length() > 0;
+        }
+
+        if (!hlsSuccess) {
           throw StateError(AppStrings.tr('dl_hls_failed'));
         }
         final savedBytes = await File(targetPath).length();
@@ -600,9 +700,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             item.isDownloading = false;
             item.progress = 1.0;
             item.totalBytes = savedBytes;
+            item.downloadedBytes = savedBytes;
+            item.isExactTotal = true;
             item.statusText = _formatFileSize(savedBytes);
             item.localPath = targetPath;
           });
+          unawaited(_extractThumbnailIfNeeded(item, sourcePath: targetPath));
         }
         stopwatch.stop();
         unawaited(
@@ -629,6 +732,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
 
       await _downloadViaHttp(downloadUrl, targetPath, item,
           mediaRequest: mediaRequest);
+      unawaited(_extractThumbnailIfNeeded(item, sourcePath: targetPath));
 
       if (_storage.getAutoRecode() &&
           const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
@@ -746,6 +850,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       if (mounted) {
         setState(() {
           item.isDownloading = false;
+          if (savedBytes > 0) {
+            item.totalBytes = savedBytes;
+            item.downloadedBytes = savedBytes;
+            item.isExactTotal = true;
+          }
           item.statusText = _formatFileSize(savedBytes);
         });
       }
@@ -1125,8 +1234,22 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   Widget _buildDownloadItemCard(DesktopDownloadItem item, {Key? key}) {
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
-    final bytes = item.displayBytes(includeAudio: _storage.getMergeAudio());
-    final sizeText = bytes > 0 ? _formatFileSize(bytes) : '';
+    final String sizeText;
+    if (item.isDownloading) {
+      if (item.totalBytes > 0) {
+        final dl = _formatFileSize(item.downloadedBytes);
+        final tot = _formatFileSize(item.totalBytes);
+        sizeText = dl.isNotEmpty ? '$dl / $tot' : tot;
+      } else if (item.downloadedBytes > 0) {
+        sizeText = _formatFileSize(item.downloadedBytes);
+      } else {
+        final est = item.displayBytes(includeAudio: _storage.getMergeAudio());
+        sizeText = est > 0 ? _formatFileSize(est) : '';
+      }
+    } else {
+      final bytes = item.displayBytes(includeAudio: _storage.getMergeAudio());
+      sizeText = bytes > 0 ? _formatFileSize(bytes) : '';
+    }
 
     return Container(
       key: key,
@@ -1170,16 +1293,32 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                         fit: BoxFit.contain,
                       ),
                     )
-                  : Container(
-                      color: primaryColor.withOpacity(0.08),
-                      child: Center(
-                        child: Image.asset(
-                          'assets/images/ic_logo.png',
-                          width: 48,
-                          height: 48,
+                  : item.localThumbnailPath != null &&
+                          item.localThumbnailPath!.isNotEmpty
+                      ? Image.file(
+                          File(item.localThumbnailPath!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, err, stack) => Container(
+                            color: primaryColor.withOpacity(0.08),
+                            child: Center(
+                              child: Image.asset(
+                                'assets/images/ic_logo.png',
+                                width: 48,
+                                height: 48,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: primaryColor.withOpacity(0.08),
+                          child: Center(
+                            child: Image.asset(
+                              'assets/images/ic_logo.png',
+                              width: 48,
+                              height: 48,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
             ),
           ),
           const SizedBox(width: 14),
@@ -1219,6 +1358,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                           setState(() {
                             item.selectedQuality = val;
                             item.totalBytes = 0;
+                            item.downloadedBytes = 0;
+                            item.isExactTotal = false;
                             if (item.progress >= 1.0 || item.isFailed) {
                               item.progress = 0.0;
                               item.isFailed = false;
@@ -1236,6 +1377,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                           setState(() {
                             item.selectedFormat = val;
                             item.totalBytes = 0;
+                            item.downloadedBytes = 0;
+                            item.isExactTotal = false;
                             if (item.progress >= 1.0 || item.isFailed) {
                               item.progress = 0.0;
                               item.isFailed = false;
@@ -1331,7 +1474,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                                   !item.isFailed &&
                                   item.progress >= 1.0)
                               ? '100%'
-                              : '${(item.progress * 100).toStringAsFixed(0)}%',
+                              : '${(item.progress * 100).floor().clamp(0, 99)}%',
                           textHeightBehavior: const TextHeightBehavior(
                             applyHeightToFirstAscent: false,
                             applyHeightToLastDescent: false,

@@ -92,7 +92,16 @@ class MediaDownloadRequest {
     return audios.isEmpty ? null : audios.first;
   }
 
-  static const _audioExtensions = {'mp3', 'm4a', 'opus', 'aac', 'ogg'};
+  static const _audioExtensions = {
+    'mp3',
+    'm4a',
+    'opus',
+    'aac',
+    'ogg',
+    'wav',
+    'flac',
+    'wma',
+  };
 
   static int _formatEstimatedBytes(VideoFormat format, int? duration) {
     if (format.fileSize != null && format.fileSize! > 0) {
@@ -238,6 +247,7 @@ class MediaDownloadRequest {
     );
 
     if (_requiresServerRelay(video, selected)) {
+      final normalizedQuality = _normalizeQuality(quality);
       return MediaDownloadRequest(
         '${Constants.API_BASE_URL}/api/v1/videos/download',
         {
@@ -250,6 +260,8 @@ class MediaDownloadRequest {
           'url': video.url,
           'format_id': selected!.formatId!,
           'include_audio': includeAudio,
+          if (normalizedQuality != null && normalizedQuality.isNotEmpty)
+            'quality': normalizedQuality,
         },
         selectedFormat: selected,
         outputExtension: outputExtension.isEmpty ? 'mp4' : outputExtension,

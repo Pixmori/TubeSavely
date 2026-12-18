@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/download_repository.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../routes/app_routes.dart';
+import '../../../services/video_thumbnail_service.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/utils.dart';
@@ -121,6 +124,19 @@ class HomeNotifier extends Notifier<HomeState> {
     }
   }
 
+  Future<void> _populateDirectThumbnail(VideoModel video) async {
+    if ((video.thumbnail ?? '').isNotEmpty) return;
+    if (!VideoThumbnailService.isDirectVideoUrl(video.url)) return;
+    final thumbPath = await VideoThumbnailService.extractThumbnail(video.url);
+    if (thumbPath == null) return;
+    final current = state.currentVideo;
+    if (current != null && current.url == video.url) {
+      state = state.copyWith(
+        currentVideo: () => current.copyWith(thumbnail: thumbPath),
+      );
+    }
+  }
+
   Future<void> parseVideo(String rawUrl) async {
     final url = rawUrl.trim();
 
@@ -162,6 +178,7 @@ class HomeNotifier extends Notifier<HomeState> {
           selectedQuality: nextQuality,
           selectedFormat: nextFormat,
         );
+        unawaited(_populateDirectThumbnail(video));
 
         if (_storageProvider.getAutoDownload() &&
             (video.formats.isNotEmpty || video.qualities.isNotEmpty)) {

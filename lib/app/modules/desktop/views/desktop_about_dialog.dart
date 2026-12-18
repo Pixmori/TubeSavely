@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../utils/constants.dart';
 import '../../../utils/utils.dart';
 import '../../../widgets/app_about_dialog.dart';
+import '../../more/providers/more_provider.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
 /// 桌面端关于对话框
@@ -80,6 +82,32 @@ class DesktopAboutDialog extends StatelessWidget {
               icon: const Icon(Icons.code_rounded, size: 15),
               label: const Text('GitHub', style: TextStyle(fontSize: 12)),
             ),
+            if (context.findAncestorWidgetOfExactType<
+                    UncontrolledProviderScope>() !=
+                null)
+              Consumer(
+                builder: (context, ref, _) {
+                  final isCheckingUpdate = ref
+                      .watch(moreProvider.select((s) => s.isCheckingUpdate));
+                  return TextButton.icon(
+                    onPressed: isCheckingUpdate
+                        ? null
+                        : () =>
+                            ref.read(moreProvider.notifier).checkForUpdates(),
+                    icon: isCheckingUpdate
+                        ? const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.system_update_alt_rounded, size: 15),
+                    label: Text(
+                      AppStrings.tr('more_check_update'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  );
+                },
+              ),
             TextButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();

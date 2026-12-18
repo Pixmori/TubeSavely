@@ -35,6 +35,10 @@ class MoreState {
   final String buildNumber;
   final bool isCheckingUpdate;
   final bool isLoadingChangelog;
+  final bool hasUpdate;
+  final String? latestTag;
+  final List<String> latestNotes;
+  final String? latestDownloadUrl;
   final List<ReleaseEntry> changelogs;
 
   const MoreState({
@@ -44,6 +48,10 @@ class MoreState {
     this.buildNumber = '',
     this.isCheckingUpdate = false,
     this.isLoadingChangelog = false,
+    this.hasUpdate = false,
+    this.latestTag,
+    this.latestNotes = const [],
+    this.latestDownloadUrl,
     this.changelogs = MoreNotifier.fallbackChangelogs,
   });
 
@@ -54,6 +62,10 @@ class MoreState {
     String? buildNumber,
     bool? isCheckingUpdate,
     bool? isLoadingChangelog,
+    bool? hasUpdate,
+    String? latestTag,
+    List<String>? latestNotes,
+    String? latestDownloadUrl,
     List<ReleaseEntry>? changelogs,
   }) {
     return MoreState(
@@ -63,6 +75,10 @@ class MoreState {
       buildNumber: buildNumber ?? this.buildNumber,
       isCheckingUpdate: isCheckingUpdate ?? this.isCheckingUpdate,
       isLoadingChangelog: isLoadingChangelog ?? this.isLoadingChangelog,
+      hasUpdate: hasUpdate ?? this.hasUpdate,
+      latestTag: latestTag ?? this.latestTag,
+      latestNotes: latestNotes ?? this.latestNotes,
+      latestDownloadUrl: latestDownloadUrl ?? this.latestDownloadUrl,
       changelogs: changelogs ?? this.changelogs,
     );
   }
@@ -196,7 +212,9 @@ class MoreNotifier extends Notifier<MoreState> {
               ? '.exe'
               : Platform.isMacOS
                   ? '.dmg'
-                  : '';
+                  : Platform.isLinux
+                      ? '.tar.gz'
+                      : '';
       if (preferredExt.isNotEmpty) {
         String? fallbackUrl;
         for (final asset in assets) {
@@ -219,8 +237,11 @@ class MoreNotifier extends Notifier<MoreState> {
     return htmlUrl.startsWith('http') ? htmlUrl : releasesUrl;
   }
 
-  Future<void> checkForUpdates() async {
+  Future<void> checkForUpdates({bool silent = false}) async {
     if (state.isCheckingUpdate) return;
+    if (state.version.isEmpty) {
+      await _loadAppInfo();
+    }
     state = state.copyWith(isCheckingUpdate: true);
     try {
       final res = await http.get(
@@ -241,6 +262,7 @@ class MoreNotifier extends Notifier<MoreState> {
             remoteTag: tag,
             notes: _parseReleaseNotes(body),
             downloadUrl: downloadUrl,
+            silent: silent,
           );
           return;
         }
@@ -253,35 +275,42 @@ class MoreNotifier extends Notifier<MoreState> {
           remoteTag: 'v${latest.version}',
           notes: latest.changes,
           downloadUrl: latest.htmlUrl ?? releasesUrl,
+          silent: silent,
         );
         return;
       }
 
-      AppNavigator.showAppDialog<void>(
-        builder: (dialogContext) => AlertDialog(
-          title: Text(AppStrings.tr('more_check_update')),
-          content: Text(
-              AppStrings.tr('more_check_update_fallback', params: {'code': '${res.statusCode}', 'version': state.version})),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(AppStrings.tr('common_close')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                launchUrl(releasesUrl);
-              },
-              child: Text(AppStrings.tr('more_goto_releases')),
-            ),
-          ],
-        ),
-      );
+      if (!silent) {
+        AppNavigator.showAppDialog<void>(
+          builder: (dialogContext) => AlertDialog(
+            title: Text(AppStrings.tr('more_check_update')),
+            content: Text(
+                AppStrings.tr('more_check_update_fallback', params: {'code': '${res.statusCode}', 'version': state.version})),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.tr('common_close')),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  launchUrl(releasesUrl);
+                },
+                child: Text(AppStrings.tr('more_goto_releases')),
+              ),
+            ],
+          ),
+        );
+      }
     } catch (e) {
       Logger.w('Check update error: $e');
-      Utils.showSnackbar(AppStrings.tr('more_check_update_fail'), AppStrings.tr('more_check_update_network_err'), isError: true);
+      if (!silent) {
+        Utils.showSnackbar(AppStrings.tr('more_check_update_fail'), AppStrings.tr('more_check_update_network_err'), isError: true);
+      }
     } finally {
-      state = state.copyWith(isCheckingUpdate: false);
+      if (ref.mounted) {
+        state = state.copyWith(isCheckingUpdate: false);
+      }
     }
   }
 
@@ -343,9 +372,20 @@ class MoreNotifier extends Notifier<MoreState> {
     required String remoteTag,
     required List<String> notes,
     required String downloadUrl,
+    bool silent = false,
   }) {
     final current = state.version.isNotEmpty ? state.version : '1.2.0';
-    if (remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0) {
+    final hasNew = remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0;
+    if (ref.mounted) {
+      state = state.copyWith(
+        hasUpdate: hasNew,
+        latestTag: hasNew ? remoteTag : null,
+        latestNotes: hasNew ? notes : const [],
+        latestDownloadUrl: hasNew ? downloadUrl : null,
+      );
+    }
+    if (hasNew) {
+      if (silent) return;
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
           title: Text(AppStrings.tr('more_new_version_found', params: {'tag': remoteTag})),
@@ -381,7 +421,9 @@ class MoreNotifier extends Notifier<MoreState> {
       return;
     }
 
-    Utils.showSnackbar(AppStrings.tr('more_check_update'), AppStrings.tr('more_latest_version', params: {'version': current}));
+    if (!silent) {
+      Utils.showSnackbar(AppStrings.tr('more_check_update'), AppStrings.tr('more_latest_version', params: {'version': current}));
+    }
   }
 
   Future<List<ReleaseEntry>> _fetchReleasesFromAtom() async {

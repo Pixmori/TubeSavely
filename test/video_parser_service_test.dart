@@ -25,5 +25,18 @@ void main() {
     expect(video, isNotNull);
     expect(video!.platform, 'DirectLink');
     expect(video.title, 'sample_video.mp4');
+    expect(video.formats, isNotEmpty);
+    expect(video.formats.first.label, 'mp4');
+  });
+
+  test('Direct audio link parsing works for mp3', () async {
+    const url = 'http://downsc.chinaz.net/Files/DownLoad/sound1/201906/11582.mp3';
+    final video = await service.parseVideo(url);
+    expect(video, isNotNull);
+    expect(video!.platform, 'DirectLink');
+    expect(video.title, '11582.mp3');
+    expect(video.formats, isNotEmpty);
+    expect(video.formats.first.label, 'mp3');
+    expect(video.formats.first.vcodec, 'none');
   });
 }

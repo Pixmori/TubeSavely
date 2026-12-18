@@ -479,20 +479,56 @@ class VideoParserService {
       final uri = Uri.tryParse(url);
       final path = uri?.path.toLowerCase() ?? '';
 
-      // 1. 如果本身就是视频直链（如 .mp4, .mov, .m4v, .m3u8, .flv, .webm）
-      if (path.endsWith('.mp4') ||
-          path.endsWith('.mov') ||
-          path.endsWith('.m4v') ||
-          path.endsWith('.webm') ||
-          path.endsWith('.m3u8')) {
+      // 1. 如果本身就是音视频直链（如 .mp4, .mov, .m4v, .webm, .m3u8, .mp3, .m4a, .wav 等）
+      const directVideoExts = {
+        'mp4',
+        'mov',
+        'm4v',
+        'webm',
+        'm3u8',
+        'flv',
+        'mkv',
+        'avi',
+        'ts',
+      };
+      const directAudioExts = {
+        'mp3',
+        'm4a',
+        'aac',
+        'wav',
+        'flac',
+        'ogg',
+        'opus',
+        'wma',
+      };
+      final dotIdx = path.lastIndexOf('.');
+      final ext = dotIdx >= 0 && dotIdx < path.length - 1
+          ? path.substring(dotIdx + 1)
+          : '';
+      final isDirectVideo = directVideoExts.contains(ext);
+      final isDirectAudio = directAudioExts.contains(ext);
+      if (isDirectVideo || isDirectAudio) {
         final name = uri != null && uri.pathSegments.isNotEmpty
             ? uri.pathSegments.last
-            : 'Video_${DateTime.now().millisecondsSinceEpoch}';
+            : 'Media_${DateTime.now().millisecondsSinceEpoch}.$ext';
+        final formatLabel = ext == 'm3u8' ? 'mp4' : ext;
+        final mimeType = isDirectAudio
+            ? (ext == 'mp3' ? 'audio/mpeg' : 'audio/$ext')
+            : (ext == 'm3u8' ? 'application/x-mpegURL' : 'video/$ext');
         return VideoModel(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           title: name,
           url: url,
           platform: 'DirectLink',
+          formats: [
+            VideoFormat(
+              label: formatLabel,
+              mimeType: mimeType,
+              url: url,
+              vcodec: isDirectAudio ? 'none' : null,
+              acodec: isDirectAudio ? ext : null,
+            ),
+          ],
           createdAt: DateTime.now(),
         );
       }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -8,6 +10,7 @@ import '../../../../data/models/video_model.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../services/media_download_request.dart';
 import '../../../../services/video_player_service.dart';
+import '../../../../services/video_thumbnail_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
@@ -251,18 +254,31 @@ class _VideoDetailViewState extends State<VideoDetailView> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(
-                  imageUrl: video.thumbnail ?? '',
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
-                    color: AppColorTokens.dark.surface,
-                    child: const Icon(
-                      Icons.movie_outlined,
-                      color: Colors.white54,
-                      size: 40,
-                    ),
-                  ),
-                ),
+                VideoThumbnailService.isLocalPath(video.thumbnail)
+                    ? Image.file(
+                        File(video.thumbnail!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: AppColorTokens.dark.surface,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            color: Colors.white54,
+                            size: 40,
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: video.thumbnail ?? '',
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Container(
+                          color: AppColorTokens.dark.surface,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            color: Colors.white54,
+                            size: 40,
+                          ),
+                        ),
+                      ),
                 Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

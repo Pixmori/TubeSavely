@@ -15,6 +15,7 @@ import '../../../../data/repositories/video_repository.dart';
 import '../../../../services/media_download_request.dart';
 import '../../../../services/video_parser_service.dart';
 import '../../../../services/video_player_service.dart';
+import '../../../../services/video_thumbnail_service.dart';
 import '../../../../utils/logger.dart';
 import '../../../../utils/utils.dart';
 
@@ -116,6 +117,21 @@ class VideoDetailController with ChangeNotifier {
       fallback: selectedFormat,
     );
     _notify();
+    unawaited(_populateDirectThumbnail(v));
+  }
+
+  Future<void> _populateDirectThumbnail(VideoModel v) async {
+    if ((v.thumbnail ?? '').isNotEmpty) return;
+    if (!VideoThumbnailService.isDirectVideoUrl(v.url)) return;
+    final thumbPath = await VideoThumbnailService.extractThumbnail(
+      v.url,
+      width: 640,
+    );
+    if (thumbPath == null || _disposed) return;
+    if (video != null && video!.url == v.url) {
+      video = video!.copyWith(thumbnail: thumbPath);
+      _notify();
+    }
   }
 
   void _onPlayerServiceChanged() {

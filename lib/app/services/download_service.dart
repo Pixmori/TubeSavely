@@ -25,6 +25,7 @@ class DownloadService with ChangeNotifier {
   final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
   final Set<String> _retryingTasks = {};
+  final Set<String> _cleanHeaderRetriedTasks = {};
   final Map<String, http.Client> _relayClients = {};
   final Set<String> _cancelledRelayTasks = {};
   final Future<bool> Function(DownloadTask) _enqueue;
@@ -102,6 +103,22 @@ class DownloadService with ChangeNotifier {
             } catch (_) {}
           }
 
+          if (update.status == TaskStatus.failed &&
+              update.responseStatusCode == 403 &&
+              existingTask.requestBody == null &&
+              _taskCache[existingTask.id] is DownloadTask &&
+              _cleanHeaderRetriedTasks.add(existingTask.id)) {
+            final prevTask = _taskCache[existingTask.id] as DownloadTask;
+            final cleanTask = prevTask.copyWith(
+              headers: const {'User-Agent': 'TubeSavely/1.2.0'},
+            );
+            _taskCache[existingTask.id] = cleanTask;
+            Logger.w(
+                'Download got HTTP 403 (${existingTask.id}), retrying with clean headers: ${existingTask.url}');
+            unawaited(_enqueueRetry(existingTask, cleanTask));
+            return;
+          }
+
           final updatedTask = existingTask.copyWith(
             status: newStatus,
             savePath: resolvedPath,
@@ -116,8 +133,10 @@ class DownloadService with ChangeNotifier {
           await _persistTasks();
 
           if (update.status == TaskStatus.complete) {
+            _cleanHeaderRetriedTasks.remove(existingTask.id);
             _recordDownloadOutcome(updatedTask, RecordStatus.success);
           } else if (update.status == TaskStatus.canceled) {
+            _cleanHeaderRetriedTasks.remove(existingTask.id);
             _recordDownloadOutcome(updatedTask, RecordStatus.canceled);
           } else if (update.status == TaskStatus.failed ||
               update.status == TaskStatus.notFound) {
@@ -533,6 +552,7 @@ class DownloadService with ChangeNotifier {
   }
 
   Future<bool> _retryTask(String taskId) async {
+    _cleanHeaderRetriedTasks.remove(taskId);
     final index = tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
     final task = tasks[index];
