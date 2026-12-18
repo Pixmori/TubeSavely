@@ -243,6 +243,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   final List<DesktopDownloadItem> _items = [];
   final TextEditingController _urlController = TextEditingController();
   bool _isParsing = false;
+  bool _isStartingDownload = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -319,6 +320,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
 
       setState(() {
         _isParsing = true;
+        _isStartingDownload = autoStart;
       });
 
       // 优先调用 VideoRepository 进行解析（本地解析器优先，后端 API 回退）
@@ -368,6 +370,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       if (mounted) {
         setState(() {
           _isParsing = false;
+          _isStartingDownload = false;
         });
       }
     }
@@ -804,7 +807,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 ),
                 onPressed: _isParsing ? null : _pasteAndParseLink,
-                child: _isParsing
+                child: (_isParsing && !_isStartingDownload)
                     ? SizedBox(
                         width: 14,
                         height: 14,
@@ -1026,7 +1029,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                                 const EdgeInsets.symmetric(horizontal: 22),
                           ),
                           onPressed: canStart ? _submitInputUrl : null,
-                          icon: _isParsing
+                          icon: _isStartingDownload
                               ? const SizedBox(
                                   width: 15,
                                   height: 15,
