@@ -37,6 +37,7 @@ class VideoDetailController with ChangeNotifier {
   late final VideoController videoController;
   PlayerStatus playerStatus = PlayerStatus.idle;
   bool showControls = true;
+  bool get canSeek => _videoPlayerRepository.canSeek;
 
   Timer? _hideControlsTimer;
   Timer? _playerSyncTimer;
@@ -339,12 +340,16 @@ class VideoDetailController with ChangeNotifier {
     );
   }
 
+  bool _startingPlayback = false;
+
   Future<void> playVideo() async {
+    if (_startingPlayback) return;
     if (video == null) {
       Logger.e('无法播放视频：视频信息为空');
       return;
     }
 
+    _startingPlayback = true;
     try {
       Logger.d('开始播放视频: ${video!.title}');
 
@@ -360,6 +365,7 @@ class VideoDetailController with ChangeNotifier {
       }
 
       String videoUrl = '';
+      var usesRelay = false;
 
       if (video!.formats.isNotEmpty || video!.qualities.isNotEmpty) {
         final token = await _storageProvider.getUserToken();
@@ -380,7 +386,7 @@ class VideoDetailController with ChangeNotifier {
           includeAudio: true,
         );
         if (mediaRequest.body != null) {
-          _videoPlayerService.status.value = PlayerStatus.loading;
+          usesRelay = true;
           playerStatus = PlayerStatus.loading;
           _notify();
           videoUrl = await _videoPlayerService.registerRelayRequest(mediaRequest);
@@ -396,8 +402,11 @@ class VideoDetailController with ChangeNotifier {
       }
 
       if (videoUrl.isNotEmpty) {
-        await _videoPlayerRepository.stopVideo();
-        await Future.delayed(const Duration(milliseconds: 500));
+        if (!usesRelay) {
+          await _videoPlayerRepository.stopVideo();
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+        if (_disposed) return;
 
         if (videoUrl.contains('youtube.com/watch') ||
             videoUrl.contains('youtu.be')) {
@@ -476,6 +485,7 @@ class VideoDetailController with ChangeNotifier {
           }
         }
 
+        if (_disposed) return;
         _hasRequestedPlayback = true;
         await _videoPlayerRepository.playVideo(url: videoUrl, video: video);
         isPlaying = true;
@@ -488,6 +498,7 @@ class VideoDetailController with ChangeNotifier {
         );
       }
     } catch (e) {
+      if (_disposed) return;
       Logger.e('播放视频时出错: $e');
       Utils.showSnackbar(
         AppStrings.tr('error'),
@@ -498,6 +509,8 @@ class VideoDetailController with ChangeNotifier {
       playerStatus = PlayerStatus.error;
       _videoPlayerService.status.value = PlayerStatus.error;
       _notify();
+    } finally {
+      _startingPlayback = false;
     }
   }
 

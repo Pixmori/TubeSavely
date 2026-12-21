@@ -18,6 +18,8 @@ class VideoPlayerRepository {
   /// 获取当前播放状态
   PlayerStatus get status => _videoPlayerService.status.value;
 
+  bool get canSeek => _videoPlayerService.canSeek;
+
   /// 获取最近一次播放错误信息
   String get errorMessage => _videoPlayerService.errorMessage.value;
 

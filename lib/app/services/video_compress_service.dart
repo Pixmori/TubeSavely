@@ -12,6 +12,7 @@ import '../data/models/video_compress_model.dart';
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../widgets/ffmpeg_install_dialog.dart';
+import 'media_output.dart';
 import 'video_processing/ffmpeg_command_builder.dart';
 import 'video_processing/ffmpeg_installer_service.dart';
 
@@ -27,6 +28,7 @@ class VideoCompressService {
 
   /// 移动端正在运行的 FFmpegKit 会话 ID (taskId -> sessionId)
   final Map<String, int> _runningMobileSessions = {};
+  final Map<String, bool> _canceled = {};
 
   bool get _isMobile => Platform.isAndroid || Platform.isIOS;
 
@@ -174,7 +176,40 @@ class VideoCompressService {
   }
 
   /// 执行压缩任务
-  Future<int?> compressVideo({
+  Future<({String path, int bytes})> compressVideo({
+    required CompressTask task,
+    required void Function(double progress, String? speed, String? eta) onProgress,
+  }) async {
+    if (_canceled.containsKey(task.id)) {
+      throw StateError('Compression already running');
+    }
+    _canceled[task.id] = false;
+    Directory? workDir;
+    try {
+      final parent = await File(task.targetPath).parent.create(recursive: true);
+      workDir = await parent.createTemp('.compress-');
+      final temporaryFile = File(p.join(workDir.path, p.basename(task.targetPath)));
+      await _runCompression(
+        task: task.copyWith(targetPath: temporaryFile.path),
+        onProgress: onProgress,
+      );
+      final bytes = await temporaryFile.length();
+      if (bytes == 0) throw StateError('Compressed output is empty');
+      if (_canceled[task.id] == true) throw StateError('Compression canceled');
+      final path = await publishMediaOutput(temporaryFile, task.targetPath);
+      return (path: path, bytes: bytes);
+    } finally {
+      try {
+        await workDir?.delete(recursive: true);
+      } catch (e) {
+        Logger.w('Could not clean up compression ${task.id}: $e');
+      } finally {
+        _canceled.remove(task.id);
+      }
+    }
+  }
+
+  Future<void> _runCompression({
     required CompressTask task,
     required void Function(double progress, String? speed, String? eta) onProgress,
   }) async {
@@ -195,11 +230,7 @@ class VideoCompressService {
       );
     }
 
-    // 确保输出目录存在
-    final targetFile = File(task.targetPath);
-    if (!await targetFile.parent.exists()) {
-      await targetFile.parent.create(recursive: true);
-    }
+    if (_canceled[task.id] == true) throw StateError('Compression canceled');
 
     // 构建命令行参数
     final args = FFmpegCommandBuilder.build(
@@ -212,18 +243,19 @@ class VideoCompressService {
     );
 
     if (_isMobile) {
-      return _compressVideoMobile(
+      await _compressVideoMobile(
         task: task,
         args: args,
-        targetFile: targetFile,
         onProgress: onProgress,
       );
+      return;
     }
 
     Logger.d('Starting compression: $_ffmpegPath ${args.join(" ")}');
 
     final process = await Process.start(_ffmpegPath!, args);
     _runningProcesses[task.id] = process;
+    if (_canceled[task.id] == true) process.kill();
 
     final progressTimeRegex = RegExp(r'time=(\d+):(\d+):(\d+\.?\d*)');
     final speedRegex = RegExp(r'speed=\s*([\d\.]+)x');
@@ -277,34 +309,25 @@ class VideoCompressService {
       );
     }
 
-    if (await targetFile.exists()) {
-      return await targetFile.length();
-    }
-    return null;
   }
 
   /// 移动端基于 FFmpegKit 执行压缩
-  Future<int?> _compressVideoMobile({
+  Future<void> _compressVideoMobile({
     required CompressTask task,
     required List<String> args,
-    required File targetFile,
     required void Function(double progress, String? speed, String? eta)
         onProgress,
   }) async {
     Logger.d('Starting mobile compression: ffmpeg ${args.join(" ")}');
-    final completer = Completer<int?>();
+    final completer = Completer<void>();
 
     final session = await FFmpegKit.executeWithArgumentsAsync(
       args,
       (completedSession) async {
-        _runningMobileSessions.remove(task.id);
         final rc = await completedSession.getReturnCode();
+        _runningMobileSessions.remove(task.id);
         if (ReturnCode.isSuccess(rc)) {
-          if (await targetFile.exists()) {
-            completer.complete(await targetFile.length());
-          } else {
-            completer.complete(null);
-          }
+          completer.complete();
         } else {
           completer.completeError(
             Exception(
@@ -342,8 +365,9 @@ class VideoCompressService {
     );
 
     final sessionId = session.getSessionId();
-    if (sessionId != null) {
+    if (sessionId != null && !completer.isCompleted) {
       _runningMobileSessions[task.id] = sessionId;
+      if (_canceled[task.id] == true) FFmpegKit.cancel(sessionId);
     }
 
     return completer.future;
@@ -351,6 +375,7 @@ class VideoCompressService {
 
   /// 取消压缩任务
   void cancelTask(String taskId) {
+    if (_canceled.containsKey(taskId)) _canceled[taskId] = true;
     final sessionId = _runningMobileSessions.remove(taskId);
     if (sessionId != null) {
       FFmpegKit.cancel(sessionId);

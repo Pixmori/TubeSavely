@@ -399,7 +399,7 @@ class RecordService with ChangeNotifier {
           ? task.fileName
           : p.basename(task.sourcePath),
       sourcePath: task.sourcePath,
-      outputPath: task.targetPath,
+      outputPath: status == RecordStatus.success ? task.targetPath : null,
       sourceSizeBytes: task.sourceSizeBytes > 0 ? task.sourceSizeBytes : null,
       outputSizeBytes:
           (task.targetSizeBytes != null && task.targetSizeBytes! > 0)

@@ -212,7 +212,8 @@ class TasksNotifier extends Notifier<TasksUiState> {
 
   Future<void> resumeAll() async {
     final paused = downloadTasks.where((t) =>
-        t.status == DownloadStatus.paused || t.status == DownloadStatus.failed);
+        t.status == DownloadStatus.paused || t.status == DownloadStatus.failed)
+        .toList();
     for (final t in paused) {
       await _downloadRepository.resumeDownloadTask(t.id);
     }

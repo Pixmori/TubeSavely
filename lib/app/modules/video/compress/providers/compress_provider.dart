@@ -266,7 +266,7 @@ class CompressNotifier extends Notifier<CompressState> {
         try {
           final startedTask =
               state.tasks.firstWhere((t) => t.id == taskId);
-          final targetBytes = await _compressService.compressVideo(
+          final output = await _compressService.compressVideo(
             task: startedTask,
             onProgress: (progress, speed, eta) {
               _updateTask(taskId, (t) {
@@ -285,7 +285,8 @@ class CompressNotifier extends Notifier<CompressState> {
             (t) => t.copyWith(
               status: CompressTaskStatus.completed,
               progress: 1.0,
-              targetSizeBytes: targetBytes,
+              targetPath: output.path,
+              targetSizeBytes: output.bytes,
               completedAt: DateTime.now(),
             ),
           );

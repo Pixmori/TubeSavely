@@ -144,7 +144,12 @@ class _VideoDetailViewState extends State<VideoDetailView> {
               return Stack(
                 children: [
                   Positioned.fill(
-                    child: Video(controller: controller.videoController),
+                    child: Video(
+                      controller: controller.videoController,
+                      controls: controller.canSeek
+                          ? AdaptiveVideoControls
+                          : (_) => const SizedBox.shrink(),
+                    ),
                   ),
                   if (controller.playerStatus == PlayerStatus.loading)
                     const Positioned.fill(
@@ -215,11 +220,11 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                                       : 0.0,
                                   activeColor: AppColors.primary,
                                   inactiveColor: Colors.white24,
-                                  onChanged: (v) {
-                                    controller.seekTo(
-                                      v * controller.duration,
-                                    );
-                                  },
+                                  onChanged: controller.canSeek
+                                      ? (v) => controller.seekTo(
+                                            v * controller.duration,
+                                          )
+                                      : null,
                                 ),
                               ),
                             ),

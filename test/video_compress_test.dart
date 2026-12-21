@@ -64,6 +64,8 @@ void main() {
       expect(args.contains('-i'), true);
       expect(args.contains('/path/input.mp4'), true);
       expect(args.contains('/path/output.mp4'), true);
+      expect(args, contains('-n'));
+      expect(args, isNot(contains('-y')));
       expect(args.contains('-vf'), true);
       expect(args.contains('scale=-2:720'), true);
       expect(args.contains('-crf'), true);

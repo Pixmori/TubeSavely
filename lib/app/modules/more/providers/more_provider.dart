@@ -158,8 +158,8 @@ class MoreNotifier extends Notifier<MoreState> {
       Logger.e('Error loading app info: $e');
       state = state.copyWith(
         appName: 'TubeSavely',
-        version: '1.2.0',
-        buildNumber: '10',
+        version: Constants.APP_VERSION,
+        buildNumber: Constants.APP_BUILD_NUMBER,
       );
     }
   }
@@ -188,7 +188,14 @@ class MoreNotifier extends Notifier<MoreState> {
       final lv = i < l.length ? l[i] : 0;
       if (rv != lv) return rv - lv;
     }
-    return 0;
+    final buildPattern = RegExp(r'\+(\d+)(?:-b\d+)?$');
+    final remoteBuild =
+        int.tryParse(buildPattern.firstMatch(remote.trim())?.group(1) ?? '');
+    final localBuild =
+        int.tryParse(buildPattern.firstMatch(local.trim())?.group(1) ?? '');
+    return remoteBuild == null || localBuild == null
+        ? 0
+        : remoteBuild.compareTo(localBuild);
   }
 
   List<String> _parseReleaseNotes(String body) {
@@ -374,8 +381,12 @@ class MoreNotifier extends Notifier<MoreState> {
     required String downloadUrl,
     bool silent = false,
   }) {
-    final current = state.version.isNotEmpty ? state.version : '1.2.0';
-    final hasNew = remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0;
+    final current =
+        state.version.isNotEmpty ? state.version : Constants.APP_VERSION;
+    final localTag =
+        state.buildNumber.isEmpty ? current : '$current+${state.buildNumber}';
+    final hasNew =
+        remoteTag.isNotEmpty && compareVersions(remoteTag, localTag) > 0;
     if (ref.mounted) {
       state = state.copyWith(
         hasUpdate: hasNew,

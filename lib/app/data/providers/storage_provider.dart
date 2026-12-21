@@ -19,10 +19,10 @@ class StorageProvider {
   static const String _favoritesKey = 'favorite_videos';
   static const String _legacyMigratedKey = 'legacy_gs_migrated_v1';
 
-  bool get _useSecureStorage => !Platform.isMacOS;
-
   SharedPreferences? _prefs;
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage(
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
   Future<void>? _initFuture;
   Future<void>? _legacyMigration;
   final Map<String, Future<void>> _pendingWrites = {};
@@ -124,49 +124,47 @@ class StorageProvider {
     }
   }
 
-  // 用户相关。非 macOS 平台认证令牌保存在安全存储中；macOS 未正式签名分发时
-  // 访问登录钥匙串会每次弹出系统密码框，因此降级到 SharedPreferences。
-  Future<void> saveUserToken(String token) async {
-    final prefs = await _ensurePrefs();
-    if (!_useSecureStorage) {
-      await prefs.setString(Constants.STORAGE_USER_TOKEN, token);
-      return;
-    }
-    await _secureStorage.write(
-      key: Constants.STORAGE_USER_TOKEN,
-      value: token,
-    );
-    await prefs.remove(Constants.STORAGE_USER_TOKEN);
-  }
+  Future<void> saveUserToken(String token) =>
+      _serializeWrite(Constants.STORAGE_USER_TOKEN, () async {
+        final prefs = await _ensurePrefs();
+        await _secureStorage.write(
+          key: Constants.STORAGE_USER_TOKEN,
+          value: token,
+        );
+        await prefs.remove(Constants.STORAGE_USER_TOKEN);
+      });
 
   Future<String?> getUserToken() async {
-    final prefs = await _ensurePrefs();
-    if (!_useSecureStorage) {
-      final token = prefs.getString(Constants.STORAGE_USER_TOKEN);
-      return (token != null && token.isNotEmpty) ? token : null;
-    }
-
-    final secureToken =
-        await _secureStorage.read(key: Constants.STORAGE_USER_TOKEN);
-    if (secureToken != null && secureToken.isNotEmpty) {
-      return secureToken;
-    }
-
-    final legacyToken = prefs.getString(Constants.STORAGE_USER_TOKEN);
-    if (legacyToken != null && legacyToken.isNotEmpty) {
-      await saveUserToken(legacyToken);
-      return legacyToken;
-    }
-    return null;
+    const key = Constants.STORAGE_USER_TOKEN;
+    String? token;
+    await _serializeWrite(key, () async {
+      final prefs = await _ensurePrefs();
+      final legacyToken = prefs.getString(key);
+      // The macOS build that wrote preferences could leave an older keychain token behind.
+      final secureToken = Platform.isMacOS && legacyToken != null
+          ? null
+          : await _secureStorage.read(key: key);
+      if (secureToken != null && secureToken.isNotEmpty) {
+        token = secureToken;
+      } else if (legacyToken != null) {
+        if (legacyToken.isEmpty) {
+          await _secureStorage.delete(key: key);
+        } else {
+          await _secureStorage.write(key: key, value: legacyToken);
+          token = legacyToken;
+        }
+      }
+      if (legacyToken != null) await prefs.remove(key);
+    });
+    return token;
   }
 
-  Future<void> clearUserToken() async {
-    if (_useSecureStorage) {
-      await _secureStorage.delete(key: Constants.STORAGE_USER_TOKEN);
-    }
-    final prefs = await _ensurePrefs();
-    await prefs.remove(Constants.STORAGE_USER_TOKEN);
-  }
+  Future<void> clearUserToken() =>
+      _serializeWrite(Constants.STORAGE_USER_TOKEN, () async {
+        final prefs = await _ensurePrefs();
+        await _secureStorage.delete(key: Constants.STORAGE_USER_TOKEN);
+        await prefs.remove(Constants.STORAGE_USER_TOKEN);
+      });
 
   Future<void> saveUserInfo(UserModel user) async {
     final prefs = await _ensurePrefs();

@@ -16,7 +16,7 @@ class FFmpegCommandBuilder {
       '-hide_banner',
       '-threads',
       '0', // 自动利用所有 CPU 核心并行编码
-      '-y', // 覆盖输出文件
+      '-n',
       '-i',
       sourcePath,
     ];

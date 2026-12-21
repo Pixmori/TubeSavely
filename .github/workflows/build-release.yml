@@ -107,20 +107,15 @@ jobs:
           fi
 
       - name: Build Android APK
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: |
-          flutter build apk --release --split-per-abi "--dart-define=YOUTUBE_API_KEY=$YOUTUBE_API_KEY"
-          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/TubeSavely-android-arm64-v8a.apk
-          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/TubeSavely-android-armeabi-v7a.apk
+        run: flutter build apk --release --split-per-abi
 
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v7
         with:
           name: android-release-apk
           path: |
-            build/app/outputs/flutter-apk/TubeSavely-android-arm64-v8a.apk
-            build/app/outputs/flutter-apk/TubeSavely-android-armeabi-v7a.apk
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 1
 
   # ============================================================
@@ -148,23 +143,21 @@ jobs:
         run: flutter pub get
 
       - name: Build iOS App (No Codesign)
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: flutter build ios --release --no-codesign "--dart-define=YOUTUBE_API_KEY=$YOUTUBE_API_KEY"
+        run: flutter build ios --release --no-codesign
 
       - name: Package Payload into Unsigned IPA
         run: |
           mkdir -p build/ios/ipa/Payload
           cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
-          zip -qr TubeSavely-ios-unsigned.ipa Payload
+          zip -qr TubeSavely-iOS-unsigned.ipa Payload
           cd ../../..
 
       - name: Upload iOS Artifact
         uses: actions/upload-artifact@v7
         with:
           name: ios-release-ipa
-          path: build/ios/ipa/TubeSavely-ios-unsigned.ipa
+          path: build/ios/ipa/TubeSavely-iOS-unsigned.ipa
           retention-days: 1
 
   # ============================================================
@@ -192,9 +185,7 @@ jobs:
         run: flutter pub get
 
       - name: Build macOS Application
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: flutter build macos --release "--dart-define=YOUTUBE_API_KEY=$YOUTUBE_API_KEY"
+        run: flutter build macos --release
 
       - name: Package macOS DMG Installer
         run: |
@@ -216,15 +207,15 @@ jobs:
               --hide-extension "TubeSavely.app" \
               --app-drop-link 425 120 \
               --skip-jenkins \
-              TubeSavely-macos.dmg \
+              TubeSavely-macOS.dmg \
               dmg_staging/ || true
           fi
 
           # 若 create-dmg 失败或未生成，使用 macOS 原生 hdiutil 打包
-          if [ ! -f "TubeSavely-macos.dmg" ]; then
+          if [ ! -f "TubeSavely-macOS.dmg" ]; then
             echo "Falling back to native hdiutil to create DMG installer..."
             ln -sf /Applications dmg_staging/Applications
-            hdiutil create -volname "TubeSavely" -srcfolder dmg_staging -ov -format UDZO TubeSavely-macos.dmg
+            hdiutil create -volname "TubeSavely" -srcfolder dmg_staging -ov -format UDZO TubeSavely-macOS.dmg
           fi
 
           rm -rf dmg_staging
@@ -233,7 +224,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: macos-release-dmg
-          path: TubeSavely-macos.dmg
+          path: TubeSavely-macOS.dmg
           retention-days: 1
 
   # ============================================================
@@ -273,9 +264,7 @@ jobs:
 
       - name: Build Windows
         shell: pwsh
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: flutter build windows --release "--dart-define=YOUTUBE_API_KEY=$env:YOUTUBE_API_KEY"
+        run: flutter build windows --release
 
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh
@@ -335,9 +324,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Linux
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: flutter build linux --release "--dart-define=YOUTUBE_API_KEY=$YOUTUBE_API_KEY"
+        run: flutter build linux --release
 
       - name: Compress Linux Application
         run: |

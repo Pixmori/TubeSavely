@@ -16,6 +16,7 @@ import '../../../data/models/video_model.dart';
 import '../../../data/providers/storage_provider.dart';
 import '../../../data/repositories/video_repository.dart';
 import '../../../services/media_download_request.dart';
+import '../../../services/media_output.dart';
 import '../../../services/record_service.dart';
 import '../../../services/video_thumbnail_service.dart';
 import '../../../utils/logger.dart';
@@ -549,29 +550,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       await sink.close();
       sink = null;
       if (received == 0) throw StateError('The downloaded media file is empty');
-
-      if (mounted) {
-        setState(() {
-          item.isDownloading = false;
-          item.progress = 1.0;
-          item.downloadedBytes = received;
-          item.totalBytes = received;
-          item.isExactTotal = true;
-          item.statusText = _formatFileSize(received);
-          item.localPath = targetPath;
-        });
+      if (response.headers['content-encoding'] == null &&
+          response.contentLength != null &&
+          received != response.contentLength) {
+        throw StateError('The downloaded media file is incomplete');
       }
-    } catch (e) {
-      // 先释放文件句柄再删除半成品（Windows 下未关闭句柄会导致删除失败）
-      try {
-        await sink?.close();
-      } catch (_) {}
-      sink = null;
-      try {
-        final f = File(targetPath);
-        if (await f.exists()) await f.delete();
-      } catch (_) {}
-      rethrow;
     } finally {
       try {
         await sink?.close();
@@ -583,16 +566,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   Future<void> _startDownload(DesktopDownloadItem item) async {
     if (item.isDownloading) return;
 
-    if (_storage.getDownloadPath().trim().isEmpty) {
-      final base = await _storage.resolveBaseOutputDir();
-      await _storage.setDownloadPath(base);
-    }
-    final saveDir = await _storage.resolveDownloadsDir();
-
-    var fileName = item.downloadFileName;
+    final fileName = item.downloadFileName;
     var safeExt = fileName.split('.').last;
-    var targetPath = p.join(saveDir, fileName);
-    Logger.i('Desktop download targetPath: $targetPath');
 
     setState(() {
       item.isDownloading = true;
@@ -602,29 +577,28 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       item.downloadedBytes = 0;
       item.isExactTotal = false;
       item.statusText = AppStrings.tr('downloading');
-      item.localPath = targetPath;
+      item.localPath = null;
     });
-
-    final token = await _storage.getUserToken();
-    final mediaRequest = MediaDownloadRequest.forVideo(
-      item.video,
-      token,
-      quality: item.selectedQuality,
-      format: item.selectedFormat,
-      includeAudio: _storage.getMergeAudio(),
-    );
-    // Filename extension must match what is actually delivered
-    // (YouTube audio arrives as MP3 whatever track was selected).
-    if (mediaRequest.outputExtension != safeExt) {
-      safeExt = mediaRequest.outputExtension;
-      fileName = '${fileName.substring(0, fileName.length - fileName.split('.').last.length)}$safeExt';
-      targetPath = p.join(saveDir, fileName);
-    }
 
     final stopwatch = Stopwatch()..start();
     var didRecode = false;
+    Directory? workDir;
 
     try {
+      final saveDir = await _storage.resolveDownloadsDir();
+      final token = await _storage.getUserToken();
+      final mediaRequest = MediaDownloadRequest.forVideo(
+        item.video,
+        token,
+        quality: item.selectedQuality,
+        format: item.selectedFormat,
+        includeAudio: _storage.getMergeAudio(),
+      );
+      safeExt = mediaRequest.outputExtension;
+      final outputName = '${p.basenameWithoutExtension(fileName)}.$safeExt';
+      final targetPath = p.join(saveDir, outputName);
+      workDir = await Directory(saveDir).createTemp('.download-');
+      final temporaryPath = p.join(workDir.path, outputName);
       String downloadUrl = mediaRequest.url;
       if ((downloadUrl.isEmpty || downloadUrl.contains('youtube.com/watch')) &&
           item.video.qualities.isNotEmpty &&
@@ -658,13 +632,13 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             '-c',
             'copy',
             if (safeExt == 'mp4') ...['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart'],
-            targetPath,
+            temporaryPath,
           ];
           final session = await FFmpegKit.executeWithArguments(copyArgs);
           final rc = await session.getReturnCode();
           hlsSuccess = ReturnCode.isSuccess(rc) &&
-              await File(targetPath).exists() &&
-              await File(targetPath).length() > 0;
+              await File(temporaryPath).exists() &&
+              await File(temporaryPath).length() > 0;
         }
 
         // 若直接封装失败（如非 H.264/AAC 编码）或开启了自动转码兼容，则转码为标准 MP4 (H.264 + AAC)
@@ -682,78 +656,50 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             '-c:a',
             'aac',
             if (safeExt == 'mp4') ...['-movflags', '+faststart'],
-            targetPath,
+            temporaryPath,
           ];
           final session = await FFmpegKit.executeWithArguments(transcodeArgs);
           final rc = await session.getReturnCode();
           hlsSuccess = ReturnCode.isSuccess(rc) &&
-              await File(targetPath).exists() &&
-              await File(targetPath).length() > 0;
+              await File(temporaryPath).exists() &&
+              await File(temporaryPath).length() > 0;
         }
 
         if (!hlsSuccess) {
           throw StateError(AppStrings.tr('dl_hls_failed'));
         }
-        final savedBytes = await File(targetPath).length();
-        if (mounted) {
-          setState(() {
-            item.isDownloading = false;
-            item.progress = 1.0;
-            item.totalBytes = savedBytes;
-            item.downloadedBytes = savedBytes;
-            item.isExactTotal = true;
-            item.statusText = _formatFileSize(savedBytes);
-            item.localPath = targetPath;
-          });
-          unawaited(_extractThumbnailIfNeeded(item, sourcePath: targetPath));
+      } else {
+        await _downloadViaHttp(downloadUrl, temporaryPath, item,
+            mediaRequest: mediaRequest);
+        if (_storage.getAutoRecode() &&
+            const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
+          didRecode = true;
+          await _autoRecodeIfNeeded(temporaryPath, safeExt, item);
         }
-        stopwatch.stop();
-        unawaited(
-          _recordService
-              .recordDownload(
-                title: item.video.title,
-                sourceUrl: item.video.url,
-                outputPath: targetPath,
-                thumbnail: item.video.thumbnail,
-                platform: item.video.platform,
-                quality: item.selectedQuality,
-                format: safeExt.toUpperCase(),
-                fileSizeBytes: savedBytes,
-                status: RecordStatus.success,
-                videoId: item.video.id,
-                durationMs: stopwatch.elapsedMilliseconds,
-              )
-              .then<void>((_) {}, onError: (Object err, StackTrace _) {
-                Logger.w('Failed to record desktop HLS download: $err');
-              }),
-        );
-        return;
       }
 
-      await _downloadViaHttp(downloadUrl, targetPath, item,
-          mediaRequest: mediaRequest);
-      unawaited(_extractThumbnailIfNeeded(item, sourcePath: targetPath));
-
-      if (_storage.getAutoRecode() &&
-          const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
-        didRecode = true;
-        await _autoRecodeIfNeeded(targetPath, safeExt, item);
+      final temporaryFile = File(temporaryPath);
+      final finalBytes = await temporaryFile.length();
+      final localPath = await publishMediaOutput(temporaryFile, targetPath);
+      if (mounted) {
+        setState(() {
+          item.isDownloading = false;
+          item.progress = 1.0;
+          item.totalBytes = finalBytes;
+          item.downloadedBytes = finalBytes;
+          item.isExactTotal = true;
+          item.statusText = _formatFileSize(finalBytes);
+          item.localPath = localPath;
+        });
+        unawaited(_extractThumbnailIfNeeded(item, sourcePath: localPath));
       }
-
-      int finalBytes = item.totalBytes;
-      try {
-        final f = File(targetPath);
-        if (await f.exists()) {
-          finalBytes = await f.length();
-        }
-      } catch (_) {}
       stopwatch.stop();
       unawaited(
         _recordService
             .recordDownload(
               title: item.video.title,
               sourceUrl: item.video.url,
-              outputPath: targetPath,
+              outputPath: localPath,
               thumbnail: item.video.thumbnail,
               platform: item.video.platform,
               quality: item.selectedQuality,
@@ -784,7 +730,6 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             .recordDownload(
               title: item.video.title,
               sourceUrl: item.video.url,
-              outputPath: targetPath,
               thumbnail: item.video.thumbnail,
               platform: item.video.platform,
               quality: item.selectedQuality,
@@ -799,6 +744,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             }),
       );
       Utils.showSnackbar(AppStrings.tr('error'), msg, isError: true);
+    } finally {
+      try {
+        await workDir?.delete(recursive: true);
+      } catch (e) {
+        Logger.w('Could not clean up desktop download: $e');
+      }
     }
   }
 
@@ -831,7 +782,6 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       if (ReturnCode.isSuccess(rc) &&
           await tmpFile.exists() &&
           await tmpFile.length() > 0) {
-        await file.delete();
         await tmpFile.rename(targetPath);
       } else if (await tmpFile.exists()) {
         await tmpFile.delete();
@@ -849,7 +799,6 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       } catch (_) {}
       if (mounted) {
         setState(() {
-          item.isDownloading = false;
           if (savedBytes > 0) {
             item.totalBytes = savedBytes;
             item.downloadedBytes = savedBytes;
