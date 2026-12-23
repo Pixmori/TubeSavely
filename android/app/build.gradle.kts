@@ -38,6 +38,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("int", "APP_BUILD_NUMBER", flutter.versionCode.toString())
 
         if (!project.hasProperty("split-per-abi")) {
             ndk {

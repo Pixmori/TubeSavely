@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -85,6 +86,9 @@ class MoreState {
 }
 
 class MoreNotifier extends Notifier<MoreState> {
+  static const _androidChannel = MethodChannel('com.xhx.tubesavely/plugin');
+  String _androidBuildNumber = Constants.APP_BUILD_NUMBER;
+  List<String> _androidAbis = const [];
   final String developerName = Constants.DEVELOPER_NAME;
   final String developerEmail = Constants.SUPPORT_EMAIL;
   final String websiteUrl = Constants.WEB_URL;
@@ -148,6 +152,24 @@ class MoreNotifier extends Notifier<MoreState> {
   Future<void> _loadAppInfo() async {
     try {
       final info = await PackageInfo.fromPlatform();
+      if (Platform.isAndroid) {
+        try {
+          final metadata = await _androidChannel.invokeMapMethod<String, Object?>(
+            'getReleaseInfo',
+          );
+          _androidBuildNumber = metadata?['buildNumber']?.toString() ??
+              Constants.APP_BUILD_NUMBER;
+          _androidAbis = (metadata?['supportedAbis'] as List?)
+                  ?.whereType<String>()
+                  .toList() ??
+              const [];
+        } on PlatformException catch (e) {
+          Logger.w('Could not read Android release metadata: $e');
+        } on MissingPluginException catch (e) {
+          Logger.w('Could not read Android release metadata: $e');
+        }
+      }
+      if (!ref.mounted) return;
       state = state.copyWith(
         appName: info.appName,
         packageName: info.packageName,
@@ -156,6 +178,7 @@ class MoreNotifier extends Notifier<MoreState> {
       );
     } catch (e) {
       Logger.e('Error loading app info: $e');
+      if (!ref.mounted) return;
       state = state.copyWith(
         appName: 'TubeSavely',
         version: Constants.APP_VERSION,
@@ -211,37 +234,38 @@ class MoreNotifier extends Notifier<MoreState> {
   }
 
   String _pickDownloadUrl(Map<String, dynamic> release) {
+    final suffixes = Platform.isAndroid
+        ? _androidAbis
+            .where((abi) => abi == 'arm64-v8a' || abi == 'armeabi-v7a')
+            .map((abi) => '-$abi-release.apk')
+        : Platform.isWindows
+            ? const ['.exe']
+            : Platform.isMacOS
+                ? const ['.dmg']
+                : Platform.isLinux
+                    ? const ['.tar.gz']
+                    : const <String>[];
+    return releaseDownloadUrl(release, suffixes);
+  }
+
+  static String releaseDownloadUrl(
+    Map<String, dynamic> release,
+    Iterable<String> suffixes,
+  ) {
     final assets = release['assets'];
     if (assets is List) {
-      final preferredExt = Platform.isAndroid
-          ? '.apk'
-          : Platform.isWindows
-              ? '.exe'
-              : Platform.isMacOS
-                  ? '.dmg'
-                  : Platform.isLinux
-                      ? '.tar.gz'
-                      : '';
-      if (preferredExt.isNotEmpty) {
-        String? fallbackUrl;
+      for (final suffix in suffixes) {
         for (final asset in assets) {
           if (asset is Map) {
             final name = (asset['name'] ?? '').toString().toLowerCase();
             final dl = (asset['browser_download_url'] ?? '').toString();
-            if (name.endsWith(preferredExt) && dl.startsWith('http')) {
-              if (!Platform.isAndroid) return dl;
-              if (name.contains('arm64') || name.contains('v8a')) {
-                return dl;
-              }
-              fallbackUrl ??= dl;
-            }
+            if (name.endsWith(suffix) && dl.startsWith('http')) return dl;
           }
         }
-        if (fallbackUrl != null) return fallbackUrl;
       }
     }
     final htmlUrl = (release['html_url'] ?? '').toString();
-    return htmlUrl.startsWith('http') ? htmlUrl : releasesUrl;
+    return htmlUrl.startsWith('http') ? htmlUrl : Constants.GITHUB_RELEASES_URL;
   }
 
   Future<void> checkForUpdates({bool silent = false}) async {
@@ -383,8 +407,8 @@ class MoreNotifier extends Notifier<MoreState> {
   }) {
     final current =
         state.version.isNotEmpty ? state.version : Constants.APP_VERSION;
-    final localTag =
-        state.buildNumber.isEmpty ? current : '$current+${state.buildNumber}';
+    final buildNumber = Platform.isAndroid ? _androidBuildNumber : state.buildNumber;
+    final localTag = buildNumber.isEmpty ? current : '$current+$buildNumber';
     final hasNew =
         remoteTag.isNotEmpty && compareVersions(remoteTag, localTag) > 0;
     if (ref.mounted) {

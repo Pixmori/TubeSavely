@@ -38,6 +38,16 @@ void main() {
     expect(request.headers['Referer'], 'https://media.example/');
   });
 
+  test('direct HLS with a query string is packaged as MP4', () {
+    final video = VideoModel(
+      title: 'HLS sample',
+      url: 'https://media.example/stream.M3U8?token=fixture',
+    );
+    final request = MediaDownloadRequest.forVideo(video, null);
+    expect(request.isDirectHls, isTrue);
+    expect(request.outputExtension, 'mp4');
+  });
+
   test('YouTube parsed formats route via backend POST /api/v1/videos/download',
       () {
     final video = VideoModel.fromJson({
@@ -58,6 +68,7 @@ void main() {
     final request = MediaDownloadRequest.forVideo(video, 'fixture-token',
         quality: '1080p', format: 'mp4');
     expect(request.method, 'POST');
+    expect(request.isDirectHls, isFalse);
     expect(request.url, endsWith('/api/v1/videos/download'));
     expect(request.headers['Content-Type'], 'application/json');
     expect(request.headers['Authorization'], 'Bearer fixture-token');

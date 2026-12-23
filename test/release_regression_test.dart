@@ -6,6 +6,34 @@ import 'package:tubesavely/app/services/media_download_request.dart';
 import 'package:tubesavely/app/services/video_player_service.dart';
 
 void main() {
+  test('Android release link selects the matching ABI or the release page', () {
+    const release = {
+      'html_url': 'https://example.com/release',
+      'assets': [
+        {
+          'name': 'app-arm64-v8a-release.apk',
+          'browser_download_url': 'https://example.com/arm64.apk',
+        },
+        {
+          'name': 'app-armeabi-v7a-release.apk',
+          'browser_download_url': 'https://example.com/armv7.apk',
+        },
+      ],
+    };
+    expect(
+      MoreNotifier.releaseDownloadUrl(release, ['-armeabi-v7a-release.apk']),
+      'https://example.com/armv7.apk',
+    );
+    expect(
+      MoreNotifier.releaseDownloadUrl(release, [
+        '-arm64-v8a-release.apk',
+        '-armeabi-v7a-release.apk',
+      ]),
+      'https://example.com/arm64.apk',
+    );
+    expect(MoreNotifier.releaseDownloadUrl(release, []), 'https://example.com/release');
+  });
+
   test(
     'release comparison uses app build number, not the GitHub run number',
     () {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:toastification/toastification.dart';
 import 'package:tubesavely/app/core/providers/app_services_providers.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
+import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
 import 'package:tubesavely/app/modules/settings/providers/settings_provider.dart';
@@ -28,6 +31,117 @@ void main() {
   const paths = MethodChannel('plugins.flutter.io/path_provider');
 
   tearDown(() => messenger.setMockMethodCallHandler(paths, null));
+
+  testWidgets(
+    'native downloads preserve same-name files and report a rejected 403 retry',
+    (tester) async {
+      await tester.pumpWidget(
+        const ToastificationWrapper(child: MaterialApp(home: Scaffold())),
+      );
+      await tester.runAsync(() async {
+        final directory = await Directory.systemTemp.createTemp(
+          'native-download-test-',
+        );
+        addTearDown(() => directory.delete(recursive: true));
+        messenger.setMockMethodCallHandler(paths, (_) async => directory.path);
+        SharedPreferences.setMockInitialValues({});
+        final storage = _DownloadTestStorage();
+        await storage.init();
+        sqfliteFfiInit();
+        final records = RecordService(
+          databaseFactory: databaseFactoryFfiNoIsolate,
+        );
+        await records.init();
+        addTearDown(records.close);
+
+        final downloader = FileDownloader();
+        addTearDown(downloader.resetUpdates);
+        final enqueued = <DownloadTask>[];
+        final service = DownloadService(
+          storageProvider: storage,
+          recordService: records,
+          enqueue: (task) async {
+            enqueued.add(task);
+            return enqueued.length < 3;
+          },
+        );
+        await service.init();
+        final video = VideoModel(
+          title: 'Same title',
+          url: 'https://example.test/video.mp4',
+        );
+        final first = (await service.enqueueNewTask(
+          video,
+          quality: '1080P',
+          format: 'mp4',
+        ))!;
+        final second = (await service.enqueueNewTask(
+          video,
+          quality: '1080P',
+          format: 'mp4',
+        ))!;
+        final existing = await File(first.savePath!).writeAsString('existing');
+
+        void emit(TaskStatusUpdate update) =>
+            downloader.downloaderForTesting.updates.add(update);
+        Future<void> waitUntil(bool Function() condition) async {
+          final ready = Completer<void>();
+          void check() {
+            if (condition() && !ready.isCompleted) ready.complete();
+          }
+
+          service.addListener(check);
+          try {
+            check();
+            await ready.future.timeout(const Duration(seconds: 5));
+          } finally {
+            service.removeListener(check);
+          }
+        }
+
+        final firstNative = enqueued[0];
+        final secondNative = enqueued[1];
+        final firstStaged = await firstNative.filePath();
+        final secondStaged = await secondNative.filePath();
+        expect(firstStaged, isNot(secondStaged));
+        expect(firstStaged, isNot(existing.path));
+        await File(firstStaged).writeAsString('first');
+        await File(secondStaged).writeAsString('second');
+        emit(TaskStatusUpdate(firstNative, TaskStatus.complete));
+        emit(TaskStatusUpdate(secondNative, TaskStatus.complete));
+        await waitUntil(
+          () => service.tasks.every(
+            (task) => task.status == DownloadStatus.completed,
+          ),
+        );
+        expect(await existing.readAsString(), 'existing');
+        expect(
+          await File(service.tasks.first.savePath!).readAsString(),
+          'first',
+        );
+        expect(
+          await File(service.tasks.last.savePath!).readAsString(),
+          'second',
+        );
+
+        service.tasks[1] = second.copyWith(status: DownloadStatus.downloading);
+        emit(
+          TaskStatusUpdate(
+            secondNative,
+            TaskStatus.failed,
+            null,
+            null,
+            null,
+            403,
+          ),
+        );
+        await waitUntil(
+          () => service.tasks.last.status == DownloadStatus.failed,
+        );
+        expect(enqueued.last.headers['User-Agent'], 'TubeSavely/1.2.0');
+      });
+    },
+  );
 
   test('download retries restore status on rejection or exception', () async {
     messenger.setMockMethodCallHandler(paths, (_) async => '/tmp');

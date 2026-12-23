@@ -21,7 +21,11 @@ class MediaDownloadRequest {
   final int estimatedBytes;
 
   String get method => body == null ? 'GET' : 'POST';
+  bool get isDirectHls => body == null && isHlsUrl(url);
   bool get isAudioOnly => (selectedFormat?.vcodec ?? '').toLowerCase() == 'none';
+
+  static bool isHlsUrl(String url) =>
+      Uri.tryParse(url)?.path.toLowerCase().endsWith('.m3u8') ?? false;
 
   const MediaDownloadRequest(this.url, this.headers, this.body,
       {this.selectedFormat,
@@ -282,7 +286,8 @@ class MediaDownloadRequest {
         },
         null,
         selectedFormat: selected,
-        outputExtension: outputExtension.isEmpty ? 'mp4' : outputExtension,
+        outputExtension:
+            isHlsUrl(direct) || outputExtension.isEmpty ? 'mp4' : outputExtension,
         estimatedBytes: estimatedBytes);
   }
 }

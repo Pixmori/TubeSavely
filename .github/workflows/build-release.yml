@@ -398,13 +398,27 @@ jobs:
           merge-multiple: true
 
       - name: Check Artifacts
+        shell: bash
         run: |
-          ls -la release-dist || true
+          for asset in \
+            app-arm64-v8a-release.apk \
+            app-armeabi-v7a-release.apk \
+            TubeSavely-iOS-unsigned.ipa \
+            TubeSavely-macOS.dmg \
+            TubeSavely-windows-x64-setup.exe \
+            TubeSavely-windows-x64.zip \
+            TubeSavely-linux-x64.tar.gz; do
+            if [[ ! -f "release-dist/$asset" || ! -s "release-dist/$asset" ]]; then
+              echo "::error::Missing or empty release asset: $asset"
+              exit 1
+            fi
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.get_version.outputs.VERSION }}-b${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: TubeSavely v${{ steps.get_version.outputs.VERSION }} (Build ${{ github.run_number }})
           body_path: release-notes.md
           generate_release_notes: true
