@@ -325,10 +325,10 @@ packages:
     dependency: "direct main"
     description:
       name: ffmpeg_kit_flutter_new
-      sha256: c582f2ed84c5e14ce16744e4656dc65b5b20b66c453957621809a9ebf68a35b7
+      sha256: e2d0a1b08f2fa266d8259dea619e901272f619eeab40b6e9839b868308b4898d
       url: "https://pub.dev"
     source: hosted
-    version: "5.0.0"
+    version: "6.0.0"
   ffmpeg_kit_flutter_platform_interface:
     dependency: transitive
     description:
