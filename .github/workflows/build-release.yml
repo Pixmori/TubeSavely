@@ -109,13 +109,20 @@ jobs:
       - name: Build Android APK
         run: flutter build apk --release --split-per-abi
 
+      - name: Name Android release files
+        working-directory: build/app/outputs/flutter-apk
+        run: |
+          mv app-arm64-v8a-release.apk TubeSavely-Android-arm64-v8a-release.apk
+          mv app-armeabi-v7a-release.apk TubeSavely-Android-armeabi-v7a-release.apk
+
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v7
         with:
           name: android-release-apk
           path: |
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/flutter-apk/TubeSavely-Android-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/TubeSavely-Android-armeabi-v7a-release.apk
+          if-no-files-found: error
           retention-days: 1
 
   # ============================================================
@@ -401,8 +408,8 @@ jobs:
         shell: bash
         run: |
           for asset in \
-            app-arm64-v8a-release.apk \
-            app-armeabi-v7a-release.apk \
+            TubeSavely-Android-arm64-v8a-release.apk \
+            TubeSavely-Android-armeabi-v7a-release.apk \
             TubeSavely-iOS-unsigned.ipa \
             TubeSavely-macOS.dmg \
             TubeSavely-windows-x64-setup.exe \
