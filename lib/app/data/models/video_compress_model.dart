@@ -110,6 +110,42 @@ class CompressConfig {
         return CompressResolution.original;
     }
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'preset': preset.name,
+      'codec': codec.name,
+      'resolution': resolution.name,
+      'crf': crf,
+      'targetSizeMB': targetSizeMB,
+      'audioBitrateKbps': audioBitrateKbps,
+      'enableHardwareAcceleration': enableHardwareAcceleration,
+      'customOutputDir': customOutputDir,
+    };
+  }
+
+  factory CompressConfig.fromJson(Map<String, dynamic> json) {
+    return CompressConfig(
+      preset: CompressPreset.values.firstWhere(
+        (e) => e.name == json['preset'],
+        orElse: () => CompressPreset.balanced,
+      ),
+      codec: VideoCodecType.values.firstWhere(
+        (e) => e.name == json['codec'],
+        orElse: () => VideoCodecType.h264,
+      ),
+      resolution: CompressResolution.values.firstWhere(
+        (e) => e.name == json['resolution'],
+        orElse: () => CompressResolution.original,
+      ),
+      crf: (json['crf'] as num?)?.toInt() ?? 24,
+      targetSizeMB: (json['targetSizeMB'] as num?)?.toDouble(),
+      audioBitrateKbps: (json['audioBitrateKbps'] as num?)?.toInt() ?? 128,
+      enableHardwareAcceleration:
+          json['enableHardwareAcceleration'] as bool? ?? true,
+      customOutputDir: json['customOutputDir'] as String?,
+    );
+  }
 }
 
 /// 视频压缩任务
@@ -204,6 +240,64 @@ class CompressTask {
       errorMessage: errorMessage ?? this.errorMessage,
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'sourcePath': sourcePath,
+      'targetPath': targetPath,
+      'fileName': fileName,
+      'sourceSizeBytes': sourceSizeBytes,
+      'targetSizeBytes': targetSizeBytes,
+      'durationSeconds': durationSeconds,
+      'width': width,
+      'height': height,
+      'config': config.toJson(),
+      'status': status.name,
+      'progress': progress,
+      'speed': speed,
+      'eta': eta,
+      'errorMessage': errorMessage,
+      'createdAt': createdAt.millisecondsSinceEpoch,
+      'completedAt': completedAt?.millisecondsSinceEpoch,
+    };
+  }
+
+  factory CompressTask.fromJson(Map<String, dynamic> json) {
+    return CompressTask(
+      id: (json['id'] ?? '').toString(),
+      sourcePath: (json['sourcePath'] ?? '').toString(),
+      targetPath: (json['targetPath'] ?? '').toString(),
+      fileName: (json['fileName'] ?? '').toString(),
+      sourceSizeBytes: (json['sourceSizeBytes'] as num?)?.toInt() ?? 0,
+      targetSizeBytes: (json['targetSizeBytes'] as num?)?.toInt(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toDouble() ?? 0.0,
+      width: (json['width'] as num?)?.toInt() ?? 0,
+      height: (json['height'] as num?)?.toInt() ?? 0,
+      config: json['config'] is Map
+          ? CompressConfig.fromJson(
+              Map<String, dynamic>.from(json['config'] as Map),
+            )
+          : const CompressConfig(),
+      status: CompressTaskStatus.values.firstWhere(
+        (e) => e.name == json['status'],
+        orElse: () => CompressTaskStatus.pending,
+      ),
+      progress: (json['progress'] as num?)?.toDouble() ?? 0.0,
+      speed: json['speed'] as String?,
+      eta: json['eta'] as String?,
+      errorMessage: json['errorMessage'] as String?,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        (json['createdAt'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+      ),
+      completedAt: json['completedAt'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (json['completedAt'] as num).toInt(),
+            )
+          : null,
     );
   }
 }

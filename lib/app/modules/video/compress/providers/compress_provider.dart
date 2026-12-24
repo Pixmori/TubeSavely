@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/providers/app_services_providers.dart';
 import '../../../../data/models/video_compress_model.dart';
+import '../../../../services/record_service.dart';
 import '../../../../services/video_compress_service.dart';
 import '../../../../utils/logger.dart';
 import '../../../../utils/media_export_helper.dart';
@@ -53,24 +55,48 @@ class CompressState {
 
 class CompressNotifier extends Notifier<CompressState> {
   late final VideoCompressService _compressService;
+  late final RecordService _recordService;
   final Set<String> _activeTaskIds = <String>{};
+  final Set<String> _canceledTaskIds = <String>{};
 
   @override
   CompressState build() {
     _compressService = ref.read(videoCompressServiceProvider);
+    _recordService = ref.read(recordServiceProvider);
     Future.microtask(_initOutputDir);
     ref.onDispose(() {
       for (final taskId in _activeTaskIds) {
         _compressService.cancelTask(taskId);
       }
       _activeTaskIds.clear();
+      _canceledTaskIds.clear();
     });
     return const CompressState();
   }
 
+  void _recordCompression(CompressTask task) {
+    unawaited(
+      _recordService
+          .recordCompression(task: task)
+          .then<void>((_) {}, onError: (Object e, StackTrace _) {
+            Logger.w('Failed to record compression history: $e');
+          }),
+    );
+  }
+
   Future<void> _initOutputDir() async {
     final dir = await _compressService.getDefaultOutputDir();
+    if (!ref.mounted) return;
     state = state.copyWith(outputDir: dir);
+  }
+
+  /// 在设置页修改根目录后同步刷新未自定义过的压缩输出目录
+  Future<void> syncDefaultOutputDir() async {
+    if (state.config.customOutputDir != null &&
+        state.config.customOutputDir!.isNotEmpty) {
+      return;
+    }
+    await _initOutputDir();
   }
 
   Future<void> chooseOutputDir() async {
@@ -167,8 +193,9 @@ class CompressNotifier extends Notifier<CompressState> {
       final nameWithoutExt = p.basenameWithoutExtension(path);
 
       final info = await _compressService.probeVideoInfo(path);
-      final outDir = state.outputDir.isNotEmpty
-          ? state.outputDir
+      final customDir = state.config.customOutputDir?.trim();
+      final outDir = (customDir != null && customDir.isNotEmpty)
+          ? customDir
           : await _compressService.getDefaultOutputDir();
       final targetPath = p.join(outDir, '${nameWithoutExt}_compressed$ext');
 
@@ -239,7 +266,7 @@ class CompressNotifier extends Notifier<CompressState> {
         try {
           final startedTask =
               state.tasks.firstWhere((t) => t.id == taskId);
-          final targetBytes = await _compressService.compressVideo(
+          final output = await _compressService.compressVideo(
             task: startedTask,
             onProgress: (progress, speed, eta) {
               _updateTask(taskId, (t) {
@@ -250,25 +277,43 @@ class CompressNotifier extends Notifier<CompressState> {
           );
 
           _activeTaskIds.remove(taskId);
+          if (_canceledTaskIds.remove(taskId)) {
+            continue;
+          }
           _updateTask(
             taskId,
             (t) => t.copyWith(
               status: CompressTaskStatus.completed,
               progress: 1.0,
-              targetSizeBytes: targetBytes,
+              targetPath: output.path,
+              targetSizeBytes: output.bytes,
               completedAt: DateTime.now(),
             ),
           );
+          final finished =
+              state.tasks.where((t) => t.id == taskId).firstOrNull;
+          if (finished != null) {
+            _recordCompression(finished);
+          }
         } catch (e) {
           _activeTaskIds.remove(taskId);
+          if (_canceledTaskIds.remove(taskId)) {
+            continue;
+          }
           Logger.e('Compression error for ${currentTask.fileName}: $e');
           _updateTask(
             taskId,
             (t) => t.copyWith(
               status: CompressTaskStatus.failed,
               errorMessage: e.toString(),
+              completedAt: DateTime.now(),
             ),
           );
+          final failed =
+              state.tasks.where((t) => t.id == taskId).firstOrNull;
+          if (failed != null) {
+            _recordCompression(failed);
+          }
         }
       }
     } finally {
@@ -276,16 +321,31 @@ class CompressNotifier extends Notifier<CompressState> {
     }
   }
 
-  void cancelTask(String taskId) {
-    _activeTaskIds.remove(taskId);
+  void cancelTask(String taskId, {bool recordPending = false}) {
+    final existing = state.tasks.where((t) => t.id == taskId).firstOrNull;
+    final wasRunning = _activeTaskIds.remove(taskId);
+    if (wasRunning) {
+      _canceledTaskIds.add(taskId);
+    }
     _compressService.cancelTask(taskId);
-    _updateTask(
-      taskId,
-      (t) => t.copyWith(
+    if (existing != null &&
+        (existing.status == CompressTaskStatus.pending ||
+            existing.status == CompressTaskStatus.compressing ||
+            existing.status == CompressTaskStatus.analyzing)) {
+      final isRunningStatus =
+          existing.status == CompressTaskStatus.compressing ||
+              existing.status == CompressTaskStatus.analyzing ||
+              wasRunning;
+      final canceledTask = existing.copyWith(
         status: CompressTaskStatus.canceled,
         errorMessage: AppStrings.tr('status_canceled'),
-      ),
-    );
+        completedAt: DateTime.now(),
+      );
+      _updateTask(taskId, (_) => canceledTask);
+      if (isRunningStatus || recordPending) {
+        _recordCompression(canceledTask);
+      }
+    }
   }
 
   Future<void> retryTask(String taskId) async {
@@ -306,7 +366,7 @@ class CompressNotifier extends Notifier<CompressState> {
   }
 
   void removeTask(String taskId) {
-    cancelTask(taskId);
+    cancelTask(taskId, recordPending: false);
     state = state.copyWith(
       tasks: state.tasks.where((t) => t.id != taskId).toList(),
     );

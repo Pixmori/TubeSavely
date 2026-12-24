@@ -50,7 +50,8 @@ class AppAboutDialog {
         builder: (_) => FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (context, snapshot) {
-            final resolvedVer = version ?? snapshot.data?.version ?? '1.2.0';
+            final resolvedVer =
+                version ?? snapshot.data?.version ?? Constants.APP_VERSION;
             return LicensePage(
               applicationName: 'TubeSavely',
               applicationVersion: 'v$resolvedVer',
@@ -106,7 +107,7 @@ class AppAboutDialog {
               FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snapshot) {
-                  final ver = snapshot.data?.version ?? '1.2.0';
+                  final ver = snapshot.data?.version ?? Constants.APP_VERSION;
                   final build = snapshot.data?.buildNumber ?? '';
                   final versionStr =
                       build.isNotEmpty ? 'v$ver ($build)' : 'v$ver';

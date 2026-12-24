@@ -4,13 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/i18n/locale_provider.dart';
 import '../../../core/providers/app_services_providers.dart';
+import '../../../data/models/activity_record_model.dart';
+import '../../../utils/utils.dart';
 import '../../../widgets/user_avatar.dart';
+import '../../more/providers/more_provider.dart';
+import '../../video/compress/providers/compress_provider.dart';
 import '../widgets/desktop_dialog_wrapper.dart';
 import 'desktop_about_dialog.dart';
 import 'desktop_auth_dialog.dart';
 import 'desktop_compress_view.dart';
 import 'desktop_convert_view.dart';
 import 'desktop_download_view.dart';
+import 'desktop_records_dialog.dart';
 import 'desktop_setting_dialog.dart';
 import 'package:tubesavely/app/core/i18n/app_strings.dart';
 
@@ -32,12 +37,70 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   DesktopTabType _currentTab = DesktopTabType.download;
   late final PageController _pageController;
   late final Future<PackageInfo> _packageInfoFuture;
+  final DesktopDownloadController _downloadController =
+      DesktopDownloadController();
+
+  RecordType _initialRecordTypeForCurrentTab() {
+    return switch (_currentTab) {
+      DesktopTabType.download => RecordType.download,
+      DesktopTabType.convert => RecordType.convert,
+      DesktopTabType.compress => RecordType.compress,
+    };
+  }
+
+  void _openRecordsDialog(BuildContext context) {
+    DesktopRecordsDialog.show(
+      context,
+      initialType: _initialRecordTypeForCurrentTab(),
+      onReparseUrl: (url) {
+        _switchTab(DesktopTabType.download);
+        _downloadController.parseUrl(url);
+      },
+      onSendToConvert: (filePath) async {
+        final exists = await File(filePath).exists();
+        if (!mounted) return;
+        if (!exists) {
+          Utils.showSnackbar(
+            AppStrings.tr('tips'),
+            AppStrings.tr('file_not_exist'),
+            isError: true,
+          );
+          return;
+        }
+        _switchTab(DesktopTabType.convert);
+        final preferredFormat =
+            ref.read(storageProvider).getDefaultVideoFormat().toLowerCase();
+        await ref.read(videoConverterServiceProvider).createTask(
+              sourceFilePath: filePath,
+              format: preferredFormat,
+              resolution: '原画质',
+            );
+      },
+      onSendToCompress: (filePath) async {
+        final exists = await File(filePath).exists();
+        if (!mounted) return;
+        if (!exists) {
+          Utils.showSnackbar(
+            AppStrings.tr('tips'),
+            AppStrings.tr('file_not_exist'),
+            isError: true,
+          );
+          return;
+        }
+        _switchTab(DesktopTabType.compress);
+        await ref.read(compressProvider.notifier).addVideoFiles([filePath]);
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
     _packageInfoFuture = PackageInfo.fromPlatform();
+    Future.microtask(
+      () => ref.read(moreProvider.notifier).checkForUpdates(silent: true),
+    );
   }
 
   @override
@@ -56,6 +119,10 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   @override
   Widget build(BuildContext context) {
     ref.watch(localeProvider);
+    final isCheckingUpdate =
+        ref.watch(moreProvider.select((s) => s.isCheckingUpdate));
+    final hasUpdate = ref.watch(moreProvider.select((s) => s.hasUpdate));
+    final latestTag = ref.watch(moreProvider.select((s) => s.latestTag));
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
     final isMac = Platform.isMacOS;
@@ -105,11 +172,111 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                             future: _packageInfoFuture,
                             builder: (context, snapshot) {
                               final version = snapshot.data?.version ?? '1.2.0';
-                              return Text(
-                                version,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurface.withOpacity(0.4),
+                              return Tooltip(
+                                message: hasUpdate && latestTag != null
+                                    ? AppStrings.tr('more_new_version_found',
+                                        params: {'tag': latestTag})
+                                    : AppStrings.tr('more_check_update'),
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(50),
+                                      onTap: isCheckingUpdate
+                                          ? null
+                                          : () => ref
+                                              .read(moreProvider.notifier)
+                                              .checkForUpdates(),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(50),
+                                          color: hasUpdate
+                                              ? primaryColor.withValues(
+                                                  alpha: 0.1)
+                                              : theme.colorScheme.onSurface
+                                                  .withValues(alpha: 0.055),
+                                          border: Border.all(
+                                            color: hasUpdate
+                                                ? primaryColor.withValues(
+                                                    alpha: 0.35)
+                                                : theme.dividerColor
+                                                    .withValues(alpha: 0.38),
+                                            width: 0.7,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'v$version',
+                                              textHeightBehavior:
+                                                  const TextHeightBehavior(
+                                                applyHeightToFirstAscent: false,
+                                                applyHeightToLastDescent: false,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                height: 1.0,
+                                                fontWeight: FontWeight.w500,
+                                                color: hasUpdate
+                                                    ? primaryColor
+                                                    : theme
+                                                        .colorScheme.onSurface
+                                                        .withValues(
+                                                            alpha: 0.68),
+                                              ),
+                                            ),
+                                            if (isCheckingUpdate) ...[
+                                              const SizedBox(width: 4),
+                                              SizedBox(
+                                                width: 9,
+                                                height: 9,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 1.4,
+                                                  color: primaryColor,
+                                                ),
+                                              ),
+                                            ] else if (hasUpdate) ...[
+                                              const SizedBox(width: 4),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 4.5,
+                                                        vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: primaryColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(50),
+                                                ),
+                                                child: const Text(
+                                                  'NEW',
+                                                  textHeightBehavior:
+                                                      TextHeightBehavior(
+                                                    applyHeightToFirstAscent:
+                                                        false,
+                                                    applyHeightToLastDescent:
+                                                        false,
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 8.5,
+                                                    height: 1.0,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.3,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               );
                             },
@@ -280,6 +447,16 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                         IconButton(
                           iconSize: 20,
                           splashRadius: 18,
+                          tooltip: AppStrings.tr('records_center_title'),
+                          icon: Icon(
+                            Icons.history_rounded,
+                            color: theme.colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                          onPressed: () => _openRecordsDialog(context),
+                        ),
+                        IconButton(
+                          iconSize: 20,
+                          splashRadius: 18,
                           tooltip: AppStrings.tr('general_settings'),
                           icon: Icon(
                             Icons.settings,
@@ -319,10 +496,10 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                 child: PageView(
                   controller: _pageController,
                   physics: const NeverScrollableScrollPhysics(),
-                  children: const [
-                    DesktopDownloadView(),
-                    DesktopConvertView(),
-                    DesktopCompressView(),
+                  children: [
+                    DesktopDownloadView(controller: _downloadController),
+                    const DesktopConvertView(),
+                    const DesktopCompressView(),
                   ],
                 ),
               ),

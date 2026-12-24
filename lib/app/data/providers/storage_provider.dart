@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -123,37 +124,47 @@ class StorageProvider {
     }
   }
 
-  // 用户相关。认证令牌只保存在平台安全存储中。
-  Future<void> saveUserToken(String token) async {
-    await _secureStorage.write(
-      key: Constants.STORAGE_USER_TOKEN,
-      value: token,
-    );
-    final prefs = await _ensurePrefs();
-    await prefs.remove(Constants.STORAGE_USER_TOKEN);
-  }
+  Future<void> saveUserToken(String token) =>
+      _serializeWrite(Constants.STORAGE_USER_TOKEN, () async {
+        final prefs = await _ensurePrefs();
+        await _secureStorage.write(
+          key: Constants.STORAGE_USER_TOKEN,
+          value: token,
+        );
+        await prefs.remove(Constants.STORAGE_USER_TOKEN);
+      });
 
   Future<String?> getUserToken() async {
-    final secureToken =
-        await _secureStorage.read(key: Constants.STORAGE_USER_TOKEN);
-    if (secureToken != null && secureToken.isNotEmpty) {
-      return secureToken;
-    }
-
-    final prefs = await _ensurePrefs();
-    final legacyToken = prefs.getString(Constants.STORAGE_USER_TOKEN);
-    if (legacyToken != null && legacyToken.isNotEmpty) {
-      await saveUserToken(legacyToken);
-      return legacyToken;
-    }
-    return null;
+    const key = Constants.STORAGE_USER_TOKEN;
+    String? token;
+    await _serializeWrite(key, () async {
+      final prefs = await _ensurePrefs();
+      final legacyToken = prefs.getString(key);
+      // The macOS build that wrote preferences could leave an older keychain token behind.
+      final secureToken = Platform.isMacOS && legacyToken != null
+          ? null
+          : await _secureStorage.read(key: key);
+      if (secureToken != null && secureToken.isNotEmpty) {
+        token = secureToken;
+      } else if (legacyToken != null) {
+        if (legacyToken.isEmpty) {
+          await _secureStorage.delete(key: key);
+        } else {
+          await _secureStorage.write(key: key, value: legacyToken);
+          token = legacyToken;
+        }
+      }
+      if (legacyToken != null) await prefs.remove(key);
+    });
+    return token;
   }
 
-  Future<void> clearUserToken() async {
-    await _secureStorage.delete(key: Constants.STORAGE_USER_TOKEN);
-    final prefs = await _ensurePrefs();
-    await prefs.remove(Constants.STORAGE_USER_TOKEN);
-  }
+  Future<void> clearUserToken() =>
+      _serializeWrite(Constants.STORAGE_USER_TOKEN, () async {
+        final prefs = await _ensurePrefs();
+        await _secureStorage.delete(key: Constants.STORAGE_USER_TOKEN);
+        await prefs.remove(Constants.STORAGE_USER_TOKEN);
+      });
 
   Future<void> saveUserInfo(UserModel user) async {
     final prefs = await _ensurePrefs();
@@ -295,6 +306,48 @@ class StorageProvider {
   String getDownloadPath() {
     return getSetting('download_path', defaultValue: '') as String? ?? '';
   }
+
+  /// 解析统一根目录（未设置时默认 <Documents>/TubeSavely；自定义目录统一落到 <目录>/TubeSavely）
+  Future<String> resolveBaseOutputDir() async {
+    var base = getDownloadPath().trim().replaceAll(RegExp(r'[/\\]+$'), '');
+    if (base.isEmpty) {
+      final docs = await getApplicationDocumentsDirectory();
+      final docsPath = docs.path.replaceAll(RegExp(r'[/\\]+$'), '');
+      base = p.join(docsPath, 'TubeSavely');
+      await setDownloadPath(base);
+    } else {
+      if (base.endsWith(':')) {
+        base = '$base${Platform.pathSeparator}';
+      }
+      if (p.basename(base).toLowerCase() != 'tubesavely') {
+        base = p.join(base, 'TubeSavely');
+        await setDownloadPath(base);
+      }
+    }
+    final dir = Directory(base);
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return base;
+  }
+
+  Future<String> _resolveSubOutputDir(String subDir) async {
+    final base = await resolveBaseOutputDir();
+    final dir = Directory(p.join(base, subDir));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir.path;
+  }
+
+  /// 下载输出目录：<根目录>/downloads
+  Future<String> resolveDownloadsDir() => _resolveSubOutputDir('downloads');
+
+  /// 转换输出目录：<根目录>/converted
+  Future<String> resolveConvertedDir() => _resolveSubOutputDir('converted');
+
+  /// 压缩输出目录：<根目录>/compressed
+  Future<String> resolveCompressedDir() => _resolveSubOutputDir('compressed');
 
   int getDefaultVideoQuality() {
     final val = getSetting('default_video_quality',

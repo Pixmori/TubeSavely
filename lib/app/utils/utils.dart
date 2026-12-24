@@ -30,6 +30,81 @@ class Utils {
                 ? ToastificationType.info
                 : ToastificationType.success));
 
+    if (AppPlatform.isMobile) {
+      toastification.dismissAll(delayForAnimation: false);
+      final displayText = message.isNotEmpty ? message : title;
+      final accentColor = resolvedType == ToastificationType.error
+          ? AppColorTokens.light.error
+          : (resolvedType == ToastificationType.info
+              ? AppColorTokens.light.info
+              : AppColorTokens.light.success);
+      final iconData = resolvedType == ToastificationType.error
+          ? Icons.error_outline_rounded
+          : (resolvedType == ToastificationType.info
+              ? Icons.info_outline_rounded
+              : Icons.check_circle_outline_rounded);
+
+      toastification.showCustom(
+        alignment: Alignment.bottomCenter,
+        autoCloseDuration: const Duration(milliseconds: 1600),
+        animationDuration: const Duration(milliseconds: 180),
+        builder: (context, holder) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 72),
+              child: Center(
+                heightFactor: 1,
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColorTokens.dark.panelElevated.withValues(alpha: 0.94)
+                          : const Color(0xFF1F2329).withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(iconData, size: 16, color: accentColor),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            displayText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      return;
+    }
+
     toastification.show(
       type: resolvedType,
       style: ToastificationStyle.flat,
@@ -48,8 +123,7 @@ class Utils {
               style: const TextStyle(fontSize: 13),
             )
           : null,
-      alignment:
-          AppPlatform.isMobile ? Alignment.topCenter : Alignment.topRight,
+      alignment: Alignment.topRight,
       autoCloseDuration: const Duration(milliseconds: 1800),
       animationDuration: const Duration(milliseconds: 200),
       borderRadius: BorderRadius.circular(12),

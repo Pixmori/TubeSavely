@@ -29,7 +29,7 @@ val hasReleaseSigning = listOf(
 
 android {
     namespace = "com.xhx.tubesavely"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
@@ -38,6 +38,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("int", "APP_BUILD_NUMBER", flutter.versionCode.toString())
 
         if (!project.hasProperty("split-per-abi")) {
             ndk {
@@ -108,7 +109,7 @@ kotlin {
 
 dependencies {
     implementation("androidx.annotation:annotation-jvm:1.11.0")
-    implementation("androidx.core:core:1.13.1")
+    implementation("androidx.core:core:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
 }
 

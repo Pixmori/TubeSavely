@@ -12,8 +12,10 @@ import '../../../../data/providers/storage_provider.dart';
 import '../../../../data/repositories/download_repository.dart';
 import '../../../../data/repositories/video_player_repository.dart';
 import '../../../../data/repositories/video_repository.dart';
+import '../../../../services/media_download_request.dart';
 import '../../../../services/video_parser_service.dart';
 import '../../../../services/video_player_service.dart';
+import '../../../../services/video_thumbnail_service.dart';
 import '../../../../utils/logger.dart';
 import '../../../../utils/utils.dart';
 
@@ -35,6 +37,7 @@ class VideoDetailController with ChangeNotifier {
   late final VideoController videoController;
   PlayerStatus playerStatus = PlayerStatus.idle;
   bool showControls = true;
+  bool get canSeek => _videoPlayerRepository.canSeek;
 
   Timer? _hideControlsTimer;
   Timer? _playerSyncTimer;
@@ -115,6 +118,21 @@ class VideoDetailController with ChangeNotifier {
       fallback: selectedFormat,
     );
     _notify();
+    unawaited(_populateDirectThumbnail(v));
+  }
+
+  Future<void> _populateDirectThumbnail(VideoModel v) async {
+    if ((v.thumbnail ?? '').isNotEmpty) return;
+    if (!VideoThumbnailService.isDirectVideoUrl(v.url)) return;
+    final thumbPath = await VideoThumbnailService.extractThumbnail(
+      v.url,
+      width: 640,
+    );
+    if (thumbPath == null || _disposed) return;
+    if (video != null && video!.url == v.url) {
+      video = video!.copyWith(thumbnail: thumbPath);
+      _notify();
+    }
   }
 
   void _onPlayerServiceChanged() {
@@ -139,7 +157,9 @@ class VideoDetailController with ChangeNotifier {
     _playerSyncTimer?.cancel();
     _hideControlsTimer?.cancel();
     _videoPlayerService.removeListener(_onPlayerServiceChanged);
-    if (isPlaying) {
+    if (isPlaying ||
+        playerStatus == PlayerStatus.loading ||
+        playerStatus == PlayerStatus.paused) {
       _videoPlayerRepository.stopVideo();
     }
     super.dispose();
@@ -207,7 +227,10 @@ class VideoDetailController with ChangeNotifier {
       try {
         isParsing = true;
         _notify();
-        final parsed = await _videoRepository.parseVideo(current.url);
+        final parsed = await _videoRepository.parseVideo(
+          current.url,
+          recordHistory: !silent,
+        );
         if (parsed != null &&
             (parsed.formats.isNotEmpty || parsed.qualities.isNotEmpty)) {
           setVideo(parsed);
@@ -226,7 +249,9 @@ class VideoDetailController with ChangeNotifier {
         if (!silent) {
           Utils.showSnackbar(
             AppStrings.tr('error'),
-            AppStrings.tr('detail_parse_failed_detail', params: {'error': '$e'}),
+            AppStrings.tr('detail_parse_failed_detail', params: {
+              'error': e is StateError ? e.message : '$e',
+            }),
             isError: true,
           );
         }
@@ -315,12 +340,16 @@ class VideoDetailController with ChangeNotifier {
     );
   }
 
+  bool _startingPlayback = false;
+
   Future<void> playVideo() async {
+    if (_startingPlayback) return;
     if (video == null) {
       Logger.e('无法播放视频：视频信息为空');
       return;
     }
 
+    _startingPlayback = true;
     try {
       Logger.d('开始播放视频: ${video!.title}');
 
@@ -336,59 +365,48 @@ class VideoDetailController with ChangeNotifier {
       }
 
       String videoUrl = '';
+      var usesRelay = false;
 
-      if (video!.formats.isNotEmpty) {
-        final candidates = video!.formats
-            .where((f) =>
-                f.url.isNotEmpty &&
-                !f.url.contains('youtube.com/watch') &&
-                (f.vcodec ?? '').toLowerCase() != 'none')
-            .toList();
-
-        int scoreFormat(VideoFormat f) {
-          int score = 0;
-          final vc = (f.vcodec ?? '').toLowerCase();
-          final ac = (f.acodec ?? '').toLowerCase();
-          final lbl = f.label.toLowerCase();
-          if (lbl == 'mp4') score += 20;
-          if (vc.contains('avc') || vc.contains('h264')) score += 30;
-          if (vc.contains('vp9') ||
-              vc.contains('av01') ||
-              vc.contains('h265') ||
-              vc.contains('hev')) {
-            score -= 10;
+      if (video!.formats.isNotEmpty || video!.qualities.isNotEmpty) {
+        final token = await _storageProvider.getUserToken();
+        // 在线预览优先选用 360p/480p 渐进式 MP4（体积小、moov 前置、免服务端长时间合流）
+        final availableQualities =
+            video!.qualities.map((q) => q.label.toLowerCase()).toSet();
+        String previewQuality = selectedQuality;
+        if (availableQualities.contains('360p')) {
+          previewQuality = '360p';
+        } else if (availableQualities.contains('480p')) {
+          previewQuality = '480p';
+        }
+        final mediaRequest = MediaDownloadRequest.forVideo(
+          video!,
+          token,
+          quality: previewQuality,
+          format: 'mp4',
+          includeAudio: true,
+        );
+        if (mediaRequest.body != null) {
+          usesRelay = true;
+          playerStatus = PlayerStatus.loading;
+          _notify();
+          videoUrl = await _videoPlayerService.registerRelayRequest(mediaRequest);
+          if (_disposed) {
+            await _videoPlayerRepository.stopVideo();
+            return;
           }
-          if (ac.isNotEmpty && ac != 'none') score += 25;
-          if (!f.url.toLowerCase().contains('.m3u8')) score += 10;
-          return score;
-        }
-
-        if (candidates.isNotEmpty) {
-          candidates.sort((a, b) => scoreFormat(b).compareTo(scoreFormat(a)));
-          videoUrl = candidates.first.url;
-        } else {
-          videoUrl = video!.formats.first.url;
-        }
-      } else if (video!.qualities.isNotEmpty) {
-        for (var quality in video!.qualities) {
-          if (quality.url.contains('.mp4') ||
-              quality.url.contains('.m3u8') ||
-              quality.url.contains('.webm') ||
-              !quality.url.contains('youtube.com/watch')) {
-            videoUrl = quality.url;
-            break;
-          }
-        }
-        if (videoUrl.isEmpty && video!.qualities.isNotEmpty) {
-          videoUrl = video!.qualities.first.url;
+        } else if (mediaRequest.url.isNotEmpty) {
+          videoUrl = mediaRequest.url;
         }
       } else {
         videoUrl = video!.url;
       }
 
       if (videoUrl.isNotEmpty) {
-        await _videoPlayerRepository.stopVideo();
-        await Future.delayed(const Duration(milliseconds: 500));
+        if (!usesRelay) {
+          await _videoPlayerRepository.stopVideo();
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+        if (_disposed) return;
 
         if (videoUrl.contains('youtube.com/watch') ||
             videoUrl.contains('youtu.be')) {
@@ -467,16 +485,11 @@ class VideoDetailController with ChangeNotifier {
           }
         }
 
+        if (_disposed) return;
         _hasRequestedPlayback = true;
         await _videoPlayerRepository.playVideo(url: videoUrl, video: video);
         isPlaying = true;
         _notify();
-
-        try {
-          await _videoRepository.addToDownloadHistory(video!);
-        } catch (historyError) {
-          Logger.e('添加到历史记录时出错: $historyError');
-        }
       } else {
         Utils.showSnackbar(
           AppStrings.tr('error'),
@@ -485,6 +498,7 @@ class VideoDetailController with ChangeNotifier {
         );
       }
     } catch (e) {
+      if (_disposed) return;
       Logger.e('播放视频时出错: $e');
       Utils.showSnackbar(
         AppStrings.tr('error'),
@@ -492,7 +506,11 @@ class VideoDetailController with ChangeNotifier {
         isError: true,
       );
       isPlaying = false;
+      playerStatus = PlayerStatus.error;
+      _videoPlayerService.status.value = PlayerStatus.error;
       _notify();
+    } finally {
+      _startingPlayback = false;
     }
   }
 

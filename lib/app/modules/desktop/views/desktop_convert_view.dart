@@ -82,15 +82,28 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
     }
   }
 
-  void _openFileDirectory(String? filePath) async {
-    if (filePath == null || filePath.isEmpty) return;
-    final file = File(filePath);
-    final dir = file.parent.path;
+  Future<void> _openFileDirectory(String? filePath) async {
+    final trimmedFile = filePath?.trim() ?? '';
+    if (trimmedFile.isNotEmpty && await File(trimmedFile).exists()) {
+      if (Platform.isMacOS) {
+        await Process.run('open', ['-R', trimmedFile]);
+        return;
+      }
+      if (Platform.isWindows) {
+        await Process.run('explorer.exe', ['/select,', trimmedFile.replaceAll('/', '\\')]);
+        return;
+      }
+    }
+
+    String dir = trimmedFile.isNotEmpty ? File(trimmedFile).parent.path : '';
+    if (dir.isEmpty || !await Directory(dir).exists()) {
+      dir = await ref.read(storageProvider).resolveConvertedDir();
+    }
 
     if (Platform.isMacOS) {
       await Process.run('open', [dir]);
     } else if (Platform.isWindows) {
-      await Process.run('explorer.exe', [dir]);
+      await Process.run('explorer.exe', [dir.replaceAll('/', '\\')]);
     } else if (Platform.isLinux) {
       await Process.run('xdg-open', [dir]);
     }
@@ -308,7 +321,8 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
     return Container(
       key: key,
       margin: const EdgeInsets.only(bottom: 12),
-      height: 94,
+      height: 104,
+      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(8),
@@ -321,36 +335,39 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 左侧 130x94 缩略图
+          // 左侧缩略图（与右侧标题、进度条上下对齐）
           LocalVideoThumbnail(
             filePath: task.sourceFilePath,
-            width: 130,
-            height: 94,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(8),
-              bottomLeft: Radius.circular(8),
-            ),
+            width: 134,
+            height: 84,
+            borderRadius: BorderRadius.circular(6),
             placeholderBgColor: primaryColor.withValues(alpha: 0.08),
           ),
           const SizedBox(width: 14),
 
           // 中间文件信息与进度条
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    fileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                  SizedBox(
+                    height: 36,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        fileName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
                   Text(
@@ -358,12 +375,13 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: isCompleted ? FontWeight.w600 : FontWeight.normal,
                       color: statusColor,
                     ),
                   ),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: ClipRRect(
@@ -379,20 +397,28 @@ class _DesktopConvertViewState extends ConsumerState<DesktopConvertView>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        isCompleted
-                            ? '100%'
-                            : '${(task.progress * 100).toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          isCompleted
+                              ? '100%'
+                              : '${(task.progress * 100).toStringAsFixed(0)}%',
+                          textHeightBehavior: const TextHeightBehavior(
+                            applyHeightToFirstAscent: false,
+                            applyHeightToLastDescent: false,
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
-            ),
           ),
           const SizedBox(width: 8),
 

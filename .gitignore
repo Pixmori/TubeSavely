@@ -63,3 +63,8 @@ TubeSavely-*.zip
 
 # FVM Version Cache
 .fvm/
+
+# Local environment variables - never commit
+.env
+.env.*
+!.env.example

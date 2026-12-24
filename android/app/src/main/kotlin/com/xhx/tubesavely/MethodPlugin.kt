@@ -29,6 +29,10 @@ class MethodPlugin : MethodChannel.MethodCallHandler, FlutterPlugin, ActivityAwa
             flutterResult == result
         }
         when (call.method) {
+            "getReleaseInfo" -> result.success(mapOf(
+                "buildNumber" to BuildConfig.APP_BUILD_NUMBER,
+                "supportedAbis" to Build.SUPPORTED_ABIS.toList()
+            ))
             "isAgree" -> {
 //                UMConfigure.submitPolicyGrantResult(activity, true)
                 result.success("isAgree")

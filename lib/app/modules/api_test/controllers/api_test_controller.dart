@@ -315,7 +315,9 @@ class ApiTestNotifier extends Notifier<ApiTestState> {
 
   String _formatResponse(AppHttpResponse<dynamic> response) {
     final buffer = StringBuffer();
-    buffer.writeln(AppStrings.tr('api_test_status_code', params: {'code': '${response.statusCode}'}));
+    buffer.writeln(AppStrings.tr('api_test_status_code', params: {
+      'code': response.statusCode?.toString() ?? '—',
+    }));
     buffer.writeln(AppStrings.tr('api_test_status_text', params: {'text': '${response.statusText}'}));
     buffer.writeln('');
 

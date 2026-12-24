@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -6,6 +8,9 @@ import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../data/models/video_model.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../../services/media_download_request.dart';
+import '../../../../services/video_player_service.dart';
+import '../../../../services/video_thumbnail_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_text_styles.dart';
@@ -133,12 +138,28 @@ class _VideoDetailViewState extends State<VideoDetailView> {
         child: Container(
           color: Colors.black,
           child: Builder(builder: (context) {
-            if (controller.isPlaying) {
+            if (controller.isPlaying ||
+                controller.playerStatus == PlayerStatus.loading ||
+                controller.playerStatus == PlayerStatus.paused) {
               return Stack(
                 children: [
                   Positioned.fill(
-                    child: Video(controller: controller.videoController),
+                    child: Video(
+                      controller: controller.videoController,
+                      controls: controller.canSeek
+                          ? AdaptiveVideoControls
+                          : (_) => const SizedBox.shrink(),
+                    ),
                   ),
+                  if (controller.playerStatus == PlayerStatus.loading)
+                    const Positioned.fill(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    ),
                   Positioned.fill(
                     child: GestureDetector(
                       onTap: controller.toggleControls,
@@ -199,11 +220,11 @@ class _VideoDetailViewState extends State<VideoDetailView> {
                                       : 0.0,
                                   activeColor: AppColors.primary,
                                   inactiveColor: Colors.white24,
-                                  onChanged: (v) {
-                                    controller.seekTo(
-                                      v * controller.duration,
-                                    );
-                                  },
+                                  onChanged: controller.canSeek
+                                      ? (v) => controller.seekTo(
+                                            v * controller.duration,
+                                          )
+                                      : null,
                                 ),
                               ),
                             ),
@@ -238,18 +259,31 @@ class _VideoDetailViewState extends State<VideoDetailView> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(
-                  imageUrl: video.thumbnail ?? '',
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
-                    color: AppColorTokens.dark.surface,
-                    child: const Icon(
-                      Icons.movie_outlined,
-                      color: Colors.white54,
-                      size: 40,
-                    ),
-                  ),
-                ),
+                VideoThumbnailService.isLocalPath(video.thumbnail)
+                    ? Image.file(
+                        File(video.thumbnail!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: AppColorTokens.dark.surface,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            color: Colors.white54,
+                            size: 40,
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: video.thumbnail ?? '',
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Container(
+                          color: AppColorTokens.dark.surface,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            color: Colors.white54,
+                            size: 40,
+                          ),
+                        ),
+                      ),
                 Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -373,8 +407,16 @@ class _VideoDetailViewState extends State<VideoDetailView> {
     final qualityLabels = video.qualities.isNotEmpty
         ? video.qualities.map((q) => q.label).toSet().toList()
         : const ['1080P', '720P', '480P'];
+    final isYouTube = (video.platform ?? '').toLowerCase() == 'youtube' ||
+        video.url.toLowerCase().contains('youtube.com/') ||
+        video.url.toLowerCase().contains('youtu.be/');
     final formatLabels = video.formats.isNotEmpty
-        ? video.formats.map((f) => f.label).toSet().toList()
+        ? video.formats
+            .map((f) => isYouTube && (f.vcodec ?? '').toLowerCase() == 'none'
+                ? 'MP3'
+                : f.label)
+            .toSet()
+            .toList()
         : const ['MP4', 'MKV', 'MP3'];
 
     return SizedBox(
@@ -524,11 +566,28 @@ class _VideoDetailViewState extends State<VideoDetailView> {
               child: Builder(builder: (context) {
                 final q = controller.selectedQuality;
                 final f = controller.selectedFormat;
+                final video = controller.video;
+                final estimatedBytes = video != null
+                    ? MediaDownloadRequest.estimateBytes(
+                        video,
+                        quality: q,
+                        format: f,
+                      )
+                    : 0;
+                final sizeText = estimatedBytes > 0
+                    ? Utils.formatFileSize(estimatedBytes)
+                    : '';
+                final baseLabel = AppStrings.tr(
+                  'detail_download_btn',
+                  params: {'format': f, 'quality': q},
+                );
                 return StudioPrimaryButton(
                   height: 46,
                   label: controller.isDownloading
                       ? AppStrings.tr('detail_adding_queue')
-                      : AppStrings.tr('detail_download_btn', params: {'format': f, 'quality': q}),
+                      : (sizeText.isNotEmpty
+                          ? '$baseLabel · $sizeText'
+                          : baseLabel),
                   icon: Icons.download_rounded,
                   isLoading: controller.isDownloading,
                   onPressed: controller.downloadVideo,

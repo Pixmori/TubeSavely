@@ -265,14 +265,16 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
   }
 
   Future<void> resumeAll() async {
-    for (final task in _downloadService.tasks) {
-      if (task.status == DownloadStatus.paused) {
-        await _downloadRepository.resumeDownloadTask(task.id);
-      }
+    final paused = _downloadService.tasks
+        .where((task) => task.status == DownloadStatus.paused)
+        .toList();
+    var resumed = paused.isNotEmpty;
+    for (final task in paused) {
+      if (!await _downloadRepository.resumeDownloadTask(task.id)) resumed = false;
     }
     Utils.showSnackbar(
       AppStrings.tr('tips'),
-      AppStrings.tr('ws_all_resumed_msg'),
+      AppStrings.tr(resumed ? 'ws_all_resumed_msg' : 'resume_failed'),
     );
   }
 

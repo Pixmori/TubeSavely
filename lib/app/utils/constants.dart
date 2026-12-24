@@ -28,9 +28,8 @@ class Constants {
   static const int API_TIMEOUT = 15000; // 15秒
   static const int API_RETRY_COUNT = 2;
 
-  // 第三方API密钥
-  static const String YOUTUBE_API_KEY =
-      'AIzaSyADR-Ta0hTEBjcaOlbzY3ZYIagqaXj9n9c'; // 需要替换为实际的YouTube API密钥
+  static const String APP_VERSION = '1.3.0';
+  static const String APP_BUILD_NUMBER = '11';
 
   // 存储键
   static const String STORAGE_THEME_KEY = 'theme_mode';

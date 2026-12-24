@@ -20,7 +20,11 @@ echo "确保macOS应用已经构建在路径：${APP_PATH}"
 #  flutter build macos --release
 #fi
 
-flutter build macos --release
+if [ -f "${FLUTTER_PROJECT_PATH}/.env" ]; then
+  flutter build macos --release "--dart-define-from-file=${FLUTTER_PROJECT_PATH}/.env"
+else
+  flutter build macos --release
+fi
 
 if [ "${DMG_PATH}" ]; then
   echo "删除已编译版本"

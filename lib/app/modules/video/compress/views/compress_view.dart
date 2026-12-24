@@ -116,9 +116,9 @@ class CompressView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeaderActionBar(context, ref),
+          _buildHeaderActionBar(context, ref, isCompact: true),
           const SizedBox(height: AppSpacing.md),
-          const CompressSettingsPanel(),
+          const CompressSettingsPanel(isCompact: true),
           const SizedBox(height: AppSpacing.lg),
           Text(AppStrings.tr('compress_queue'),
               style: Theme.of(context)
@@ -134,10 +134,27 @@ class CompressView extends ConsumerWidget {
   }
 
   /// 顶部操作卡片与添加视频入口
-  Widget _buildHeaderActionBar(BuildContext context, WidgetRef ref) {
+  Widget _buildHeaderActionBar(
+    BuildContext context,
+    WidgetRef ref, {
+    bool isCompact = false,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final compressState = ref.watch(compressProvider);
+
+    final statsPills = [
+      _buildStatPill(
+          AppStrings.tr('compress_stat_queue'), '${compressState.tasks.length}'),
+      _buildStatPill(
+          AppStrings.tr('status_completed'), '${compressState.completedCount}'),
+      if (compressState.totalSavedMB > 0)
+        _buildStatPill(
+          AppStrings.tr('compress_stat_saved'),
+          '${compressState.totalSavedMB.toStringAsFixed(1)} MB',
+          isHighlight: true,
+        ),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -150,43 +167,111 @@ class CompressView extends ConsumerWidget {
         ),
         boxShadow: AppSpacing.shadowSm,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: ElevatedButton.icon(
-              onPressed: () =>
-                  ref.read(compressProvider.notifier).pickVideos(),
-              icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
-              label: Text(AppStrings.tr('compress_add_files')),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      child: isCompact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      AppStrings.tr('compress_add_files'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(
+                        AppStrings.tr('convert_add_video'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () =>
+                          ref.read(compressProvider.notifier).pickVideos(),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Row(
-            children: [
-              _buildStatPill(AppStrings.tr('compress_stat_queue'), '${compressState.tasks.length}'),
-              const SizedBox(width: AppSpacing.xs),
-              _buildStatPill(AppStrings.tr('status_completed'), '${compressState.completedCount}'),
-              if (compressState.totalSavedMB > 0) ...[
-                const SizedBox(width: AppSpacing.xs),
-                _buildStatPill(
-                  AppStrings.tr('compress_stat_saved'),
-                  '${compressState.totalSavedMB.toStringAsFixed(1)} MB',
-                  isHighlight: true,
+                const SizedBox(height: AppSpacing.sm),
+                InkWell(
+                  onTap: () => ref.read(compressProvider.notifier).pickVideos(),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant,
+                        style: BorderStyle.solid,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.video_library_outlined,
+                          size: 36,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          AppStrings.tr('convert_import_hint'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppStrings.tr('convert_import_formats'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (compressState.tasks.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: statsPills,
+                  ),
+                ],
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () =>
+                        ref.read(compressProvider.notifier).pickVideos(),
+                    icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
+                    label: Text(AppStrings.tr('compress_add_files')),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  children: statsPills,
                 ),
               ],
-            ],
-          ),
-        ],
-      ),
+            ),
     );
   }
 

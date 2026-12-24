@@ -87,7 +87,12 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
         Center(
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: Video(controller: controller.videoController),
+            child: Video(
+              controller: controller.videoController,
+              controls: controller.canSeek
+                  ? AdaptiveVideoControls
+                  : (_) => const SizedBox.shrink(),
+            ),
           ),
         ),
 
@@ -313,7 +318,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
         // 快退按钮
         IconButton(
           icon: const Icon(Icons.replay_10, color: Colors.white, size: 36),
-          onPressed: () => controller.seekTo(controller.position - 10),
+          onPressed: controller.canSeek
+              ? () => controller.seekTo(controller.position - 10)
+              : null,
         ),
 
         const SizedBox(width: 16),
@@ -335,7 +342,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
         // 快进按钮
         IconButton(
           icon: const Icon(Icons.forward_10, color: Colors.white, size: 36),
-          onPressed: () => controller.seekTo(controller.position + 10),
+          onPressed: controller.canSeek
+              ? () => controller.seekTo(controller.position + 10)
+              : null,
         ),
       ],
     );
@@ -395,6 +404,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
 
   /// 构建进度条
   Widget _buildProgressBar() {
+    final canSeek = controller.canSeek && controller.duration > 0;
     final double value = controller.isDraggingProgress
         ? controller.dragProgress
         : (controller.duration > 0
@@ -413,17 +423,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
       ),
       child: Slider(
         value: value.clamp(0.0, 1.0),
-        onChanged: (value) {
-          if (controller.duration > 0) {
-            controller.updateDragProgress(value);
-          }
-        },
-        onChangeStart: (value) {
-          controller.startDraggingProgress(value);
-        },
-        onChangeEnd: (value) {
-          controller.endDraggingProgress();
-        },
+        onChanged: canSeek ? controller.updateDragProgress : null,
+        onChangeStart: canSeek ? controller.startDraggingProgress : null,
+        onChangeEnd: canSeek ? (_) => controller.endDraggingProgress() : null,
       ),
     );
   }

@@ -58,6 +58,11 @@ public:
     // Return a RECT representing the bounds of the current client area.
     RECT GetClientArea();
 
+    // Applies explicit caption color and dark/light title bar chrome so that
+    // Windows 11 accent color only highlights the window border on focus
+    // instead of filling the entire title bar.
+    void SetTitleBarTheme(bool is_dark, COLORREF caption_color);
+
 protected:
     // Processes and route salient window messages for mouse handling,
     // size change and DPI. Delegates handling of these to member overloads that
@@ -99,10 +104,17 @@ private:
 
     noexcept;
 
-    // Update the window frame's theme to match the system theme.
-    static void UpdateTheme(HWND const window);
+    // Update the window frame's theme to match the app or system theme.
+    void UpdateTheme(HWND const window);
+
+    static void ApplyTitleBarStyle(HWND const window,
+                                   bool is_dark,
+                                   COLORREF caption_color);
 
     bool quit_on_close_ = false;
+    bool has_custom_title_bar_theme_ = false;
+    bool custom_title_bar_dark_ = false;
+    COLORREF custom_caption_color_ = RGB(0xFF, 0xFF, 0xFF);
 
     // window handle for top level window.
     HWND window_handle_ = nullptr;

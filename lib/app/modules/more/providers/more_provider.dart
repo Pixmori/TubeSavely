@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -35,6 +36,10 @@ class MoreState {
   final String buildNumber;
   final bool isCheckingUpdate;
   final bool isLoadingChangelog;
+  final bool hasUpdate;
+  final String? latestTag;
+  final List<String> latestNotes;
+  final String? latestDownloadUrl;
   final List<ReleaseEntry> changelogs;
 
   const MoreState({
@@ -44,6 +49,10 @@ class MoreState {
     this.buildNumber = '',
     this.isCheckingUpdate = false,
     this.isLoadingChangelog = false,
+    this.hasUpdate = false,
+    this.latestTag,
+    this.latestNotes = const [],
+    this.latestDownloadUrl,
     this.changelogs = MoreNotifier.fallbackChangelogs,
   });
 
@@ -54,6 +63,10 @@ class MoreState {
     String? buildNumber,
     bool? isCheckingUpdate,
     bool? isLoadingChangelog,
+    bool? hasUpdate,
+    String? latestTag,
+    List<String>? latestNotes,
+    String? latestDownloadUrl,
     List<ReleaseEntry>? changelogs,
   }) {
     return MoreState(
@@ -63,12 +76,19 @@ class MoreState {
       buildNumber: buildNumber ?? this.buildNumber,
       isCheckingUpdate: isCheckingUpdate ?? this.isCheckingUpdate,
       isLoadingChangelog: isLoadingChangelog ?? this.isLoadingChangelog,
+      hasUpdate: hasUpdate ?? this.hasUpdate,
+      latestTag: latestTag ?? this.latestTag,
+      latestNotes: latestNotes ?? this.latestNotes,
+      latestDownloadUrl: latestDownloadUrl ?? this.latestDownloadUrl,
       changelogs: changelogs ?? this.changelogs,
     );
   }
 }
 
 class MoreNotifier extends Notifier<MoreState> {
+  static const _androidChannel = MethodChannel('com.xhx.tubesavely/plugin');
+  String _androidBuildNumber = Constants.APP_BUILD_NUMBER;
+  List<String> _androidAbis = const [];
   final String developerName = Constants.DEVELOPER_NAME;
   final String developerEmail = Constants.SUPPORT_EMAIL;
   final String websiteUrl = Constants.WEB_URL;
@@ -132,6 +152,24 @@ class MoreNotifier extends Notifier<MoreState> {
   Future<void> _loadAppInfo() async {
     try {
       final info = await PackageInfo.fromPlatform();
+      if (Platform.isAndroid) {
+        try {
+          final metadata = await _androidChannel.invokeMapMethod<String, Object?>(
+            'getReleaseInfo',
+          );
+          _androidBuildNumber = metadata?['buildNumber']?.toString() ??
+              Constants.APP_BUILD_NUMBER;
+          _androidAbis = (metadata?['supportedAbis'] as List?)
+                  ?.whereType<String>()
+                  .toList() ??
+              const [];
+        } on PlatformException catch (e) {
+          Logger.w('Could not read Android release metadata: $e');
+        } on MissingPluginException catch (e) {
+          Logger.w('Could not read Android release metadata: $e');
+        }
+      }
+      if (!ref.mounted) return;
       state = state.copyWith(
         appName: info.appName,
         packageName: info.packageName,
@@ -140,10 +178,11 @@ class MoreNotifier extends Notifier<MoreState> {
       );
     } catch (e) {
       Logger.e('Error loading app info: $e');
+      if (!ref.mounted) return;
       state = state.copyWith(
         appName: 'TubeSavely',
-        version: '1.2.0',
-        buildNumber: '10',
+        version: Constants.APP_VERSION,
+        buildNumber: Constants.APP_BUILD_NUMBER,
       );
     }
   }
@@ -172,7 +211,14 @@ class MoreNotifier extends Notifier<MoreState> {
       final lv = i < l.length ? l[i] : 0;
       if (rv != lv) return rv - lv;
     }
-    return 0;
+    final buildPattern = RegExp(r'\+(\d+)(?:-b\d+)?$');
+    final remoteBuild =
+        int.tryParse(buildPattern.firstMatch(remote.trim())?.group(1) ?? '');
+    final localBuild =
+        int.tryParse(buildPattern.firstMatch(local.trim())?.group(1) ?? '');
+    return remoteBuild == null || localBuild == null
+        ? 0
+        : remoteBuild.compareTo(localBuild);
   }
 
   List<String> _parseReleaseNotes(String body) {
@@ -188,39 +234,45 @@ class MoreNotifier extends Notifier<MoreState> {
   }
 
   String _pickDownloadUrl(Map<String, dynamic> release) {
+    final suffixes = Platform.isAndroid
+        ? _androidAbis
+            .where((abi) => abi == 'arm64-v8a' || abi == 'armeabi-v7a')
+            .map((abi) => '-$abi-release.apk')
+        : Platform.isWindows
+            ? const ['.exe']
+            : Platform.isMacOS
+                ? const ['.dmg']
+                : Platform.isLinux
+                    ? const ['.tar.gz']
+                    : const <String>[];
+    return releaseDownloadUrl(release, suffixes);
+  }
+
+  static String releaseDownloadUrl(
+    Map<String, dynamic> release,
+    Iterable<String> suffixes,
+  ) {
     final assets = release['assets'];
     if (assets is List) {
-      final preferredExt = Platform.isAndroid
-          ? '.apk'
-          : Platform.isWindows
-              ? '.exe'
-              : Platform.isMacOS
-                  ? '.dmg'
-                  : '';
-      if (preferredExt.isNotEmpty) {
-        String? fallbackUrl;
+      for (final suffix in suffixes) {
         for (final asset in assets) {
           if (asset is Map) {
             final name = (asset['name'] ?? '').toString().toLowerCase();
             final dl = (asset['browser_download_url'] ?? '').toString();
-            if (name.endsWith(preferredExt) && dl.startsWith('http')) {
-              if (!Platform.isAndroid) return dl;
-              if (name.contains('arm64') || name.contains('v8a')) {
-                return dl;
-              }
-              fallbackUrl ??= dl;
-            }
+            if (name.endsWith(suffix) && dl.startsWith('http')) return dl;
           }
         }
-        if (fallbackUrl != null) return fallbackUrl;
       }
     }
     final htmlUrl = (release['html_url'] ?? '').toString();
-    return htmlUrl.startsWith('http') ? htmlUrl : releasesUrl;
+    return htmlUrl.startsWith('http') ? htmlUrl : Constants.GITHUB_RELEASES_URL;
   }
 
-  Future<void> checkForUpdates() async {
+  Future<void> checkForUpdates({bool silent = false}) async {
     if (state.isCheckingUpdate) return;
+    if (state.version.isEmpty) {
+      await _loadAppInfo();
+    }
     state = state.copyWith(isCheckingUpdate: true);
     try {
       final res = await http.get(
@@ -241,6 +293,7 @@ class MoreNotifier extends Notifier<MoreState> {
             remoteTag: tag,
             notes: _parseReleaseNotes(body),
             downloadUrl: downloadUrl,
+            silent: silent,
           );
           return;
         }
@@ -253,35 +306,42 @@ class MoreNotifier extends Notifier<MoreState> {
           remoteTag: 'v${latest.version}',
           notes: latest.changes,
           downloadUrl: latest.htmlUrl ?? releasesUrl,
+          silent: silent,
         );
         return;
       }
 
-      AppNavigator.showAppDialog<void>(
-        builder: (dialogContext) => AlertDialog(
-          title: Text(AppStrings.tr('more_check_update')),
-          content: Text(
-              AppStrings.tr('more_check_update_fallback', params: {'code': '${res.statusCode}', 'version': state.version})),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(AppStrings.tr('common_close')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                launchUrl(releasesUrl);
-              },
-              child: Text(AppStrings.tr('more_goto_releases')),
-            ),
-          ],
-        ),
-      );
+      if (!silent) {
+        AppNavigator.showAppDialog<void>(
+          builder: (dialogContext) => AlertDialog(
+            title: Text(AppStrings.tr('more_check_update')),
+            content: Text(
+                AppStrings.tr('more_check_update_fallback', params: {'code': '${res.statusCode}', 'version': state.version})),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.tr('common_close')),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  launchUrl(releasesUrl);
+                },
+                child: Text(AppStrings.tr('more_goto_releases')),
+              ),
+            ],
+          ),
+        );
+      }
     } catch (e) {
       Logger.w('Check update error: $e');
-      Utils.showSnackbar(AppStrings.tr('more_check_update_fail'), AppStrings.tr('more_check_update_network_err'), isError: true);
+      if (!silent) {
+        Utils.showSnackbar(AppStrings.tr('more_check_update_fail'), AppStrings.tr('more_check_update_network_err'), isError: true);
+      }
     } finally {
-      state = state.copyWith(isCheckingUpdate: false);
+      if (ref.mounted) {
+        state = state.copyWith(isCheckingUpdate: false);
+      }
     }
   }
 
@@ -343,9 +403,24 @@ class MoreNotifier extends Notifier<MoreState> {
     required String remoteTag,
     required List<String> notes,
     required String downloadUrl,
+    bool silent = false,
   }) {
-    final current = state.version.isNotEmpty ? state.version : '1.2.0';
-    if (remoteTag.isNotEmpty && compareVersions(remoteTag, current) > 0) {
+    final current =
+        state.version.isNotEmpty ? state.version : Constants.APP_VERSION;
+    final buildNumber = Platform.isAndroid ? _androidBuildNumber : state.buildNumber;
+    final localTag = buildNumber.isEmpty ? current : '$current+$buildNumber';
+    final hasNew =
+        remoteTag.isNotEmpty && compareVersions(remoteTag, localTag) > 0;
+    if (ref.mounted) {
+      state = state.copyWith(
+        hasUpdate: hasNew,
+        latestTag: hasNew ? remoteTag : null,
+        latestNotes: hasNew ? notes : const [],
+        latestDownloadUrl: hasNew ? downloadUrl : null,
+      );
+    }
+    if (hasNew) {
+      if (silent) return;
       AppNavigator.showAppDialog<void>(
         builder: (dialogContext) => AlertDialog(
           title: Text(AppStrings.tr('more_new_version_found', params: {'tag': remoteTag})),
@@ -381,7 +456,9 @@ class MoreNotifier extends Notifier<MoreState> {
       return;
     }
 
-    Utils.showSnackbar(AppStrings.tr('more_check_update'), AppStrings.tr('more_latest_version', params: {'version': current}));
+    if (!silent) {
+      Utils.showSnackbar(AppStrings.tr('more_check_update'), AppStrings.tr('more_latest_version', params: {'version': current}));
+    }
   }
 
   Future<List<ReleaseEntry>> _fetchReleasesFromAtom() async {

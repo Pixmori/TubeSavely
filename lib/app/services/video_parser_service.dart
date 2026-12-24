@@ -79,49 +79,7 @@ class VideoParserService {
 
       Logger.d('Extracted YouTube video ID: $videoId');
 
-      // 1. 如果配置了 YouTube API 密钥，先走官方 Data API
-      if (Constants.YOUTUBE_API_KEY.isNotEmpty) {
-        try {
-          final apiUrl =
-              'https://www.googleapis.com/youtube/v3/videos?id=$videoId&part=snippet,contentDetails&key=${Constants.YOUTUBE_API_KEY}';
-          final response = await http.get(
-            Uri.parse(apiUrl),
-            headers: {'Accept': 'application/json'},
-          ).timeout(const Duration(seconds: 4));
-
-          if (response.statusCode == 200) {
-            final data = jsonDecode(response.body);
-            if (data['items'] != null && (data['items'] as List).isNotEmpty) {
-              final item = data['items'][0];
-              final snippet = item['snippet'];
-              final contentDetails = item['contentDetails'];
-              int? duration;
-              if (contentDetails != null && contentDetails['duration'] != null) {
-                duration = _parseDuration(contentDetails['duration']);
-              }
-              return VideoModel(
-                id: videoId,
-                title: snippet['title'] ?? 'YouTube Video',
-                url: url,
-                thumbnail: snippet['thumbnails']?['high']?['url'] ??
-                    snippet['thumbnails']?['default']?['url'] ??
-                    'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
-                platform: 'YouTube',
-                author: snippet['channelTitle'],
-                authorUrl: 'https://www.youtube.com/channel/${snippet['channelId']}',
-                duration: duration,
-                qualities: _generateYouTubeQualities(videoId),
-                formats: _generateYouTubeFormats(videoId),
-                createdAt: DateTime.now(),
-              );
-            }
-          }
-        } catch (e) {
-          Logger.w('YouTube Data API error: $e');
-        }
-      }
-
-      // 2. 免费免鉴权方案：通过 YouTube oEmbed 接口解析标题、作者、高清封面
+      // 使用公开 oEmbed 接口读取标题、作者和封面。
       try {
         final oembedUrl =
             'https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=$videoId&format=json';
@@ -187,42 +145,6 @@ class VideoParserService {
     if (m3 != null) return m3.group(1);
 
     return null;
-  }
-
-  /// 解析ISO 8601时长格式
-  ///
-  /// [isoDuration] ISO 8601格式的时长字符串，例如 "PT1H30M15S"
-  /// 返回总秒数
-  int _parseDuration(String isoDuration) {
-    // 匹配小时、分钟和秒
-    RegExp hourRegExp = RegExp(r'(\d+)H');
-    RegExp minuteRegExp = RegExp(r'(\d+)M');
-    RegExp secondRegExp = RegExp(r'(\d+)S');
-
-    int hours = 0;
-    int minutes = 0;
-    int seconds = 0;
-
-    // 提取小时
-    Match? hourMatch = hourRegExp.firstMatch(isoDuration);
-    if (hourMatch != null && hourMatch.groupCount >= 1) {
-      hours = int.parse(hourMatch.group(1)!);
-    }
-
-    // 提取分钟
-    Match? minuteMatch = minuteRegExp.firstMatch(isoDuration);
-    if (minuteMatch != null && minuteMatch.groupCount >= 1) {
-      minutes = int.parse(minuteMatch.group(1)!);
-    }
-
-    // 提取秒
-    Match? secondMatch = secondRegExp.firstMatch(isoDuration);
-    if (secondMatch != null && secondMatch.groupCount >= 1) {
-      seconds = int.parse(secondMatch.group(1)!);
-    }
-
-    // 计算总秒数
-    return hours * 3600 + minutes * 60 + seconds;
   }
 
   /// 生成YouTube视频质量选项
@@ -479,20 +401,56 @@ class VideoParserService {
       final uri = Uri.tryParse(url);
       final path = uri?.path.toLowerCase() ?? '';
 
-      // 1. 如果本身就是视频直链（如 .mp4, .mov, .m4v, .m3u8, .flv, .webm）
-      if (path.endsWith('.mp4') ||
-          path.endsWith('.mov') ||
-          path.endsWith('.m4v') ||
-          path.endsWith('.webm') ||
-          path.endsWith('.m3u8')) {
+      // 1. 如果本身就是音视频直链（如 .mp4, .mov, .m4v, .webm, .m3u8, .mp3, .m4a, .wav 等）
+      const directVideoExts = {
+        'mp4',
+        'mov',
+        'm4v',
+        'webm',
+        'm3u8',
+        'flv',
+        'mkv',
+        'avi',
+        'ts',
+      };
+      const directAudioExts = {
+        'mp3',
+        'm4a',
+        'aac',
+        'wav',
+        'flac',
+        'ogg',
+        'opus',
+        'wma',
+      };
+      final dotIdx = path.lastIndexOf('.');
+      final ext = dotIdx >= 0 && dotIdx < path.length - 1
+          ? path.substring(dotIdx + 1)
+          : '';
+      final isDirectVideo = directVideoExts.contains(ext);
+      final isDirectAudio = directAudioExts.contains(ext);
+      if (isDirectVideo || isDirectAudio) {
         final name = uri != null && uri.pathSegments.isNotEmpty
             ? uri.pathSegments.last
-            : 'Video_${DateTime.now().millisecondsSinceEpoch}';
+            : 'Media_${DateTime.now().millisecondsSinceEpoch}.$ext';
+        final formatLabel = ext == 'm3u8' ? 'mp4' : ext;
+        final mimeType = isDirectAudio
+            ? (ext == 'mp3' ? 'audio/mpeg' : 'audio/$ext')
+            : (ext == 'm3u8' ? 'application/x-mpegURL' : 'video/$ext');
         return VideoModel(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           title: name,
           url: url,
           platform: 'DirectLink',
+          formats: [
+            VideoFormat(
+              label: formatLabel,
+              mimeType: mimeType,
+              url: url,
+              vcodec: isDirectAudio ? 'none' : null,
+              acodec: isDirectAudio ? ext : null,
+            ),
+          ],
           createdAt: DateTime.now(),
         );
       }

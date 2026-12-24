@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import '../../../core/navigation/app_navigator.dart';
 import '../../../core/providers/app_services_providers.dart';
 import '../../../data/models/video_model.dart';
 import '../../../routes/app_routes.dart';
+import '../../../services/video_thumbnail_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
@@ -461,17 +464,33 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     child: SizedBox(
                       width: 112,
                       height: 64,
-                      child: CachedNetworkImage(
-                        imageUrl: video.thumbnail ?? '',
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Container(
-                          color: Theme.of(context).colorScheme.surfaceContainer,
-                          child: Icon(
-                            Icons.movie_outlined,
-                            color: context.appTextSecondary,
-                          ),
-                        ),
-                      ),
+                      child: VideoThumbnailService.isLocalPath(video.thumbnail)
+                          ? Image.file(
+                              File(video.thumbnail!),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainer,
+                                child: Icon(
+                                  Icons.movie_outlined,
+                                  color: context.appTextSecondary,
+                                ),
+                              ),
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: video.thumbnail ?? '',
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => Container(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainer,
+                                child: Icon(
+                                  Icons.movie_outlined,
+                                  color: context.appTextSecondary,
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -695,17 +714,29 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: CachedNetworkImage(
-                  imageUrl: video.thumbnail ?? '',
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
-                    color: Theme.of(context).colorScheme.surfaceContainer,
-                    child: Icon(
-                      Icons.movie_creation_outlined,
-                      color: context.appTextSecondary,
-                    ),
-                  ),
-                ),
+                child: VideoThumbnailService.isLocalPath(video.thumbnail)
+                    ? Image.file(
+                        File(video.thumbnail!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                          child: Icon(
+                            Icons.movie_creation_outlined,
+                            color: context.appTextSecondary,
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: video.thumbnail ?? '',
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Container(
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                          child: Icon(
+                            Icons.movie_creation_outlined,
+                            color: context.appTextSecondary,
+                          ),
+                        ),
+                      ),
               ),
             ),
             Expanded(

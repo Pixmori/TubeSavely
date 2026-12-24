@@ -94,6 +94,14 @@ Future<void> _initializeBusinessServices() async {
           Logger.e('VideoConverterService 初始化失败: $e');
         }
       }(),
+      () async {
+        final service = appProviderContainer.read(recordServiceProvider);
+        try {
+          await service.init().timeout(initTimeout);
+        } catch (e) {
+          Logger.e('RecordService 初始化失败: $e');
+        }
+      }(),
     ]);
 
     appProviderContainer.read(videoCompressServiceProvider);

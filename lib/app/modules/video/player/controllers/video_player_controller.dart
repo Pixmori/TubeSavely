@@ -42,6 +42,7 @@ class VideoPlayerController with ChangeNotifier {
   double dragProgress = 0.0;
   VideoModel? currentVideo;
   PlayerStatus status = PlayerStatus.idle;
+  bool get canSeek => _videoPlayerRepository.canSeek;
   double position = 0.0;
   double duration = 0.0;
   double volume = 1.0;

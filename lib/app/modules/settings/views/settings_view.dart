@@ -235,22 +235,24 @@ class SettingsView extends ConsumerWidget {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: options.map((opt) {
-              final code = '${opt.$2}_${opt.$3}';
-              final selected = state.currentLanguage == code;
-              return ListTile(
-                title: Text(opt.$1),
-                trailing: selected
-                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  notifier.setLanguage(opt.$2, opt.$3);
-                  Navigator.of(sheetContext).pop();
-                },
-              );
-            }).toList(),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: options.map((opt) {
+                final code = '${opt.$2}_${opt.$3}';
+                final selected = state.currentLanguage == code;
+                return ListTile(
+                  title: Text(opt.$1),
+                  trailing: selected
+                      ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                      : null,
+                  onTap: () {
+                    notifier.setLanguage(opt.$2, opt.$3);
+                    Navigator.of(sheetContext).pop();
+                  },
+                );
+              }).toList(),
+            ),
           ),
         ),
       ),

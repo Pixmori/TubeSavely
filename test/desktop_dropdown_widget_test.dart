@@ -49,6 +49,12 @@ class _FakeStorageProvider implements StorageProvider {
   }
 
   @override
+  Future<String> resolveBaseOutputDir() async {
+    final saved = getDownloadPath().trim();
+    return saved.isNotEmpty ? saved : '/tmp/TubeSavely';
+  }
+
+  @override
   ThemeMode? getThemeMode() => ThemeMode.light;
 
   @override

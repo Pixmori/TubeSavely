@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
+#include <cstdint>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -25,6 +28,53 @@ bool FlutterWindow::OnCreate() {
         return false;
     }
     RegisterPlugins(flutter_controller_->engine());
+
+    window_style_channel_ =
+            std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+                    flutter_controller_->engine()->messenger(),
+                    "com.tubesavely/window_style",
+                    &flutter::StandardMethodCodec::GetInstance());
+    window_style_channel_->SetMethodCallHandler(
+            [this](const flutter::MethodCall<flutter::EncodableValue> &call,
+                   std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                           result) {
+                if (call.method_name() == "setTitleBarTheme") {
+                    const auto *args =
+                            std::get_if<flutter::EncodableMap>(call.arguments());
+                    if (args != nullptr) {
+                        bool is_dark = false;
+                        int64_t color_value = 0xFFFFFF;
+                        auto dark_it =
+                                args->find(flutter::EncodableValue("isDark"));
+                        if (dark_it != args->end()) {
+                            if (const auto *v =
+                                        std::get_if<bool>(&dark_it->second)) {
+                                is_dark = *v;
+                            }
+                        }
+                        auto color_it =
+                                args->find(flutter::EncodableValue("color"));
+                        if (color_it != args->end()) {
+                            if (const auto *v =
+                                        std::get_if<int32_t>(&color_it->second)) {
+                                color_value = static_cast<uint32_t>(*v);
+                            } else if (const auto *v64 = std::get_if<int64_t>(
+                                               &color_it->second)) {
+                                color_value = *v64;
+                            }
+                        }
+                        COLORREF caption_color = RGB(
+                                (color_value >> 16) & 0xFF,
+                                (color_value >> 8) & 0xFF,
+                                color_value & 0xFF);
+                        SetTitleBarTheme(is_dark, caption_color);
+                    }
+                    result->Success();
+                } else {
+                    result->NotImplemented();
+                }
+            });
+
     SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
     flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -35,6 +85,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+    window_style_channel_ = nullptr;
     if (flutter_controller_) {
         flutter_controller_ = nullptr;
     }

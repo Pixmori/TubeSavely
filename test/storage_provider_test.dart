@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
@@ -9,6 +10,7 @@ import 'package:tubesavely/app/data/models/user_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/services/video_converter_service.dart';
+import 'package:tubesavely/app/utils/constants.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -175,4 +177,24 @@ void main() {
       expect(storage.getDownloadTasks(), isEmpty);
     },
   );
+
+  test('migrates a preference token and clears secure storage on logout',
+      () async {
+    const key = Constants.STORAGE_USER_TOKEN;
+    const keychain = FlutterSecureStorage();
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, 'previous-token');
+
+    expect(await storage.getUserToken(), 'previous-token');
+    expect(await keychain.read(key: key), 'previous-token');
+    expect(prefs.containsKey(key), isFalse);
+
+    await storage.saveUserToken('replacement-token');
+    expect(await storage.getUserToken(), 'replacement-token');
+    expect(prefs.containsKey(key), isFalse);
+    await storage.clearUserToken();
+    expect(await storage.getUserToken(), isNull);
+    expect(await keychain.read(key: key), isNull);
+  });
 }

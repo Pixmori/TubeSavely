@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../core/providers/app_provider_container.dart';
 import '../core/providers/app_services_providers.dart' as providers;
 import '../data/providers/storage_provider.dart';
 import '../utils/logger.dart';
 import '../utils/utils.dart';
+import 'record_service.dart';
 import 'video_processing/desktop_video_processing_service.dart';
 import 'video_processing/video_processing_service.dart';
 import 'video_processing/video_processing_factory.dart';
@@ -139,21 +139,42 @@ class ConversionTask {
 /// 负责管理视频转换任务，包括创建、取消和删除任务
 class VideoConverterService with ChangeNotifier {
   final StorageProvider _storageProvider;
+  final RecordService _recordService;
   final Directory? _outputDirectory;
   late final VideoProcessingService _videoProcessingService;
 
   VideoConverterService({
     StorageProvider? storageProvider,
+    RecordService? recordService,
     VideoProcessingService? videoProcessingService,
     Directory? outputDirectory,
-  })
-      : _storageProvider = storageProvider ??
+  })  : _storageProvider = storageProvider ??
             appProviderContainer.read(providers.storageProvider),
+        _recordService = recordService ??
+            appProviderContainer.read(providers.recordServiceProvider),
         _outputDirectory = outputDirectory {
     _videoProcessingService =
         videoProcessingService ?? VideoProcessingFactory.getService();
     currentTask.addListener(notifyListeners);
     isConverting.addListener(notifyListeners);
+  }
+
+  void _recordConversion(
+    ConversionTask task, {
+    int? sourceSizeBytes,
+    int? outputSizeBytes,
+  }) {
+    unawaited(
+      _recordService
+          .recordConversion(
+            task: task,
+            sourceSizeBytes: sourceSizeBytes,
+            outputSizeBytes: outputSizeBytes,
+          )
+          .then<void>((_) {}, onError: (Object e, StackTrace _) {
+            Logger.w('Failed to record conversion history: $e');
+          }),
+    );
   }
 
   // 当前转换任务列表
@@ -282,6 +303,7 @@ class VideoConverterService with ChangeNotifier {
         );
 
         await _updateTask(updatedTask);
+        _recordConversion(updatedTask);
 
         return true;
       }
@@ -422,9 +444,9 @@ class VideoConverterService with ChangeNotifier {
       String sourceFilePath, String format, String taskId) async {
     final sourceFileNameWithoutExt = p.basenameWithoutExtension(sourceFilePath);
 
-    // 获取应用文档目录
+    // 优先使用注入目录（测试），否则统一走 <根目录>/converted
     final convertDir = _outputDirectory ??
-        Directory(p.join((await getApplicationDocumentsDirectory()).path, 'converted'));
+        Directory(await _storageProvider.resolveConvertedDir());
 
     // 确保目录存在
     if (!await convertDir.exists()) {
@@ -459,10 +481,12 @@ class VideoConverterService with ChangeNotifier {
     try {
       await _convertVideo(task, cancellation);
       if (cancellation.isCompleted) {
-        await _updateTask(task.copyWith(
+        final canceledTask = (getTask(task.id) ?? task).copyWith(
           status: ConversionStatus.canceled,
           updatedAt: DateTime.now(),
-        ));
+        );
+        await _updateTask(canceledTask);
+        _recordConversion(canceledTask);
       }
     } catch (e) {
       Logger.e('Error processing conversion task ${task.id}: $e');
@@ -483,6 +507,7 @@ class VideoConverterService with ChangeNotifier {
   ) async {
     Directory? temporaryDirectory;
     String? reservedOutput;
+    int? sourceSizeBytes;
     try {
       var updatedTask = task.copyWith(
         status: ConversionStatus.converting,
@@ -496,7 +521,8 @@ class VideoConverterService with ChangeNotifier {
       if (!await sourceFile.exists()) {
         throw Exception('Source file does not exist: ${task.sourceFilePath}');
       }
-      if (await sourceFile.length() <= 0) {
+      sourceSizeBytes = await sourceFile.length();
+      if (sourceSizeBytes <= 0) {
         throw Exception('Source file is empty: ${task.sourceFilePath}');
       }
       try {
@@ -563,7 +589,9 @@ class VideoConverterService with ChangeNotifier {
         throw conversionError ?? Exception('Conversion failed with null output path');
       }
       final outputFile = File(temporaryPath);
-      if (!await outputFile.exists() || await outputFile.length() == 0) {
+      final outputSizeBytes =
+          await outputFile.exists() ? await outputFile.length() : 0;
+      if (outputSizeBytes <= 0) {
         throw Exception('Output file does not exist or is empty: $temporaryPath');
       }
       if (cancellation.isCompleted) return;
@@ -574,12 +602,18 @@ class VideoConverterService with ChangeNotifier {
       reservedOutput = targetPath;
       await outputFile.rename(targetPath);
       reservedOutput = null;
-      await _updateTask(updatedTask.copyWith(
+      final completedTask = updatedTask.copyWith(
         status: ConversionStatus.completed,
         progress: 1.0,
         completedAt: DateTime.now(),
         updatedAt: DateTime.now(),
-      ));
+      );
+      await _updateTask(completedTask);
+      _recordConversion(
+        completedTask,
+        sourceSizeBytes: sourceSizeBytes,
+        outputSizeBytes: outputSizeBytes,
+      );
     } catch (e) {
       if (cancellation.isCompleted) return;
       _activeCancellation = null;
@@ -598,11 +632,13 @@ class VideoConverterService with ChangeNotifier {
         message = AppStrings.tr('convert_output_empty');
       }
 
-      await _updateTask((getTask(task.id) ?? task).copyWith(
+      final failedTask = (getTask(task.id) ?? task).copyWith(
         status: ConversionStatus.failed,
         errorMessage: 'Error: $e',
         updatedAt: DateTime.now(),
-      ));
+      );
+      await _updateTask(failedTask);
+      _recordConversion(failedTask, sourceSizeBytes: sourceSizeBytes);
       Utils.showSnackbar(AppStrings.tr('convert_failed'), message, isError: true);
     } finally {
       try {
