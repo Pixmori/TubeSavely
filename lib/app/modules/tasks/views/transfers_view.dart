@@ -146,7 +146,7 @@ class _TransfersViewState extends ConsumerState<TransfersView>
         unselectedLabelStyle: AppTextStyles.labelMedium,
         tabs: [
           ListenableBuilder(
-            listenable: downloadService,
+            listenable: downloadService.taskListChanges,
             builder: (context, _) {
               final count = ref.read(tasksProvider.notifier).activeTasksCount;
               final label = AppStrings.tr('transfers_in_progress');

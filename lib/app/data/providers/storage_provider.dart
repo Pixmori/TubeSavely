@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/media_download_request.dart';
 import '../../services/video_converter_service.dart';
 import '../../utils/constants.dart';
 import '../../utils/logger.dart';
@@ -236,7 +237,8 @@ class StorageProvider {
       });
 
   // 下载任务
-  Future<void> saveDownloadTasks(List<DownloadTaskModel> tasks) async {
+  Future<void> saveDownloadTasks(List<DownloadTaskModel> tasks) =>
+      _serializeWrite(Constants.STORAGE_DOWNLOAD_TASKS, () async {
     final prefs = await _ensurePrefs();
     final List<Map<String, dynamic>> jsonList =
         tasks.map((task) => task.toJson()).toList();
@@ -244,7 +246,7 @@ class StorageProvider {
       Constants.STORAGE_DOWNLOAD_TASKS,
       jsonEncode(jsonList),
     );
-  }
+  });
 
   Future<void> addDownloadTask(DownloadTaskModel task) async {
     final List<DownloadTaskModel> tasks = getDownloadTasks();
@@ -270,12 +272,23 @@ class StorageProvider {
   List<DownloadTaskModel> getDownloadTasks() {
     final tasksJson = _prefs?.getString(Constants.STORAGE_DOWNLOAD_TASKS);
     if (tasksJson == null) return [];
+    final tasks = <DownloadTaskModel>[];
     try {
-      final List<dynamic> jsonList = jsonDecode(tasksJson);
-      return jsonList.map((json) => DownloadTaskModel.fromJson(json)).toList();
-    } catch (e) {
-      return [];
+      final entries = jsonDecode(tasksJson);
+      if (entries is! List) return tasks;
+      for (final entry in entries) {
+        try {
+          if (entry is Map<String, dynamic>) {
+            tasks.add(DownloadTaskModel.fromJson(entry));
+          }
+        } catch (e) {
+          Logger.w('Skipped an unreadable download task: ${e.runtimeType}');
+        }
+      }
+    } on FormatException {
+      Logger.w('Could not decode stored download tasks');
     }
+    return tasks;
   }
 
   // 主题设置
@@ -388,10 +401,11 @@ class StorageProvider {
   }
 
   /// 按用户设置的默认分辨率从解析结果中匹配最接近的清晰度标签
-  String resolvePreferredQuality(VideoModel video, {String fallback = '1080P'}) {
-    if (video.qualities.isEmpty) return fallback;
+  String resolvePreferredQuality(VideoModel video, {String fallback = '1080P', String? format}) {
+    final qualities = MediaDownloadRequest.qualitiesFor(video, format ?? resolvePreferredFormat(video));
+    if (qualities.isEmpty) return fallback;
     final target = getDefaultVideoQuality();
-    final exact = video.qualities.firstWhereOrNull((q) {
+    final exact = qualities.firstWhereOrNull((q) {
       final minDim = (q.width > 0 && q.height > 0 && q.width < q.height)
           ? q.width
           : q.height;
@@ -405,7 +419,7 @@ class StorageProvider {
     // 若无精确匹配，优先选不超过目标分辨率的最高清晰度，否则取第一项
     VideoQuality? bestUnder;
     int bestDim = -1;
-    for (final q in video.qualities) {
+    for (final q in qualities) {
       final dim = (q.width > 0 && q.height > 0 && q.width < q.height)
           ? q.width
           : q.height;
@@ -414,16 +428,17 @@ class StorageProvider {
         bestUnder = q;
       }
     }
-    return bestUnder?.label ?? video.qualities.first.label;
+    return bestUnder?.label ?? qualities.first.label;
   }
 
   /// 按用户设置的默认格式从解析结果中匹配格式标签
   String resolvePreferredFormat(VideoModel video, {String fallback = 'MP4'}) {
-    if (video.formats.isEmpty) return fallback;
+    final formats = MediaDownloadRequest.availableFormats(video);
     final target = getDefaultVideoFormat().toLowerCase();
-    final matched = video.formats
-        .firstWhereOrNull((f) => f.label.toLowerCase() == target);
-    return matched?.label ?? video.formats.first.label;
+    final preferred = formats.contains(target) ? target : formats.first;
+    return video.formats
+        .where((format) => format.label.toLowerCase() == preferred)
+        .firstOrNull?.label ?? preferred.toUpperCase();
   }
 
   // 收藏视频管理

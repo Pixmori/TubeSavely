@@ -18,6 +18,7 @@ import 'package:tubesavely/app/data/models/activity_record_model.dart';
 import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import '../data/providers/storage_provider.dart';
+import '../utils/constants.dart';
 import '../utils/logger.dart';
 import '../utils/system_proxy.dart';
 import '../utils/utils.dart';
@@ -28,23 +29,126 @@ import 'record_service.dart';
 class DownloadService with ChangeNotifier {
   final StorageProvider _storageProvider;
   final RecordService _recordService;
+  final _taskListChanges = ValueNotifier(0);
+  StreamSubscription<void>? _nativeUpdates;
+  final _taskProgress = <String, ValueNotifier<DownloadTaskModel>>{};
+
+  Listenable get taskListChanges => _taskListChanges;
+
+  ValueListenable<DownloadTaskModel> progressOf(DownloadTaskModel task) =>
+      _taskProgress.putIfAbsent(task.id, () => ValueNotifier(task));
+
+  void _notifyTaskList() {
+    for (final task in tasks) {
+      _taskProgress[task.id]?.value = task;
+    }
+    _taskListChanges.value++;
+    notifyListeners();
+  }
+
+  void _notifyProgress(DownloadTaskModel task) {
+    _taskProgress[task.id]?.value = task;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_nativeUpdates?.cancel());
+    for (final progress in _taskProgress.values) {
+      progress.dispose();
+    }
+    _taskListChanges.dispose();
+    super.dispose();
+  }
+
   final List<DownloadTaskModel> tasks = <DownloadTaskModel>[];
   final Map<String, Task> _taskCache = {};
+  final Map<String, DateTime> _lastNativeProgress = {};
+  final _pendingStarts = <String>{};
+  final _nativeStarts = <String, Future<bool>>{};
+  final _resumableTasks = <String>{};
   final Set<String> _retryingTasks = {};
   final Set<String> _cleanHeaderRetriedTasks = {};
   final Map<String, void Function()?> _cancelManagedDownloads = {};
   final Set<String> _cancelledManagedTasks = {};
   final Future<bool> Function(DownloadTask) _enqueue;
+  Future<void>? _taskWrite;
+  bool _taskWritePending = false;
+  Future<void>? _notificationPermission;
 
   DownloadService({
     StorageProvider? storageProvider,
     RecordService? recordService,
     Future<bool> Function(DownloadTask)? enqueue,
-  })  : _storageProvider = storageProvider ??
-            appProviderContainer.read(providers.storageProvider),
-        _recordService = recordService ??
-            appProviderContainer.read(providers.recordServiceProvider),
-        _enqueue = enqueue ?? ((task) => FileDownloader().enqueue(task));
+  }) : _storageProvider =
+           storageProvider ??
+           appProviderContainer.read(providers.storageProvider),
+       _recordService =
+           recordService ??
+           appProviderContainer.read(providers.recordServiceProvider),
+       _enqueue = enqueue ?? ((task) => FileDownloader().enqueue(task));
+
+  Future<bool> _enqueueNative(DownloadTask task) async {
+    final start = Future<bool>.sync(() => _submitNative(task));
+    _nativeStarts[task.taskId] = start;
+    try {
+      return await start;
+    } finally {
+      _nativeStarts.remove(task.taskId);
+    }
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    if (!(Platform.isAndroid || Platform.isIOS) ||
+        _storageProvider.getSetting('show_notification', defaultValue: true) !=
+            true) {
+      return;
+    }
+    await (_notificationPermission ??= () async {
+      try {
+        final permission = FileDownloader().permissions;
+        final status = await permission.status(PermissionType.notifications);
+        final firstAndroidRequest =
+            Platform.isAndroid &&
+            status == PermissionStatus.denied &&
+            _storageProvider.getSetting('notification_permission_requested') !=
+                true;
+        if (status == PermissionStatus.undetermined || firstAndroidRequest) {
+          await permission.request(PermissionType.notifications);
+          if (Platform.isAndroid) {
+            await _storageProvider.saveSetting(
+              'notification_permission_requested',
+              true,
+            );
+          }
+        }
+      } catch (e) {
+        Logger.w(
+          'Could not request download notification permission: ${e.runtimeType}',
+        );
+      }
+    }());
+  }
+
+  Future<bool> _submitNative(DownloadTask task) {
+    if ((Platform.isAndroid || Platform.isIOS) &&
+        _storageProvider.getSetting('show_notification', defaultValue: true) ==
+            true) {
+      FileDownloader().configureNotificationForTask(
+        task,
+        running: TaskNotification(
+          AppStrings.tr('downloading'),
+          '{displayName}',
+        ),
+        error: TaskNotification(
+          AppStrings.tr('download_failed'),
+          '{displayName}',
+        ),
+        progressBar: true,
+      );
+    }
+    return _enqueue(task);
+  }
 
   void _recordDownloadOutcome(
     DownloadTaskModel task,
@@ -52,9 +156,11 @@ class DownloadService with ChangeNotifier {
     String? errorMessage,
   }) {
     final elapsedMs = DateTime.now().difference(task.createdAt).inMilliseconds;
-    final originalUrl = task.requestBody?['url']?.toString().trim();
-    final resolvedSourceUrl =
-        (originalUrl != null && originalUrl.isNotEmpty) ? originalUrl : task.url;
+    final originalUrl = (task.sourceUrl ?? task.requestBody?['url']?.toString())
+        ?.trim();
+    final resolvedSourceUrl = (originalUrl != null && originalUrl.isNotEmpty)
+        ? originalUrl
+        : task.url;
     unawaited(
       _recordService
           .recordDownload(
@@ -73,21 +179,49 @@ class DownloadService with ChangeNotifier {
             videoId: task.videoId,
             durationMs: elapsedMs > 0 ? elapsedMs : null,
           )
-          .then<void>((_) {}, onError: (Object e, StackTrace _) {
-            Logger.w('Failed to record download history: $e');
-          }),
+          .then<void>(
+            (_) {},
+            onError: (Object e, StackTrace _) {
+              Logger.w('Failed to record download history: $e');
+            },
+          ),
     );
   }
 
-  Future<DownloadService> init() async {
+  Future<DownloadService> init({
+    Future<List<String>> Function()? activeTaskIds,
+  }) async {
+    if (_nativeUpdates != null) return this;
     _loadPersistedTasks();
+    final pending = tasks
+        .where((t) => t.status == DownloadStatus.pending)
+        .toSet();
     final downloader = FileDownloader();
-    downloader.updates.asyncMap(_handleNativeUpdate).listen((_) {},
-        onError: (Object error) {
-      Logger.w('Could not process download update: $error');
-    });
+    _nativeUpdates = downloader.updates
+        .asyncMap(_handleNativeUpdate)
+        .listen(
+          (_) {},
+          onError: (Object error) {
+            Logger.w('Could not process download update: $error');
+          },
+        );
     if (Platform.isAndroid || Platform.isIOS) {
       await downloader.resumeFromBackground();
+    }
+    if (pending.isNotEmpty) {
+      // A process exit can split the local pending write from native enqueue.
+      final active = (await (activeTaskIds ?? downloader.allTaskIds)()).toSet();
+      var changed = false;
+      for (final (index, task) in tasks.indexed) {
+        if (pending.contains(task) && !active.contains(task.id)) {
+          tasks[index] = task.copyWith(status: DownloadStatus.paused);
+          changed = true;
+        }
+      }
+      if (changed) {
+        _notifyTaskList();
+        await _persistTasks();
+      }
     }
     return this;
   }
@@ -110,18 +244,26 @@ class DownloadService with ChangeNotifier {
     final existing = tasks[index];
 
     if (update is TaskProgressUpdate) {
+      final now = DateTime.now();
+      final last = _lastNativeProgress[taskId];
+      if (last != null && now.difference(last).inMilliseconds < 250) return;
+      _lastNativeProgress[taskId] = now;
       final expected = update.expectedFileSize > 0
           ? update.expectedFileSize
           : existing.totalBytes;
       final downloaded = expected > 0 && update.progress >= 0
           ? (expected * update.progress).toInt()
           : existing.downloadedBytes;
-      tasks[index] =
-          existing.copyWith(downloadedBytes: downloaded, totalBytes: expected);
-      notifyListeners();
+      tasks[index] = existing.copyWith(
+        downloadedBytes: downloaded,
+        totalBytes: expected,
+      );
+      _notifyProgress(tasks[index]);
       return;
     }
     if (update is! TaskStatusUpdate) return;
+    _lastNativeProgress.remove(taskId);
+    if (update.status != TaskStatus.running) _resumableTasks.remove(taskId);
 
     var status = _convertStatus(update.status);
     var savePath = existing.savePath;
@@ -132,22 +274,56 @@ class DownloadService with ChangeNotifier {
       if (existing.status == DownloadStatus.completed) return;
       try {
         final file = File(await nativeTask.filePath());
-        total = downloaded = await file.length();
-        if (staged && total == 0) {
-          await file.delete();
-          throw StateError('The downloaded media file is empty');
+        try {
+          total = downloaded = await validateDownloadedMedia(
+            file,
+            headers: update.responseHeaders,
+            partialResponse: update.responseStatusCode == 206,
+          );
+        } catch (_) {
+          if (staged && await file.exists()) await file.delete();
+          rethrow;
         }
         // The native job writes to a private name in the destination directory.
         savePath = staged
             ? await publishMediaOutput(
-                file, p.join(file.parent.path, _targetFilename(existing)))
+                file,
+                p.join(file.parent.path, _targetFilename(existing)),
+              )
             : file.path;
       } catch (e) {
         status = DownloadStatus.failed;
-        outputError = '$e';
+        outputError = e is StateError
+            ? e.message
+            : AppStrings.tr('dl_failed_retry');
       }
     }
 
+    final code =
+        update.responseStatusCode ??
+        switch (update.exception) {
+          TaskHttpException(:final httpResponseCode)
+              when httpResponseCode > 0 =>
+            httpResponseCode,
+          _ => null,
+        };
+    if (status == DownloadStatus.failed) {
+      final desc = outputError ?? update.exception?.description ?? '';
+      var reason = desc.isNotEmpty
+          ? desc
+          : (code != null
+                ? 'HTTP $code'
+                : AppStrings.tr('network_error_or_timeout'));
+      if (desc.trim().startsWith('{')) {
+        try {
+          final parsed = jsonDecode(desc);
+          if (parsed is Map && parsed['msg'] != null) {
+            reason = parsed['msg'].toString();
+          }
+        } catch (_) {}
+      }
+      outputError = reason;
+    }
     final currentIndex = tasks.indexWhere((task) => task.id == taskId);
     if (currentIndex == -1) return;
     final updated = tasks[currentIndex].copyWith(
@@ -159,18 +335,25 @@ class DownloadService with ChangeNotifier {
       errorMessage: outputError,
     );
     tasks[currentIndex] = updated;
+    if (status == DownloadStatus.downloading &&
+        nativeTask is DownloadTask &&
+        nativeTask.allowPause) {
+      unawaited(_checkResumeSupport(nativeTask));
+    }
+    _taskProgress[taskId]?.value = updated;
     if (update.status == TaskStatus.failed &&
-        update.responseStatusCode == 403 &&
+        code == 403 &&
         existing.requestBody == null &&
         nativeTask is DownloadTask &&
         _cleanHeaderRetriedTasks.add(taskId)) {
       Logger.w('Download got HTTP 403 ($taskId), retrying with clean headers');
-      final retry = nativeTask
-          .copyWith(headers: const {'User-Agent': 'TubeSavely/1.2.0'});
+      final retry = nativeTask.copyWith(
+        headers: const {'User-Agent': 'TubeSavely/${Constants.APP_VERSION}'},
+      );
       if (await _enqueueRetry(updated, retry)) return;
       if (!tasks.any((task) => identical(task, updated))) return;
     } else {
-      notifyListeners();
+      _notifyTaskList();
       await _persistTasks();
     }
 
@@ -181,25 +364,12 @@ class DownloadService with ChangeNotifier {
       _cleanHeaderRetriedTasks.remove(taskId);
       _recordDownloadOutcome(updated, RecordStatus.canceled);
     } else if (status == DownloadStatus.failed) {
-      final desc = outputError ?? update.exception?.description ?? '';
-      final code = update.responseStatusCode;
-      Logger.e(
-          'Download failed ($taskId): code=$code, desc=$desc, url=${existing.url}');
-      var reason = desc.isNotEmpty
-          ? desc
-          : (code != null
-              ? 'HTTP $code'
-              : AppStrings.tr('network_error_or_timeout'));
-      if (desc.trim().startsWith('{')) {
-        try {
-          final parsed = jsonDecode(desc);
-          if (parsed is Map && parsed['msg'] != null) {
-            reason = parsed['msg'].toString();
-          }
-        } catch (_) {}
-      }
-      _recordDownloadOutcome(updated, RecordStatus.failed,
-          errorMessage: reason);
+      final reason = updated.errorMessage ?? AppStrings.tr('dl_failed_retry');
+      _recordDownloadOutcome(
+        updated,
+        RecordStatus.failed,
+        errorMessage: reason,
+      );
       Utils.showSnackbar(
         AppStrings.tr('download_failed'),
         '${existing.title}: $reason',
@@ -242,15 +412,27 @@ class DownloadService with ChangeNotifier {
               return t;
             }),
           );
-        notifyListeners();
+        _notifyTaskList();
       }
     } catch (_) {}
   }
 
-  Future<void> _persistTasks() async {
-    try {
-      await _storageProvider.saveDownloadTasks(tasks.toList());
-    } catch (_) {}
+  Future<void> _persistTasks() {
+    _taskWritePending = true;
+    return _taskWrite ??= Future<void>.microtask(() async {
+      try {
+        while (_taskWritePending) {
+          _taskWritePending = false;
+          try {
+            await _storageProvider.saveDownloadTasks(tasks.toList());
+          } catch (e) {
+            Logger.w('Could not persist download tasks: ${e.runtimeType}');
+          }
+        }
+      } finally {
+        _taskWrite = null;
+      }
+    });
   }
 
   DownloadStatus _convertStatus(TaskStatus status) {
@@ -283,28 +465,9 @@ class DownloadService with ChangeNotifier {
     required String format,
     String? savePath,
   }) async {
+    var selectingMedia = false;
     try {
       final String taskId = DateTime.now().microsecondsSinceEpoch.toString();
-      String downloadUrl = '';
-      if (video.qualities.isNotEmpty) {
-        final selectedQuality = video.qualities.firstWhere(
-          (q) => q.label == quality,
-          orElse: () => video.qualities.first,
-        );
-        downloadUrl = selectedQuality.url;
-      } else if (video.formats.isNotEmpty) {
-        final selectedFormat = video.formats.firstWhere(
-          (f) => f.label == format,
-          orElse: () => video.formats.first,
-        );
-        downloadUrl = selectedFormat.url;
-      }
-
-      if (downloadUrl.isEmpty) {
-        downloadUrl = video.url;
-      }
-
-      // 移除非法字符，保留中文、英文和常规符号
       String cleanTitle = video.title
           .replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]+'), '_')
           .replaceAll(RegExp(r'\s+'), ' ')
@@ -314,6 +477,7 @@ class DownloadService with ChangeNotifier {
       }
       final storage = _storageProvider;
       final token = await storage.getUserToken();
+      selectingMedia = true;
       final mediaRequest = MediaDownloadRequest.forVideo(
         video,
         token,
@@ -321,6 +485,10 @@ class DownloadService with ChangeNotifier {
         format: format,
         includeAudio: storage.getMergeAudio(),
       );
+      selectingMedia = false;
+      if (mediaRequest.body == null && !mediaRequest.isDirectHls) {
+        await _requestNotificationPermission();
+      }
       final safeQuality = quality.replaceAll(
         RegExp(r'[\\/:*?"<>|\r\n\t]+'),
         '_',
@@ -360,12 +528,13 @@ class DownloadService with ChangeNotifier {
       final DownloadTaskModel taskModel = DownloadTaskModel(
         id: taskId,
         videoId: video.id ?? '',
+        sourceUrl: video.url,
         title: video.title,
-        url: downloadUrl,
+        url: mediaRequest.body == null ? mediaRequest.url : video.url,
         thumbnail: video.thumbnail,
         platform: video.platform,
         quality: quality,
-        format: mediaRequest.isDirectHls ? 'mp4' : format,
+        format: mediaRequest.outputExtension,
         savePath: fullFilePath,
         requestUrl: mediaRequest.url,
         requestBody: mediaRequest.body,
@@ -374,9 +543,11 @@ class DownloadService with ChangeNotifier {
         createdAt: DateTime.now(),
       );
 
+      _pendingStarts.add(taskId);
       tasks.add(taskModel);
-      notifyListeners();
+      _notifyTaskList();
       await _persistTasks();
+      if (!_pendingStarts.remove(taskId)) return null;
 
       if (mediaRequest.body != null || mediaRequest.isDirectHls) {
         unawaited(_startManagedDownload(taskModel, mediaRequest, fullFilePath));
@@ -393,14 +564,15 @@ class DownloadService with ChangeNotifier {
         updates: Updates.statusAndProgress,
         requiresWiFi: storage.getWifiOnly(),
         retries: 3,
-        allowPause: false,
+        allowPause: true,
+        displayName: fileName,
         metaData: taskId,
       );
 
       _taskCache[taskId] = bgTask;
       var enqueued = false;
       try {
-        enqueued = await _enqueue(bgTask);
+        enqueued = await _enqueueNative(bgTask);
       } catch (e) {
         Logger.e('Could not enqueue download $taskId: $e');
       }
@@ -408,9 +580,12 @@ class DownloadService with ChangeNotifier {
         Logger.e('FileDownloader().enqueue returned false for $taskId');
         final idx = tasks.indexWhere((t) => t.id == taskId);
         if (idx != -1) {
-          final failedTask = tasks[idx].copyWith(status: DownloadStatus.failed);
+          final failedTask = tasks[idx].copyWith(
+            status: DownloadStatus.failed,
+            errorMessage: 'Enqueue failed',
+          );
           tasks[idx] = failedTask;
-          notifyListeners();
+          _notifyTaskList();
           await _persistTasks();
           _recordDownloadOutcome(
             failedTask,
@@ -422,17 +597,40 @@ class DownloadService with ChangeNotifier {
       }
       return taskModel;
     } catch (e) {
+      if (selectingMedia && e is StateError) rethrow;
       Logger.e('enqueueNewTask error: $e');
       return null;
     }
   }
 
-  Future<bool> pauseTask(String taskId) async {
-    final task = _taskCache[taskId];
-    if (task != null) {
-      return await FileDownloader().pause(task as DownloadTask);
+  bool canPause(DownloadTaskModel task) =>
+      task.status == DownloadStatus.downloading &&
+      _resumableTasks.contains(task.id);
+
+  Future<void> _checkResumeSupport(DownloadTask native) async {
+    try {
+      final supported = await FileDownloader()
+          .taskCanResume(native)
+          .timeout(const Duration(seconds: 45), onTimeout: () => false);
+      if (supported &&
+          tasks.any(
+            (task) =>
+                task.id == native.taskId &&
+                task.status == DownloadStatus.downloading,
+          )) {
+        _resumableTasks.add(native.taskId);
+        _notifyTaskList();
+      }
+    } catch (e) {
+      Logger.w('Could not check download resume support: ${e.runtimeType}');
     }
-    return false;
+  }
+
+  Future<bool> pauseTask(String taskId) async {
+    final task = tasks.where((task) => task.id == taskId).firstOrNull;
+    if (task == null || !canPause(task)) return false;
+    final native = _taskCache[taskId];
+    return native is DownloadTask && await FileDownloader().pause(native);
   }
 
   Future<bool> resumeTask(String taskId) async {
@@ -448,12 +646,21 @@ class DownloadService with ChangeNotifier {
     }
     final downloader = FileDownloader();
     final nativeTask = _taskCache[taskId] ?? await downloader.taskForId(taskId);
-    return nativeTask is DownloadTask &&
-        await downloader
-            .resume(nativeTask.copyWith(filename: _stagedFilename(taskId)));
+    if (nativeTask is DownloadTask &&
+        await downloader.resume(
+          nativeTask.copyWith(requiresWiFi: _storageProvider.getWifiOnly()),
+        )) {
+      return true;
+    }
+    return retryTask(taskId);
   }
 
   Future<bool> cancelTask(String taskId) async {
+    if (_pendingStarts.remove(taskId)) {
+      _updateTask(taskId, status: DownloadStatus.canceled);
+      await _persistTasks();
+      return true;
+    }
     if (_cancelManagedDownloads.containsKey(taskId)) {
       final cancel = _cancelManagedDownloads[taskId];
       if (cancel == null ||
@@ -470,6 +677,14 @@ class DownloadService with ChangeNotifier {
       _updateTask(taskId, status: DownloadStatus.canceled);
       return true;
     }
+    final start = _nativeStarts[taskId];
+    if (start != null) {
+      try {
+        if (!await start) return false;
+      } catch (_) {
+        return false;
+      }
+    }
     return await FileDownloader().cancelTaskWithId(taskId);
   }
 
@@ -479,6 +694,7 @@ class DownloadService with ChangeNotifier {
     String? savePath,
     int? totalBytes,
     int? downloadedBytes,
+    String? errorMessage,
   }) {
     final index = tasks.indexWhere((task) => task.id == taskId);
     if (index == -1) return;
@@ -487,11 +703,17 @@ class DownloadService with ChangeNotifier {
       savePath: savePath,
       totalBytes: totalBytes,
       downloadedBytes: downloadedBytes,
+      errorMessage: errorMessage,
       completedAt: status == DownloadStatus.completed
           ? DateTime.now()
           : tasks[index].completedAt,
     );
-    notifyListeners();
+    if (status == null) {
+      _notifyProgress(tasks[index]);
+    } else {
+      _taskProgress[taskId]?.value = tasks[index];
+      _notifyTaskList();
+    }
   }
 
   Future<void> _startManagedDownload(
@@ -541,8 +763,9 @@ class DownloadService with ChangeNotifier {
           interrupted,
         );
       }
-      final received = await temporaryFile.length();
-      if (received == 0) throw StateError('The downloaded media file is empty');
+      final received = client == null
+          ? await validateDownloadedMedia(temporaryFile)
+          : await temporaryFile.length();
       if (interrupted()) throw StateError('Download interrupted');
       _cancelManagedDownloads[taskId] = null;
       final publishedPath = await publishMediaOutput(temporaryFile, targetPath);
@@ -555,22 +778,22 @@ class DownloadService with ChangeNotifier {
       );
       await _persistTasks();
       final completedTask = tasks.cast<DownloadTaskModel?>().firstWhere(
-            (t) => t?.id == taskId,
-            orElse: () => taskModel.copyWith(
-              status: DownloadStatus.completed,
-              totalBytes: received,
-              downloadedBytes: received,
-              savePath: publishedPath,
-            ),
-          );
+        (t) => t?.id == taskId,
+        orElse: () => taskModel.copyWith(
+          status: DownloadStatus.completed,
+          totalBytes: received,
+          downloadedBytes: received,
+          savePath: publishedPath,
+        ),
+      );
       if (completedTask != null) {
         _recordDownloadOutcome(completedTask, RecordStatus.success);
       }
     } catch (e) {
       final currentTask = tasks.cast<DownloadTaskModel?>().firstWhere(
-            (t) => t?.id == taskId,
-            orElse: () => taskModel,
-          );
+        (t) => t?.id == taskId,
+        orElse: () => taskModel,
+      );
       if (_cancelledManagedTasks.contains(taskId)) {
         _updateTask(taskId, status: DownloadStatus.canceled);
         if (currentTask != null) {
@@ -581,7 +804,11 @@ class DownloadService with ChangeNotifier {
             ? AppStrings.tr('settings_wifi_only')
             : (e is StateError ? e.message : '$e');
         Logger.e('Download failed ($taskId): $reason');
-        _updateTask(taskId, status: DownloadStatus.failed);
+        _updateTask(
+          taskId,
+          status: DownloadStatus.failed,
+          errorMessage: reason,
+        );
         if (currentTask != null) {
           _recordDownloadOutcome(
             currentTask,
@@ -619,64 +846,45 @@ class DownloadService with ChangeNotifier {
     final request = http.Request('POST', Uri.parse(mediaRequest.url))
       ..headers.addAll(mediaRequest.headers)
       ..body = jsonEncode(mediaRequest.body);
-    final response =
-        await client.send(request).timeout(const Duration(seconds: 180));
+    final response = await client
+        .send(request)
+        .timeout(const Duration(seconds: 180));
     if (interrupted()) throw StateError('Download interrupted');
-    final contentType = response.headers['content-type'] ?? '';
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
     if (response.statusCode >= 400 ||
         contentType.contains('json') ||
         contentType.contains('text/')) {
-      var message = response.statusCode >= 400
-          ? 'HTTP ${response.statusCode}'
-          : AppStrings.tr('dl_failed_retry');
-      try {
-        final decoded = jsonDecode(
-          await response.stream.bytesToString().timeout(
-                const Duration(seconds: 60),
-              ),
-        );
-        if (decoded is Map && decoded['msg'] != null) {
-          message = decoded['msg'].toString();
-        }
-      } catch (_) {}
-      throw StateError(message);
+      throw StateError(
+        await readMediaError(
+          response,
+          response.statusCode >= 400
+              ? 'HTTP ${response.statusCode}'
+              : AppStrings.tr('dl_html_content_error'),
+        ),
+      );
     }
 
-    var total =
-        int.tryParse(response.headers['x-estimated-content-length'] ?? '') ?? 0;
-    if (total <= 0) total = response.contentLength ?? 0;
+    var total = response.contentLength ?? 0;
+    if (total <= 0)
+      total =
+          int.tryParse(response.headers['x-estimated-content-length'] ?? '') ??
+          0;
     if (total <= 0) total = mediaRequest.estimatedBytes;
     if (total > 0) _updateTask(taskId, totalBytes: total);
 
-    final sink = output.openWrite();
-    var received = 0;
     var lastNotify = DateTime.now();
-    try {
-      await for (final chunk in response.stream.timeout(
-        const Duration(seconds: 60),
-      )) {
-        if (interrupted()) throw StateError('Download interrupted');
-        sink.add(chunk);
-        received += chunk.length;
+    await writeMediaResponse(
+      response,
+      output,
+      interrupted: interrupted,
+      onProgress: (received) {
         final now = DateTime.now();
         if (now.difference(lastNotify).inMilliseconds >= 250) {
           lastNotify = now;
-          _updateTask(
-            taskId,
-            downloadedBytes: received,
-            totalBytes: total > received ? total : received,
-          );
+          _updateTask(taskId, downloadedBytes: received, totalBytes: total);
         }
-      }
-      await sink.flush();
-    } finally {
-      await sink.close();
-    }
-    if (response.headers['content-encoding'] == null &&
-        response.contentLength != null &&
-        received != response.contentLength) {
-      throw StateError('The downloaded media file is incomplete');
-    }
+      },
+    );
   }
 
   Future<void> _downloadHls(
@@ -759,7 +967,8 @@ class DownloadService with ChangeNotifier {
     if (index == -1) return false;
     final task = tasks[index];
     if (task.status == DownloadStatus.pending ||
-        task.status == DownloadStatus.downloading) return false;
+        task.status == DownloadStatus.downloading)
+      return false;
     final cached = _taskCache[taskId];
     if (!_usesManagedDownload(task) && cached is DownloadTask) {
       return _enqueueRetry(task, cached);
@@ -779,14 +988,15 @@ class DownloadService with ChangeNotifier {
       }
     }
     final storage = _storageProvider;
-    final isPostRelay = task.requestBody != null &&
+    final isPostRelay =
+        task.requestBody != null &&
         task.requestUrl != null &&
         task.requestUrl!.isNotEmpty;
     final token = isPostRelay ? await storage.getUserToken() : null;
     final targetUrl = (task.requestUrl != null && task.requestUrl!.isNotEmpty)
         ? task.requestUrl!
         : task.url;
-    final source = Uri.tryParse(task.url);
+    final source = Uri.tryParse(task.sourceUrl ?? task.url);
     final headers = isPostRelay
         ? <String, String>{
             'Content-Type': 'application/json',
@@ -819,10 +1029,11 @@ class DownloadService with ChangeNotifier {
       );
       final index = tasks.indexWhere((t) => t.id == task.id);
       if (index == -1 || !identical(tasks[index], task)) return false;
+      _pendingStarts.add(taskId);
       tasks[index] = pending;
-      notifyListeners();
+      _notifyTaskList();
       await _persistTasks();
-      if (!tasks.any((t) => identical(t, pending))) return false;
+      if (!_pendingStarts.remove(taskId)) return false;
       unawaited(_startManagedDownload(pending, mediaRequest, filePath));
       return true;
     }
@@ -855,15 +1066,17 @@ class DownloadService with ChangeNotifier {
     );
     final staged = download.copyWith(
       filename: _stagedFilename(download.taskId),
+      requiresWiFi: _storageProvider.getWifiOnly(),
     );
     _taskCache[previous.id] = staged;
+    _pendingStarts.add(previous.id);
     tasks[index] = pending;
-    notifyListeners();
+    _notifyTaskList();
     await _persistTasks();
 
     try {
-      if (!tasks.any((task) => identical(task, pending))) return false;
-      if (await _enqueue(staged)) return true;
+      if (!_pendingStarts.remove(previous.id)) return false;
+      if (await _enqueueNative(staged)) return true;
     } catch (e) {
       Logger.e('Could not enqueue retry for ${previous.id}: $e');
     }
@@ -871,17 +1084,27 @@ class DownloadService with ChangeNotifier {
     final pendingIndex = tasks.indexWhere((task) => identical(task, pending));
     if (pendingIndex != -1) {
       tasks[pendingIndex] = previous;
-      notifyListeners();
+      _notifyTaskList();
       await _persistTasks();
     }
     return false;
   }
 
   Future<bool> deleteTask(String taskId) async {
-    await cancelTask(taskId);
+    final task = tasks.where((task) => task.id == taskId).firstOrNull;
+    if (task == null) return false;
+    if (task.status == DownloadStatus.pending ||
+        task.status == DownloadStatus.downloading) {
+      if (!await cancelTask(taskId)) return false;
+    } else if (task.status == DownloadStatus.paused) {
+      await cancelTask(taskId);
+    }
     tasks.removeWhere((task) => task.id == taskId);
-    notifyListeners();
+    _taskProgress.remove(taskId)?.dispose();
+    _notifyTaskList();
     _taskCache.remove(taskId);
+    _resumableTasks.remove(taskId);
+    _lastNativeProgress.remove(taskId);
     await _persistTasks();
     return true;
   }

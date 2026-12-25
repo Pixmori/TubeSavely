@@ -189,6 +189,11 @@ class VideoDetailController with ChangeNotifier {
 
   void setFormat(String format) {
     selectedFormat = format;
+    final current = video;
+    if (current != null && !MediaDownloadRequest.qualitiesFor(current, format)
+        .any((q) => q.label == selectedQuality)) {
+      selectedQuality = _storageProvider.resolvePreferredQuality(current, format: format);
+    }
     _notify();
   }
 
@@ -284,12 +289,10 @@ class VideoDetailController with ChangeNotifier {
       final parsedOk = await ensureParsed();
       if (!parsedOk) return;
 
-      final customPath = _storageProvider.getDownloadPath().trim();
       final task = await _downloadRepository.addDownloadTask(
         video!,
         quality: selectedQuality,
         format: selectedFormat,
-        savePath: customPath.isNotEmpty ? customPath : null,
       );
 
       if (task != null) {
@@ -310,7 +313,7 @@ class VideoDetailController with ChangeNotifier {
       Logger.e('下载视频时出错: $e');
       Utils.showSnackbar(
         AppStrings.tr('error'),
-        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        e is StateError ? e.message : AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
         isError: true,
       );
     } finally {
@@ -378,13 +381,13 @@ class VideoDetailController with ChangeNotifier {
         } else if (availableQualities.contains('480p')) {
           previewQuality = '480p';
         }
-        final mediaRequest = MediaDownloadRequest.forVideo(
-          video!,
-          token,
-          quality: previewQuality,
-          format: 'mp4',
-          includeAudio: true,
-        );
+        MediaDownloadRequest mediaRequest;
+        try {
+          mediaRequest = MediaDownloadRequest.forVideo(video!, token,
+              quality: previewQuality, format: 'mp4');
+        } on StateError {
+          mediaRequest = MediaDownloadRequest.forVideo(video!, token);
+        }
         if (mediaRequest.body != null) {
           usesRelay = true;
           playerStatus = PlayerStatus.loading;

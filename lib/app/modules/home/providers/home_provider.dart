@@ -182,18 +182,25 @@ class HomeNotifier extends Notifier<HomeState> {
 
         if (_storageProvider.getAutoDownload() &&
             (video.formats.isNotEmpty || video.qualities.isNotEmpty)) {
-          final customPath = _storageProvider.getDownloadPath().trim();
-          await _downloadRepository.addDownloadTask(
-            video,
-            quality: nextQuality,
-            format: nextFormat,
-            savePath: customPath.isNotEmpty ? customPath : null,
-          );
-          await _videoRepository.addToDownloadHistory(video);
-          Utils.showSnackbar(
-            AppStrings.tr('success'),
-            AppStrings.tr('home_parsed_auto_queued'),
-          );
+          try {
+            final task = await _downloadRepository.addDownloadTask(
+              video,
+              quality: nextQuality,
+              format: nextFormat,
+            );
+            if (task == null) {
+              Utils.showSnackbar(AppStrings.tr('error'),
+                  AppStrings.tr('home_create_task_failed'), isError: true);
+            } else {
+              await _videoRepository.addToDownloadHistory(video);
+              Utils.showSnackbar(
+                AppStrings.tr('success'),
+                AppStrings.tr('home_parsed_auto_queued'),
+              );
+            }
+          } on StateError catch (error) {
+            Utils.showSnackbar(AppStrings.tr('error'), error.message, isError: true);
+          }
         } else {
           Utils.showSnackbar(
             AppStrings.tr('success'),
@@ -237,12 +244,10 @@ class HomeNotifier extends Notifier<HomeState> {
     try {
       state = state.copyWith(isLoading: true);
 
-      final customPath = _storageProvider.getDownloadPath().trim();
       final task = await _downloadRepository.addDownloadTask(
         video,
         quality: state.selectedQuality,
         format: state.selectedFormat,
-        savePath: customPath.isNotEmpty ? customPath : null,
       );
 
       if (task != null) {
@@ -265,7 +270,7 @@ class HomeNotifier extends Notifier<HomeState> {
       Logger.e('下载视频时出错: $e');
       Utils.showSnackbar(
         AppStrings.tr('error'),
-        AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
+        e is StateError ? e.message : AppStrings.tr('home_download_error_detail', params: {'error': '$e'}),
         isError: true,
       );
       return false;

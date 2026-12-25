@@ -14,6 +14,7 @@ class DownloadTaskModel {
   final String videoId;
   final String title;
   final String url;
+  final String? sourceUrl;
   final String? thumbnail;
   final String? platform;
   final String? quality;
@@ -34,6 +35,7 @@ class DownloadTaskModel {
     required this.videoId,
     required this.title,
     required this.url,
+    this.sourceUrl,
     this.thumbnail,
     this.platform,
     this.quality,
@@ -56,6 +58,7 @@ class DownloadTaskModel {
       videoId: json['video_id'],
       title: json['title'],
       url: json['url'],
+      sourceUrl: json['source_url'],
       thumbnail: json['thumbnail'],
       platform: json['platform'],
       quality: json['quality'],
@@ -88,6 +91,7 @@ class DownloadTaskModel {
       'video_id': videoId,
       'title': title,
       'url': url,
+      if (sourceUrl != null) 'source_url': sourceUrl,
       'thumbnail': thumbnail,
       'platform': platform,
       'quality': quality,
@@ -130,6 +134,7 @@ class DownloadTaskModel {
       videoId: videoId ?? this.videoId,
       title: title ?? this.title,
       url: url ?? this.url,
+      sourceUrl: sourceUrl,
       thumbnail: thumbnail ?? this.thumbnail,
       platform: platform ?? this.platform,
       quality: quality ?? this.quality,
@@ -140,7 +145,11 @@ class DownloadTaskModel {
       totalBytes: totalBytes ?? this.totalBytes,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       status: status ?? this.status,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage:
+          errorMessage ??
+          (status == null || status == DownloadStatus.failed
+              ? this.errorMessage
+              : null),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       completedAt: completedAt ?? this.completedAt,
@@ -148,12 +157,13 @@ class DownloadTaskModel {
   }
 
   double get progress {
-    if (totalBytes == 0) return 0;
-    return downloadedBytes / totalBytes;
+    if (status == DownloadStatus.completed) return 1;
+    if (totalBytes <= 0) return 0;
+    return (downloadedBytes / totalBytes).clamp(0.0, 0.99);
   }
 
   String get progressText {
-    if (totalBytes == 0) return '0%';
+    if (totalBytes <= 0 && status != DownloadStatus.completed) return '';
     return '${(progress * 100).toStringAsFixed(1)}%';
   }
 

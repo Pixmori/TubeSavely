@@ -242,25 +242,28 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
   // ==================== 任务控制操作 ====================
 
+  bool canPause(DownloadTaskModel task) => _downloadService.canPause(task);
+
   Future<void> togglePauseResume(DownloadTaskModel task) async {
-    if (task.status == DownloadStatus.downloading ||
-        task.status == DownloadStatus.pending) {
-      await _downloadRepository.pauseDownloadTask(task.id);
-    } else if (task.status == DownloadStatus.paused) {
-      await _downloadRepository.resumeDownloadTask(task.id);
+    final paused = task.status == DownloadStatus.paused;
+    final ok = paused ? await _downloadRepository.resumeDownloadTask(task.id)
+        : canPause(task) && await _downloadRepository.pauseDownloadTask(task.id);
+    if (!ok) {
+      Utils.showSnackbar(AppStrings.tr('error'),
+          AppStrings.tr(paused ? 'tasks_resume_fail' : 'tasks_pause_fail'), isError: true);
     }
   }
 
   Future<void> pauseAll() async {
-    for (final task in _downloadService.tasks) {
-      if (task.status == DownloadStatus.downloading ||
-          task.status == DownloadStatus.pending) {
-        await _downloadRepository.pauseDownloadTask(task.id);
-      }
+    final active = _downloadService.tasks.where(canPause).toList();
+    var paused = 0;
+    for (final task in active) {
+      if (await _downloadRepository.pauseDownloadTask(task.id)) paused++;
     }
+    if (active.isEmpty) return;
     Utils.showSnackbar(
       AppStrings.tr('tips'),
-      AppStrings.tr('ws_all_paused_msg'),
+      '${AppStrings.tr('tasks_paused_ok')} ($paused) / ${AppStrings.tr('tasks_pause_fail')} (${active.length - paused})',
     );
   }
 

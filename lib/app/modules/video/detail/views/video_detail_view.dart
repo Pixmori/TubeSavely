@@ -404,20 +404,12 @@ class _VideoDetailViewState extends State<VideoDetailView> {
   // ==================== 3. 清晰度与格式选择 ====================
   Widget _buildOptionsCard(BuildContext context) {
     final video = controller.video!;
-    final qualityLabels = video.qualities.isNotEmpty
-        ? video.qualities.map((q) => q.label).toSet().toList()
+    final qualities = MediaDownloadRequest.qualitiesFor(video, controller.selectedFormat);
+    final qualityLabels = qualities.isNotEmpty
+        ? qualities.map((q) => q.label).toSet().toList()
         : const ['1080P', '720P', '480P'];
-    final isYouTube = (video.platform ?? '').toLowerCase() == 'youtube' ||
-        video.url.toLowerCase().contains('youtube.com/') ||
-        video.url.toLowerCase().contains('youtu.be/');
-    final formatLabels = video.formats.isNotEmpty
-        ? video.formats
-            .map((f) => isYouTube && (f.vcodec ?? '').toLowerCase() == 'none'
-                ? 'MP3'
-                : f.label)
-            .toSet()
-            .toList()
-        : const ['MP4', 'MKV', 'MP3'];
+    final formatLabels = MediaDownloadRequest.availableFormats(video)
+        .map((format) => format.toUpperCase()).toList();
 
     return SizedBox(
       width: double.infinity,
@@ -479,7 +471,7 @@ class _VideoDetailViewState extends State<VideoDetailView> {
             spacing: 8,
             runSpacing: 8,
             children: formatLabels.map((label) {
-              final selected = controller.selectedFormat == label;
+              final selected = controller.selectedFormat.toLowerCase() == label.toLowerCase();
               return _buildOptionChip(
                 context: context,
                 label: label,

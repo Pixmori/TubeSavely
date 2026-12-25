@@ -19,6 +19,7 @@ import '../../../services/media_download_request.dart';
 import '../../../services/media_output.dart';
 import '../../../services/record_service.dart';
 import '../../../services/video_thumbnail_service.dart';
+import '../../../utils/constants.dart';
 import '../../../utils/logger.dart';
 import '../../../utils/system_proxy.dart';
 import '../../../utils/utils.dart';
@@ -38,6 +39,9 @@ class DesktopDownloadItem {
   int totalBytes;
   int downloadedBytes;
   bool isExactTotal;
+  bool _removed = false;
+  bool _publishing = false;
+  VoidCallback? _abort;
 
   DesktopDownloadItem({
     required this.video,
@@ -86,7 +90,7 @@ class DesktopDownloadItem {
   }
 
   List<String> get availableQualities {
-    final labels = video.qualities
+    final labels = MediaDownloadRequest.qualitiesFor(video, selectedFormat)
         .map((q) => q.label.trim())
         .where((l) => l.isNotEmpty)
         .toSet()
@@ -94,121 +98,12 @@ class DesktopDownloadItem {
     return labels.isNotEmpty ? labels : const ['Original'];
   }
 
-  bool get _isYouTube {
-    final lowerUrl = video.url.toLowerCase();
-    return (video.platform ?? '').toLowerCase() == 'youtube' ||
-        lowerUrl.contains('youtube.com/') ||
-        lowerUrl.contains('youtu.be/');
-  }
+  List<String> get availableFormats => MediaDownloadRequest.availableFormats(video)
+      .map((format) => format.toUpperCase()).toList();
 
-  List<String> get availableFormats {
-    final labels = video.formats
-        .map((f) {
-          // YouTube audio tracks are delivered as MP3 by the server.
-          if (_isYouTube && (f.vcodec ?? '').toLowerCase() == 'none') {
-            return 'MP3';
-          }
-          return f.label.trim().toUpperCase();
-        })
-        .where((l) => l.isNotEmpty)
-        .toSet()
-        .toList();
-    return labels.isNotEmpty ? labels : const ['MP4'];
-  }
-
-  static String _normalizeQualityLabel(String quality) {
-    final normalized = quality.trim().toLowerCase();
-    if (normalized == '8k') return '4320p';
-    if (normalized == '4k') return '2160p';
-    if (normalized == '2k') return '1440p';
-    return normalized;
-  }
-
-  static int _formatEstimatedBytes(VideoFormat format, int? duration) {
-    if (format.fileSize != null && format.fileSize! > 0) {
-      return format.fileSize!;
-    }
-    if ((format.tbr ?? 0) > 0 && (duration ?? 0) > 0) {
-      return (duration! * format.tbr! * 1000 / 8).round();
-    }
-    return 0;
-  }
-
-  VideoFormat? get matchedFormat {
-    if (video.formats.isEmpty) return null;
-    final normFormat = selectedFormat.toLowerCase();
-    if (const {'mp3', 'm4a', 'opus', 'aac', 'ogg'}.contains(normFormat)) {
-      return MediaDownloadRequest.bestAudioFormat(video);
-    }
-    var candidates = video.formats
-        .where((f) =>
-            f.url.isNotEmpty &&
-            f.label.toLowerCase() == normFormat &&
-            (f.vcodec ?? '').toLowerCase() != 'none')
-        .toList();
-    if (candidates.isEmpty) {
-      candidates = video.formats
-          .where((f) => f.url.isNotEmpty && f.label.toLowerCase() == normFormat)
-          .toList();
-    }
-    if (candidates.isEmpty) {
-      candidates = video.formats
-          .where((f) => f.url.isNotEmpty && (f.vcodec ?? '').toLowerCase() != 'none')
-          .toList();
-    }
-    if (candidates.isEmpty) {
-      candidates = video.formats.where((f) => f.url.isNotEmpty).toList();
-    }
-    if (candidates.isEmpty) return null;
-    final normQuality = _normalizeQualityLabel(selectedQuality);
-    final exactMatches = <VideoFormat>[];
-    for (final c in candidates) {
-      final h = c.height ?? 0;
-      final w = c.width ?? 0;
-      final size = w > 0 && h > w ? w : h;
-      if (size > 0 && normQuality == '${size}p') {
-        exactMatches.add(c);
-      }
-    }
-    if (exactMatches.isNotEmpty) {
-      exactMatches.sort((a, b) =>
-          _formatEstimatedBytes(b, video.duration)
-              .compareTo(_formatEstimatedBytes(a, video.duration)));
-      return exactMatches.first;
-    }
-    return candidates.first;
-  }
-
-  /// 计算当前所选分辨率/格式的预估字节数（用于卡片展示并随下拉切换实时更新）
-  int estimatedBytes({bool includeAudio = true}) {
-    final matched = matchedFormat;
-    final isYouTubeAudio =
-        _isYouTube && (matched?.vcodec ?? '').toLowerCase() == 'none';
-    if (isYouTubeAudio && (video.duration ?? 0) > 0) {
-      return video.duration! * 192 * 1000 ~/ 8;
-    }
-    if (matched != null) {
-      var bytes = _formatEstimatedBytes(matched, video.duration);
-      final isVideoOnly = (matched.vcodec ?? '').toLowerCase() != 'none' &&
-          (matched.acodec ?? '').toLowerCase() == 'none';
-      if (bytes > 0 && includeAudio && isVideoOnly) {
-        final audio = MediaDownloadRequest.bestAudioFormat(video);
-        if (audio != null) {
-          bytes += _formatEstimatedBytes(audio, video.duration);
-        }
-      }
-      if (bytes > 0) return bytes;
-    }
-    if ((video.duration ?? 0) > 0 && video.qualities.isNotEmpty) {
-      final normQuality = _normalizeQualityLabel(selectedQuality);
-      for (final q in video.qualities) {
-        if (_normalizeQualityLabel(q.label) == normQuality && q.bitrate > 0) {
-          return (video.duration! * q.bitrate / 8).round();
-        }
-      }
-    }
-    return 0;
-  }
+  int estimatedBytes({bool includeAudio = true}) =>
+      MediaDownloadRequest.estimateBytes(video,
+          quality: selectedQuality, format: selectedFormat, includeAudio: includeAudio);
 
   /// 当前应展示的文件大小字节数（下载中或已完成优先采用真实/响应头总大小）
   int displayBytes({bool includeAudio = true}) {
@@ -367,7 +262,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         });
         unawaited(_extractThumbnailIfNeeded(addedItem));
         if (autoStart) {
-          unawaited(_startDownload(addedItem));
+          _queueDownload(addedItem);
         }
       }
       return true;
@@ -438,8 +333,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
   Future<void> _downloadViaHttp(
       String downloadUrl, String targetPath, DesktopDownloadItem item,
       {MediaDownloadRequest? mediaRequest}) async {
+    if (item._removed) return;
     final client = http.Client();
-    IOSink? sink;
+    item._abort = client.close;
     try {
       final resolvedUrl =
           downloadUrl.isNotEmpty ? downloadUrl : (mediaRequest?.url ?? '');
@@ -456,40 +352,25 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           .send(request)
           .timeout(Duration(seconds: mediaRequest?.method == 'POST' ? 180 : 45));
 
+      if (item._removed) return;
       if (response.statusCode == 403 && (mediaRequest?.method ?? 'GET') == 'GET') {
         try {
-          await response.stream.drain<void>();
+          await response.stream.listen((_) {}).cancel();
         } catch (_) {}
+        if (item._removed) return;
         final cleanRequest = http.Request('GET', Uri.parse(resolvedUrl));
-        cleanRequest.headers['User-Agent'] = 'TubeSavely/1.2.0';
+        cleanRequest.headers['User-Agent'] = 'TubeSavely/${Constants.APP_VERSION}';
         response = await client
             .send(cleanRequest)
             .timeout(const Duration(seconds: 45));
       }
 
-      if (response.statusCode >= 400) {
-        var message = 'HTTP ${response.statusCode}';
-        try {
-          final body = jsonDecode(await response.stream.bytesToString());
-          if (body is Map)
-            message = (body['msg'] ?? body['detail'] ?? message).toString();
-        } catch (_) {}
-        throw StateError(message);
-      }
-
-      final contentType = response.headers['content-type'] ?? '';
-      if (contentType.contains('json')) {
-        String message = AppStrings.tr('dl_failed_retry');
-        try {
-          final body = jsonDecode(await response.stream.bytesToString());
-          if (body is Map) {
-            message = (body['msg'] ?? body['detail'] ?? message).toString();
-          }
-        } catch (_) {}
-        throw StateError(message);
-      }
-      if (contentType.contains('text/')) {
-        throw StateError(AppStrings.tr('dl_html_content_error'));
+      if (item._removed) return;
+      final contentType = response.headers['content-type']?.toLowerCase() ?? '';
+      if (response.statusCode >= 400 || contentType.contains('json') || contentType.startsWith('text/')) {
+        throw StateError(await readMediaError(response, response.statusCode >= 400
+            ? 'HTTP ${response.statusCode}'
+            : AppStrings.tr('dl_html_content_error')));
       }
 
       final exactContentLength = response.contentLength ?? 0;
@@ -510,17 +391,10 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           item.totalBytes = total;
         });
       }
-      int received = 0;
       int lastReceived = 0;
-      final file = File(targetPath);
-      sink = file.openWrite();
       DateTime lastUpdate = DateTime.now();
-
-      await for (final chunk in response.stream.timeout(
-        const Duration(seconds: 60),
-      )) {
-        sink.add(chunk);
-        received += chunk.length;
+      await writeMediaResponse(response, File(targetPath),
+          interrupted: () => item._removed, onProgress: (received) {
         final now = DateTime.now();
         final elapsedMs = now.difference(lastUpdate).inMilliseconds;
         if (elapsedMs >= 400) {
@@ -544,22 +418,29 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             });
           }
         }
-      }
-
-      await sink.flush();
-      await sink.close();
-      sink = null;
-      if (received == 0) throw StateError('The downloaded media file is empty');
-      if (response.headers['content-encoding'] == null &&
-          response.contentLength != null &&
-          received != response.contentLength) {
-        throw StateError('The downloaded media file is incomplete');
-      }
+      });
     } finally {
-      try {
-        await sink?.close();
-      } catch (_) {}
+      item._abort = null;
       client.close();
+    }
+  }
+
+  Future<bool> _runFFmpeg(DesktopDownloadItem item, List<String> args) async {
+    if (item._removed) return false;
+    final done = Completer<void>();
+    final session = await FFmpegKit.executeWithArgumentsAsync(args, (_) => done.complete());
+    final id = session.getSessionId();
+    if (id != null && !done.isCompleted) {
+      item._abort = () => unawaited(FFmpegKit.cancel(id).catchError((Object error) {
+        Logger.w('Could not cancel FFmpeg session $id: $error');
+      }));
+      if (item._removed) item._abort?.call();
+    }
+    try {
+      await done.future;
+      return !item._removed && ReturnCode.isSuccess(await session.getReturnCode());
+    } finally {
+      item._abort = null;
     }
   }
 
@@ -587,6 +468,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     try {
       final saveDir = await _storage.resolveDownloadsDir();
       final token = await _storage.getUserToken();
+      if (item._removed) return;
       final mediaRequest = MediaDownloadRequest.forVideo(
         item.video,
         token,
@@ -598,6 +480,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       final outputName = '${p.basenameWithoutExtension(fileName)}.$safeExt';
       final targetPath = p.join(saveDir, outputName);
       workDir = await Directory(saveDir).createTemp('.download-');
+      if (item._removed) return;
       final temporaryPath = p.join(workDir.path, outputName);
       String downloadUrl = mediaRequest.url;
       if ((downloadUrl.isEmpty || downloadUrl.contains('youtube.com/watch')) &&
@@ -612,7 +495,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       }
 
       if (mediaRequest.method == 'GET' &&
-          downloadUrl.toLowerCase().contains('.m3u8')) {
+          MediaDownloadRequest.isHlsUrl(downloadUrl)) {
         await SystemProxy.refresh();
         final proxyArgs = <String>[
           if (SystemProxy.httpProxyUrl != null) ...[
@@ -627,6 +510,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           final copyArgs = <String>[
             '-y',
             ...proxyArgs,
+            '-rw_timeout', '15000000',
+            if (mediaRequest.headers['User-Agent'] case final agent?) ...['-user_agent', agent],
+            if (mediaRequest.headers['Referer'] case final referer?) ...['-referer', referer],
             '-i',
             downloadUrl,
             '-c',
@@ -634,9 +520,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             if (safeExt == 'mp4') ...['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart'],
             temporaryPath,
           ];
-          final session = await FFmpegKit.executeWithArguments(copyArgs);
-          final rc = await session.getReturnCode();
-          hlsSuccess = ReturnCode.isSuccess(rc) &&
+          hlsSuccess = await _runFFmpeg(item, copyArgs) &&
               await File(temporaryPath).exists() &&
               await File(temporaryPath).length() > 0;
         }
@@ -647,6 +531,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
           final transcodeArgs = <String>[
             '-y',
             ...proxyArgs,
+            '-rw_timeout', '15000000',
+            if (mediaRequest.headers['User-Agent'] case final agent?) ...['-user_agent', agent],
+            if (mediaRequest.headers['Referer'] case final referer?) ...['-referer', referer],
             '-i',
             downloadUrl,
             '-c:v',
@@ -658,9 +545,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             if (safeExt == 'mp4') ...['-movflags', '+faststart'],
             temporaryPath,
           ];
-          final session = await FFmpegKit.executeWithArguments(transcodeArgs);
-          final rc = await session.getReturnCode();
-          hlsSuccess = ReturnCode.isSuccess(rc) &&
+          hlsSuccess = await _runFFmpeg(item, transcodeArgs) &&
               await File(temporaryPath).exists() &&
               await File(temporaryPath).length() > 0;
         }
@@ -671,16 +556,21 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
       } else {
         await _downloadViaHttp(downloadUrl, temporaryPath, item,
             mediaRequest: mediaRequest);
+        if (item._removed) return;
         if (_storage.getAutoRecode() &&
             const {'mp4', 'mkv', 'mov'}.contains(safeExt)) {
-          didRecode = true;
-          await _autoRecodeIfNeeded(temporaryPath, safeExt, item);
+          didRecode = await _autoRecodeIfNeeded(temporaryPath, safeExt, item);
         }
       }
 
+      if (item._removed) return;
       final temporaryFile = File(temporaryPath);
       final finalBytes = await temporaryFile.length();
+      if (item._removed) return;
+      // Once the final rename starts, deleting a row cannot undo publication.
+      if (mounted) setState(() => item._publishing = true);
       final localPath = await publishMediaOutput(temporaryFile, targetPath);
+      item._publishing = false;
       if (mounted) {
         setState(() {
           item.isDownloading = false;
@@ -715,16 +605,18 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
             }),
       );
     } catch (e) {
+      if (item._removed) return;
+      item._publishing = false;
       Logger.e('Error downloading video: $e');
       stopwatch.stop();
       if (mounted) {
         setState(() {
           item.isDownloading = false;
           item.isFailed = true;
-          item.statusText = AppStrings.tr('status_failed');
+          item.statusText = e is StateError ? e.message : AppStrings.tr('dl_failed_retry');
         });
       }
-      final msg = e is StateError ? e.message.toString() : AppStrings.tr('dl_failed_retry');
+      final msg = e is StateError ? e.message : AppStrings.tr('dl_failed_retry');
       unawaited(
         _recordService
             .recordDownload(
@@ -753,10 +645,10 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     }
   }
 
-  Future<void> _autoRecodeIfNeeded(
+  Future<bool> _autoRecodeIfNeeded(
       String targetPath, String ext, DesktopDownloadItem item) async {
     final file = File(targetPath);
-    if (!await file.exists()) return;
+    if (!await file.exists()) return false;
     if (mounted) {
       setState(() {
         item.isDownloading = true;
@@ -765,7 +657,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
     }
     final tmpPath = '${targetPath}_recode.$ext';
     try {
-      final session = await FFmpegKit.executeWithArguments([
+      final success = await _runFFmpeg(item, [
         '-y',
         '-i',
         targetPath,
@@ -777,12 +669,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         'aac',
         tmpPath,
       ]);
-      final rc = await session.getReturnCode();
       final tmpFile = File(tmpPath);
-      if (ReturnCode.isSuccess(rc) &&
+      if (success &&
           await tmpFile.exists() &&
           await tmpFile.length() > 0) {
         await tmpFile.rename(targetPath);
+        return true;
       } else if (await tmpFile.exists()) {
         await tmpFile.delete();
       }
@@ -808,13 +700,36 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
         });
       }
     }
+    return false;
+  }
+
+  final _downloadQueue = <DesktopDownloadItem>[];
+  int _activeDownloads = 0;
+
+  void _queueDownload(DesktopDownloadItem item) {
+    if (item.isDownloading || _downloadQueue.contains(item)) return;
+    setState(() {
+      _downloadQueue.add(item);
+      item.statusText = AppStrings.tr('status_pending');
+    });
+    _drainDownloads();
+  }
+
+  void _drainDownloads() {
+    while (mounted && _activeDownloads < 3 && _downloadQueue.isNotEmpty) {
+      final item = _downloadQueue.removeAt(0);
+      if (!_items.contains(item)) continue;
+      _activeDownloads++;
+      unawaited(_startDownload(item).whenComplete(() {
+        _activeDownloads--;
+        _drainDownloads();
+      }));
+    }
   }
 
   void _downloadAll() {
     for (final item in _items) {
-      if (!item.isDownloading && item.progress < 1.0) {
-        _startDownload(item);
-      }
+      if (item.progress < 1.0) _queueDownload(item);
     }
   }
 
@@ -1325,6 +1240,10 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                         onChanged: (val) {
                           setState(() {
                             item.selectedFormat = val;
+                            if (!item.availableQualities.contains(item.selectedQuality)) {
+                              item.selectedQuality = _storage.resolvePreferredQuality(
+                                  item.video, format: val, fallback: 'Original');
+                            }
                             item.totalBytes = 0;
                             item.downloadedBytes = 0;
                             item.isExactTotal = false;
@@ -1343,7 +1262,8 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                           const SizedBox(width: 10),
                           Flexible(
                             child: Text(
-                              sizeText.isNotEmpty ? sizeText : item.statusText,
+                              item.isFailed || _downloadQueue.contains(item) ? item.statusText :
+                                  (sizeText.isNotEmpty ? sizeText : item.statusText),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1478,7 +1398,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                                 ? Colors.red.shade600
                                 : primaryColor),
                       ),
-                onPressed: () => _startDownload(item),
+                onPressed: _downloadQueue.contains(item) || item.isDownloading
+                    ? null
+                    : () => _queueDownload(item),
               ),
               IconButton(
                 iconSize: 24,
@@ -1498,10 +1420,14 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView>
                   Icons.delete_outline,
                   color: theme.colorScheme.onSurface.withOpacity(0.65),
                 ),
-                onPressed: () {
+                onPressed: item._publishing ? null : () {
+                  if (item._publishing) return;
                   setState(() {
+                    item._removed = true;
+                    _downloadQueue.remove(item);
                     _items.remove(item);
                   });
+                  item._abort?.call();
                 },
               ),
               const SizedBox(width: 8),

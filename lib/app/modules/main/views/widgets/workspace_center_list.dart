@@ -180,7 +180,7 @@ class WorkspaceCenterList extends ConsumerWidget {
           const Spacer(),
 
           // 批量控制按钮群 (Motrix 风格)
-          if (state.downloadingCount > 0)
+          if (state.tasks.any(notifier.canPause))
             TextButton.icon(
               onPressed: notifier.pauseAll,
               icon: const Icon(Icons.pause_circle_outline_rounded, size: 15),
@@ -194,7 +194,8 @@ class WorkspaceCenterList extends ConsumerWidget {
               ),
             ),
           TextButton.icon(
-            onPressed: notifier.resumeAll,
+            onPressed: state.tasks.any((task) => task.status == DownloadStatus.paused)
+                ? notifier.resumeAll : null,
             icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
             label: Text(
               AppStrings.tr('ws_resume_all'),
@@ -430,7 +431,7 @@ class WorkspaceCenterList extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!isCompleted)
+                if (isPaused || notifier.canPause(task))
                   IconButton(
                     icon: Icon(
                       isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
@@ -440,7 +441,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                     onPressed: () => notifier.togglePauseResume(task),
                     visualDensity: VisualDensity.compact,
                   )
-                else ...[
+                else if (isCompleted) ...[
                   IconButton(
                     tooltip: AppStrings.tr('ws_play_open_tooltip'),
                     icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: AppColors.primary),
@@ -652,7 +653,7 @@ class WorkspaceCenterList extends ConsumerWidget {
                                   child: Icon(Icons.play_arrow_rounded, size: 16, color: AppColors.primary),
                                 ),
                               )
-                            else
+                            else if (task.status == DownloadStatus.paused || notifier.canPause(task))
                               InkWell(
                                 onTap: () => notifier.togglePauseResume(task),
                                 child: Padding(

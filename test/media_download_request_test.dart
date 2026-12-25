@@ -1,8 +1,136 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
+import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/services/media_download_request.dart';
+import 'package:tubesavely/app/services/video_parser_service.dart';
 
 void main() {
+  test('default resolution belongs to the chosen container', () {
+    final video = VideoModel.fromJson({
+      'url': 'https://example.test/watch',
+      'formats': [
+        {
+          'ext': 'mp4',
+          'width': 1280,
+          'height': 720,
+          'url': 'https://example.test/a.mp4',
+        },
+        {
+          'ext': 'webm',
+          'width': 1920,
+          'height': 1080,
+          'url': 'https://example.test/a.webm',
+        },
+      ],
+    });
+    final storage = StorageProvider();
+    for (final source in [
+      video,
+      video.copyWith(formats: []),
+      video.copyWith(qualities: []),
+    ]) {
+      final format = storage.resolvePreferredFormat(source);
+      final quality = storage.resolvePreferredQuality(source);
+      expect(quality, '720p');
+      expect(storage.resolvePreferredQuality(source, format: 'WEBM'), '1080p');
+      expect(
+        MediaDownloadRequest.forVideo(
+          source,
+          null,
+          quality: quality,
+          format: format,
+        ).url,
+        endsWith('/a.mp4'),
+      );
+    }
+  });
+
+  test('automatic preview can fall back to a pure audio stream', () async {
+    for (final ext in ['mp3', 'm4a']) {
+      final url = 'https://example.test/track.$ext';
+      final video = (await VideoParserService().parseVideo(url))!;
+      expect(MediaDownloadRequest.forVideo(video, null).url, url);
+      expect(
+        () => MediaDownloadRequest.forVideo(video, null, format: 'mp4'),
+        throwsStateError,
+      );
+    }
+  });
+
+  test('unavailable video and audio selections do not silently change', () {
+    final video = VideoModel(title: 'Mixed', url: 'https://example.test/watch', formats: [
+      VideoFormat(label: 'mp4', mimeType: 'video/mp4', url: 'https://example.test/360.mp4',
+          height: 360, width: 640),
+      VideoFormat(label: 'webm', mimeType: 'video/webm', url: 'https://example.test/1080.webm',
+          height: 1080, width: 1920),
+      VideoFormat(label: 'opus', mimeType: 'audio/opus', url: 'https://example.test/audio.opus',
+          vcodec: 'none', acodec: 'opus'),
+    ]);
+    for (final format in ['mp4', 'mp3', 'm4a']) {
+      expect(() => MediaDownloadRequest.forVideo(video, null, format: format, quality: '1080p'),
+          throwsStateError);
+    }
+  });
+
+  test('YouTube audio without a relay identifier keeps its real container', () {
+    final video = VideoModel(title: 'Audio', url: 'https://youtube.com/watch?v=fixture',
+        formats: [VideoFormat(label: 'm4a', mimeType: 'audio/mp4', url: 'https://example.test/audio.m4a',
+            vcodec: 'none', acodec: 'aac')]);
+    expect(MediaDownloadRequest.availableFormats(video), ['m4a']);
+    expect(() => MediaDownloadRequest.forVideo(video, null, format: 'mp3'), throwsStateError);
+    expect(MediaDownloadRequest.forVideo(video, null, format: 'm4a').outputExtension, 'm4a');
+  });
+
+  test('a qualities-only response uses the chosen resolution', () {
+    final video = VideoModel(
+      title: 'Video',
+      url: 'https://example.test/watch',
+      qualities: [
+        for (final height in [360, 1080])
+          VideoQuality(
+            label: '${height}P',
+            height: height,
+            width: 1920,
+            bitrate: 1000,
+            url: 'https://example.test/$height.mp4',
+          ),
+      ],
+    );
+    expect(
+      MediaDownloadRequest.forVideo(video, null, quality: '1080p').url,
+      endsWith('/1080.mp4'),
+    );
+  });
+
+  test('audio selection prefers the requested container', () {
+    final video = VideoModel(
+      title: 'Audio',
+      url: 'https://example.test/watch',
+      formats: [
+        VideoFormat(
+          label: 'm4a',
+          mimeType: 'audio/mp4',
+          url: 'https://example.test/a.m4a',
+          vcodec: 'none',
+          acodec: 'aac',
+          tbr: 128,
+        ),
+        VideoFormat(
+          label: 'opus',
+          mimeType: 'audio/opus',
+          url: 'https://example.test/a.opus',
+          vcodec: 'none',
+          acodec: 'opus',
+          tbr: 160,
+        ),
+      ],
+    );
+    expect(
+      MediaDownloadRequest.forVideo(video, null, format: 'M4A').outputExtension,
+      'm4a',
+    );
+  });
+
   test(
       'Parsed formats use direct CDN GET request even when authenticated',
       () {

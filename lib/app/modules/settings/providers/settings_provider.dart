@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:background_downloader/background_downloader.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/i18n/app_strings.dart';
@@ -83,10 +86,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
     final initialState = SettingsState(
       isDarkMode: isDark,
       currentLanguage: lang,
-      downloadPath: _storageProvider.getSetting(
-        'download_path',
-        defaultValue: Constants.DEFAULT_DOWNLOAD_PATH,
-      ),
+      downloadPath: _storageProvider.getDownloadPath().isEmpty
+          ? ''
+          : p.join(_storageProvider.getDownloadPath(), 'downloads'),
       wifiOnly: _storageProvider.getSetting(
         'wifi_only',
         defaultValue: Constants.DEFAULT_WIFI_ONLY,
@@ -129,17 +131,15 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   Future<void> selectDownloadPath() async {
     try {
-      final directory = await getApplicationDocumentsDirectory();
-      final selectedDirectory = '${directory.path}/downloads';
-
-      final dir = Directory(selectedDirectory);
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-
+      final selectedDirectory = await FilePicker.getDirectoryPath();
+      if (!ref.mounted || selectedDirectory == null) return;
+      final root = p.basename(selectedDirectory).toLowerCase() == 'tubesavely'
+          ? selectedDirectory
+          : p.join(selectedDirectory, 'TubeSavely');
+      final downloads = await Directory(p.join(root, 'downloads')).create(recursive: true);
+      await _storageProvider.setDownloadPath(root);
       if (!ref.mounted) return;
-      state = state.copyWith(downloadPath: selectedDirectory);
-      await _storageProvider.saveSetting('download_path', selectedDirectory);
+      state = state.copyWith(downloadPath: downloads.path);
       if (ref.mounted) {
         Utils.showSnackbar(
           AppStrings.tr('success'),
@@ -171,6 +171,15 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<void> setShowNotification(bool value) async {
     state = state.copyWith(showNotification: value);
     await _storageProvider.saveSetting('show_notification', value);
+    if (!value || !(Platform.isAndroid || Platform.isIOS)) return;
+    try {
+      final permissions = FileDownloader().permissions;
+      if (await permissions.status(PermissionType.notifications) != PermissionStatus.granted) {
+        await permissions.request(PermissionType.notifications);
+      }
+    } catch (e) {
+      Logger.w('Could not request download notification permission: ${e.runtimeType}');
+    }
   }
 
   Future<void> setDefaultVideoQuality(int quality) async {
@@ -187,14 +196,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
     final lifecycle = ref;
     if (!lifecycle.mounted) return;
     try {
-      final tempDir = await getTemporaryDirectory();
-      final cacheDir = await getApplicationCacheDirectory();
-
-      final tempSize = await _calculateDirSize(tempDir);
-      final cacheSize = await _calculateDirSize(cacheDir);
-
+      var totalSize = 0;
+      for (final directory in await _cacheDirectories()) {
+        if (await directory.exists()) totalSize += await _calculateDirSize(directory);
+      }
       if (!lifecycle.mounted) return;
-      final totalSize = tempSize + cacheSize;
       state = state.copyWith(cacheSize: Utils.formatFileSize(totalSize));
     } catch (e) {
       Logger.e('计算缓存大小时出错: $e');
@@ -207,8 +213,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<int> _calculateDirSize(Directory dir) async {
     int size = 0;
     try {
-      final entities = dir.listSync(recursive: true);
-      for (final entity in entities) {
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
         if (entity is File) {
           size += await entity.length();
         }
@@ -221,11 +226,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   Future<void> clearCache() async {
     try {
-      final tempDir = await getTemporaryDirectory();
-      final cacheDir = await getApplicationCacheDirectory();
-
-      await _deleteDirectoryContents(tempDir);
-      await _deleteDirectoryContents(cacheDir);
+      for (final directory in await _cacheDirectories()) {
+        if (!await directory.exists()) continue;
+        await for (final entity in directory.list(followLinks: false)) {
+          await entity.delete(recursive: entity is Directory);
+        }
+      }
 
       await calculateCacheSize();
       if (ref.mounted) {
@@ -246,20 +252,13 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
   }
 
-  Future<void> _deleteDirectoryContents(Directory directory) async {
-    try {
-      final entities = directory.listSync();
-      for (final entity in entities) {
-        if (entity is Directory) {
-          await _deleteDirectoryContents(entity);
-          await entity.delete();
-        } else if (entity is File) {
-          await entity.delete();
-        }
-      }
-    } catch (e) {
-      Logger.e('删除目录内容时出错: $e');
-    }
+  Future<List<Directory>> _cacheDirectories() async {
+    final tempDir = await getTemporaryDirectory();
+    // Only remove named app caches. The parent can contain paused downloads.
+    return [
+      Directory(p.join(tempDir.path, 'tubesavely_thumbs')),
+      Directory(p.join(tempDir.path, 'libCachedImageData')),
+    ];
   }
 
   void showAboutApp() {

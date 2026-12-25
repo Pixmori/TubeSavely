@@ -186,37 +186,63 @@ class TasksNotifier extends Notifier<TasksUiState> {
   }
 
   Future<void> deleteSelected() async {
-    if (state.selectedItems.isEmpty) return;
-
+    if (state.selectedItems.isEmpty || state.isLoading) return;
+    final selected = state.selectedItems;
+    final deleted = <String>{};
+    state = state.copyWith(isLoading: true);
     try {
-      final toDelete = state.selectedItems.toList();
-      state = state.copyWith(selectedItems: const {});
-      for (final taskId in toDelete) {
-        await _downloadRepository.deleteDownloadTask(taskId);
+      for (final id in selected) {
+        if (await _downloadRepository.deleteDownloadTask(id)) deleted.add(id);
       }
+    } finally {
+      state = state.copyWith(
+        isLoading: false,
+        selectedItems: state.selectedItems.difference(deleted),
+      );
+    }
+    final failed = selected.length - deleted.length;
+    if (failed == 0) {
       Utils.showSnackbar(AppStrings.tr('success'), AppStrings.tr('tasks_selected_deleted'));
-    } catch (e) {
-      Logger.e('删除任务时出错: $e');
-      Utils.showSnackbar(AppStrings.tr('error'), AppStrings.tr('tasks_delete_error', params: {'error': '$e'}), isError: true);
+    } else {
+      Utils.showSnackbar(
+        AppStrings.tr('error'),
+        '${AppStrings.tr('tasks_deleted_ok')} (${deleted.length}) / ${AppStrings.tr('tasks_delete_fail')} ($failed)',
+        isError: true,
+      );
     }
   }
 
+  bool canPause(DownloadTaskModel task) => _downloadService.canPause(task);
+
   Future<void> pauseAll() async {
-    final active = downloadTasks.where((t) =>
-        t.status == DownloadStatus.downloading ||
-        t.status == DownloadStatus.pending);
-    for (final t in active) {
-      await _downloadRepository.pauseDownloadTask(t.id);
-    }
+    final active = _downloadService.tasks.where(canPause).toList();
+    await _applyToTasks(active, _downloadRepository.pauseDownloadTask,
+        'tasks_paused_ok', 'tasks_pause_fail');
   }
 
   Future<void> resumeAll() async {
-    final paused = downloadTasks.where((t) =>
-        t.status == DownloadStatus.paused || t.status == DownloadStatus.failed)
-        .toList();
-    for (final t in paused) {
-      await _downloadRepository.resumeDownloadTask(t.id);
+    final paused = _downloadService.tasks
+        .where((task) => task.status == DownloadStatus.paused).toList();
+    await _applyToTasks(paused, _downloadRepository.resumeDownloadTask,
+        'tasks_resumed_ok', 'tasks_resume_fail');
+  }
+
+  Future<void> _applyToTasks(
+    List<DownloadTaskModel> tasks,
+    Future<bool> Function(String) operation,
+    String successLabel,
+    String failureLabel,
+  ) async {
+    var succeeded = 0;
+    for (final task in tasks) {
+      if (await operation(task.id)) succeeded++;
     }
+    if (tasks.isEmpty) return;
+    final failed = tasks.length - succeeded;
+    Utils.showSnackbar(
+      AppStrings.tr(failed == 0 ? 'success' : 'tips'),
+      '${AppStrings.tr(successLabel)} ($succeeded) / ${AppStrings.tr(failureLabel)} ($failed)',
+    );
   }
 
   Future<void> openTaskFile(DownloadTaskModel task) async {

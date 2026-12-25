@@ -28,8 +28,8 @@ class Constants {
   static const int API_TIMEOUT = 15000; // 15秒
   static const int API_RETRY_COUNT = 2;
 
-  static const String APP_VERSION = '1.3.0';
-  static const String APP_BUILD_NUMBER = '11';
+  static const String APP_VERSION = '1.3.1';
+  static const String APP_BUILD_NUMBER = '12';
 
   // 存储键
   static const String STORAGE_THEME_KEY = 'theme_mode';
