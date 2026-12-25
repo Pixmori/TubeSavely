@@ -11,6 +11,7 @@ English | [简体中文](./README.zh-CN.md)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.2-02569B?logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
+[![Download on APKPure](https://img.shields.io/badge/Android-Download%20on%20APKPure-3DDC84?logo=android&logoColor=white)](https://apkpure.com/p/com.xhx.tubesavely)
 
 </div>
 
@@ -65,6 +66,8 @@ Strictly adheres to each platform's terms of use. No personal data is stored or 
 ![](screenshots/macos/WX20240625-183128%402x.png)
 
 ### Mobile (Android / iOS)
+
+📱 **Android**: [Download TubeSavely on APKPure](https://apkpure.com/p/com.xhx.tubesavely)
 
 <p align="center">
   <img src="screenshots/mobile/home.png" width="18%" alt="Home" />

@@ -12,6 +12,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-brightgreen)](https://github.com/Pixmori/TubeSavely)
 [![License](https://img.shields.io/github/license/Pixmori/TubeSavely)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Pixmori/TubeSavely?style=social)](https://github.com/Pixmori/TubeSavely)
+[![APKPure 下载](https://img.shields.io/badge/Android-APKPure%20%E4%B8%8B%E8%BD%BD-3DDC84?logo=android&logoColor=white)](https://apkpure.com/p/com.xhx.tubesavely)
 
 </div>
 
