@@ -53,10 +53,10 @@ packages:
     dependency: "direct main"
     description:
       name: background_downloader
-      sha256: "23bbc7630b4c65a89b6d122d44b89a580317249396378edb5dc340b721494f90"
+      sha256: "1e34af925059cc2a3135c57bd1d894f661ccf2084dac10cb353138f8ea09aa10"
       url: "https://pub.dev"
     source: hosted
-    version: "9.7.1"
+    version: "9.8.1"
   boolean_selector:
     dependency: transitive
     description:
@@ -333,18 +333,18 @@ packages:
     dependency: "direct main"
     description:
       name: ffmpeg_kit_flutter_new
-      sha256: e2d0a1b08f2fa266d8259dea619e901272f619eeab40b6e9839b868308b4898d
+      sha256: "868032a7950d8e8349a67c2da6db13963a24eac1a3707f6950e03be082836f31"
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0"
-  ffmpeg_kit_flutter_platform_interface:
+    version: "6.0.2"
+  ffmpeg_kit_flutter_new_platform_interface:
     dependency: transitive
     description:
-      name: ffmpeg_kit_flutter_platform_interface
-      sha256: addf046ae44e190ad0101b2fde2ad909a3cd08a2a109f6106d2f7048b7abedee
+      name: ffmpeg_kit_flutter_new_platform_interface
+      sha256: "06eb218e3f377c6f2f1d172b7126fcf3782831503874c57cc742e699f591732a"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.1"
+    version: "1.1.0"
   file:
     dependency: transitive
     description:
