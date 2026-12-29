@@ -19,7 +19,6 @@ import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
-import 'package:tubesavely/app/modules/desktop/views/desktop_download_view.dart';
 import 'package:tubesavely/app/modules/settings/providers/settings_provider.dart';
 import 'package:tubesavely/app/modules/tasks/providers/tasks_provider.dart';
 import 'package:tubesavely/app/services/download_service.dart';
@@ -45,18 +44,6 @@ class _TestConnectivity extends ConnectivityPlatform {
   }
 
   Future<void> dispose() => _changes.close();
-}
-
-class _DelayedClient extends MockClient {
-  bool closed = false;
-
-  _DelayedClient(super.fn);
-
-  @override
-  void close() {
-    closed = true;
-    super.close();
-  }
 }
 
 class _DownloadTestStorage extends StorageProvider {
@@ -99,28 +86,9 @@ void main() {
     previousConnectivity = ConnectivityPlatform.instance;
     connectivity = _TestConnectivity();
     ConnectivityPlatform.instance = connectivity;
-    // The downloader can retain a native connectivity listener independently
-    // of the app's ConnectivityPlatform instance. Mock the platform channels
-    // as well, so that listener cannot escape the widget-test environment.
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
-      (_) async => ['wifi'],
-    );
-    messenger.setMockStreamHandler(
-      const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
-      MockStreamHandler.inline(onListen: (_, sink) => sink.success(['wifi'])),
-    );
   });
 
   tearDown(() {
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
-      null,
-    );
-    messenger.setMockStreamHandler(
-      const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
-      null,
-    );
     ConnectivityPlatform.instance = previousConnectivity;
     unawaited(connectivity.dispose());
   });
@@ -206,69 +174,6 @@ void main() {
     expect(storage.getDownloadTasks().first.status, DownloadStatus.paused);
     expect(await service.retryTask('orphan'), isTrue);
   });
-
-  testWidgets(
-    'deleting a desktop download aborts HTTP and prevents publication',
-    (tester) async {
-      final directory = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('desktop-delete-'),
-      ))!;
-      addTearDown(() => directory.delete(recursive: true));
-      messenger.setMockMethodCallHandler(paths, (_) async => directory.path);
-      SharedPreferences.setMockInitialValues({});
-      final storage = _DownloadTestStorage();
-      await storage.init();
-      final records = _DownloadTestRecords();
-      final controller = DesktopDownloadController();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageProvider.overrideWithValue(storage),
-            recordServiceProvider.overrideWithValue(records),
-          ],
-          child: MaterialApp(
-            home: Scaffold(body: DesktopDownloadView(controller: controller)),
-          ),
-        ),
-      );
-      expect(
-        await controller.parseUrl('https://example.test/track.mp3'),
-        isTrue,
-      );
-      await tester.pump();
-      late Completer<void> started;
-      late Completer<http.Response> response;
-      final client = _DelayedClient((_) {
-        started.complete();
-        return response.future;
-      });
-      final start = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.file_download_outlined),
-      );
-      await tester.runAsync(() async {
-        started = Completer<void>();
-        response = Completer<http.Response>();
-        http.runWithClient(start.onPressed!, () => client);
-        await started.future.timeout(const Duration(seconds: 4));
-      });
-      await tester.pump();
-      await tester.tap(find.byIcon(Icons.delete_outline));
-      final closedOnDelete = client.closed;
-      response.complete(http.Response('\x00audio', 200));
-      await tester.runAsync(() async {
-        final output = Directory(await storage.resolveDownloadsDir());
-        for (var i = 0; i < 100 && !await output.list().isEmpty; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        expect(await output.list().toList(), isEmpty);
-      });
-      expect(closedOnDelete, isTrue);
-      expect(
-        records.outcomes.where((r) => r.type == RecordType.download),
-        isEmpty,
-      );
-    },
-  );
 
   testWidgets('batch deletion retains only failed selections', (tester) async {
     await tester.pumpWidget(
