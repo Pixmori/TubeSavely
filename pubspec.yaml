@@ -50,7 +50,7 @@ dependencies:
   path: ^1.8.3
 
   # UI 相关
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   flutter_screenutil: ^5.9.0
   shimmer: ^4.0.0
   cached_network_image: ^4.1.2
@@ -66,7 +66,7 @@ dependencies:
   media_kit: ^1.1.10
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.1
-  ffmpeg_kit_flutter_new: ^6.0.0
+  ffmpeg_kit_flutter_new: ^6.0.2
   # image_gallery_saver: 1.7.1
   file_picker: ^13.6.3
   open_file: ^4.0.0
@@ -93,6 +93,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_launcher_icons: ^0.14.3
+  connectivity_plus_platform_interface: ^2.1.0
   mockito: ^5.9.1
   build_runner: ^2.17.2
 
