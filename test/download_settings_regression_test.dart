@@ -99,9 +99,28 @@ void main() {
     previousConnectivity = ConnectivityPlatform.instance;
     connectivity = _TestConnectivity();
     ConnectivityPlatform.instance = connectivity;
+    // The downloader can retain a native connectivity listener independently
+    // of the app's ConnectivityPlatform instance. Mock the platform channels
+    // as well, so that listener cannot escape the widget-test environment.
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+      (_) async => ['wifi'],
+    );
+    messenger.setMockStreamHandler(
+      const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
+      MockStreamHandler.inline(onListen: (_, sink) => sink.success(['wifi'])),
+    );
   });
 
   tearDown(() {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+      null,
+    );
+    messenger.setMockStreamHandler(
+      const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
+      null,
+    );
     ConnectivityPlatform.instance = previousConnectivity;
     unawaited(connectivity.dispose());
   });
