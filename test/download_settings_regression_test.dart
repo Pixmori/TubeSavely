@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,26 @@ import 'package:tubesavely/app/services/download_service.dart';
 import 'package:tubesavely/app/services/media_output.dart';
 import 'package:tubesavely/app/services/record_service.dart';
 import 'package:tubesavely/app/utils/constants.dart';
+
+// Use a fresh platform per test instead of the singleton EventChannel stream.
+// The native downloader may listen to connectivity before any relay starts.
+class _TestConnectivity extends ConnectivityPlatform {
+  final _changes = StreamController<List<ConnectivityResult>>.broadcast();
+  List<ConnectivityResult> current = [ConnectivityResult.wifi];
+
+  @override
+  Future<List<ConnectivityResult>> checkConnectivity() async => current;
+
+  @override
+  Stream<List<ConnectivityResult>> get onConnectivityChanged => _changes.stream;
+
+  void changeTo(ConnectivityResult result) {
+    current = [result];
+    _changes.add(current);
+  }
+
+  Future<void> dispose() => _changes.close();
+}
 
 class _DelayedClient extends MockClient {
   bool closed = false;
@@ -71,6 +92,19 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = binding.defaultBinaryMessenger;
   const paths = MethodChannel('plugins.flutter.io/path_provider');
+  late ConnectivityPlatform previousConnectivity;
+  late _TestConnectivity connectivity;
+
+  setUp(() {
+    previousConnectivity = ConnectivityPlatform.instance;
+    connectivity = _TestConnectivity();
+    ConnectivityPlatform.instance = connectivity;
+  });
+
+  tearDown(() {
+    ConnectivityPlatform.instance = previousConnectivity;
+    unawaited(connectivity.dispose());
+  });
 
   test('an invalid task does not hide the remaining downloads', () async {
     final valid = DownloadTaskModel(
@@ -489,23 +523,9 @@ void main() {
               ? directory.path
               : null,
         );
-        const connectivity = MethodChannel(
-          'dev.fluttercommunity.plus/connectivity',
-        );
-        const connectivityEvents = EventChannel(
-          'dev.fluttercommunity.plus/connectivity_status',
-        );
-        messenger.setMockMethodCallHandler(
-          connectivity,
-          (_) async => [scenario.dropWifi ? 'wifi' : 'mobile'],
-        );
-        final events = Completer<MockStreamHandlerEventSink>();
-        messenger.setMockStreamHandler(
-          connectivityEvents,
-          MockStreamHandler.inline(
-            onListen: (_, sink) => events.complete(sink),
-          ),
-        );
+        connectivity.current = [
+          scenario.dropWifi ? ConnectivityResult.wifi : ConnectivityResult.mobile,
+        ];
 
         SharedPreferences.setMockInitialValues({});
         final storage = _DownloadTestStorage();
@@ -544,7 +564,7 @@ void main() {
             expect(request.method, 'POST');
             requests++;
             if (scenario.dropWifi) {
-              (await events.future).success(['mobile']);
+              connectivity.changeTo(ConnectivityResult.mobile);
               await Future<void>.delayed(const Duration(milliseconds: 20));
             }
             return http.Response(
