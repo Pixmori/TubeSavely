@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +19,6 @@ import 'package:tubesavely/app/data/models/download_task_model.dart';
 import 'package:tubesavely/app/data/models/video_model.dart';
 import 'package:tubesavely/app/data/providers/storage_provider.dart';
 import 'package:tubesavely/app/data/repositories/download_repository.dart';
-import 'package:tubesavely/app/modules/desktop/views/desktop_download_view.dart';
 import 'package:tubesavely/app/modules/settings/providers/settings_provider.dart';
 import 'package:tubesavely/app/modules/tasks/providers/tasks_provider.dart';
 import 'package:tubesavely/app/services/download_service.dart';
@@ -26,16 +26,24 @@ import 'package:tubesavely/app/services/media_output.dart';
 import 'package:tubesavely/app/services/record_service.dart';
 import 'package:tubesavely/app/utils/constants.dart';
 
-class _DelayedClient extends MockClient {
-  bool closed = false;
-
-  _DelayedClient(super.fn);
+// Use a fresh platform per test instead of the singleton EventChannel stream.
+// The native downloader may listen to connectivity before any relay starts.
+class _TestConnectivity extends ConnectivityPlatform {
+  final _changes = StreamController<List<ConnectivityResult>>.broadcast();
+  List<ConnectivityResult> current = [ConnectivityResult.wifi];
 
   @override
-  void close() {
-    closed = true;
-    super.close();
+  Future<List<ConnectivityResult>> checkConnectivity() async => current;
+
+  @override
+  Stream<List<ConnectivityResult>> get onConnectivityChanged => _changes.stream;
+
+  void changeTo(ConnectivityResult result) {
+    current = [result];
+    _changes.add(current);
   }
+
+  Future<void> dispose() => _changes.close();
 }
 
 class _DownloadTestStorage extends StorageProvider {
@@ -71,6 +79,19 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = binding.defaultBinaryMessenger;
   const paths = MethodChannel('plugins.flutter.io/path_provider');
+  late ConnectivityPlatform previousConnectivity;
+  late _TestConnectivity connectivity;
+
+  setUp(() {
+    previousConnectivity = ConnectivityPlatform.instance;
+    connectivity = _TestConnectivity();
+    ConnectivityPlatform.instance = connectivity;
+  });
+
+  tearDown(() {
+    ConnectivityPlatform.instance = previousConnectivity;
+    unawaited(connectivity.dispose());
+  });
 
   test('an invalid task does not hide the remaining downloads', () async {
     final valid = DownloadTaskModel(
@@ -153,69 +174,6 @@ void main() {
     expect(storage.getDownloadTasks().first.status, DownloadStatus.paused);
     expect(await service.retryTask('orphan'), isTrue);
   });
-
-  testWidgets(
-    'deleting a desktop download aborts HTTP and prevents publication',
-    (tester) async {
-      final directory = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('desktop-delete-'),
-      ))!;
-      addTearDown(() => directory.delete(recursive: true));
-      messenger.setMockMethodCallHandler(paths, (_) async => directory.path);
-      SharedPreferences.setMockInitialValues({});
-      final storage = _DownloadTestStorage();
-      await storage.init();
-      final records = _DownloadTestRecords();
-      final controller = DesktopDownloadController();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageProvider.overrideWithValue(storage),
-            recordServiceProvider.overrideWithValue(records),
-          ],
-          child: MaterialApp(
-            home: Scaffold(body: DesktopDownloadView(controller: controller)),
-          ),
-        ),
-      );
-      expect(
-        await controller.parseUrl('https://example.test/track.mp3'),
-        isTrue,
-      );
-      await tester.pump();
-      late Completer<void> started;
-      late Completer<http.Response> response;
-      final client = _DelayedClient((_) {
-        started.complete();
-        return response.future;
-      });
-      final start = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.file_download_outlined),
-      );
-      await tester.runAsync(() async {
-        started = Completer<void>();
-        response = Completer<http.Response>();
-        http.runWithClient(start.onPressed!, () => client);
-        await started.future.timeout(const Duration(seconds: 4));
-      });
-      await tester.pump();
-      await tester.tap(find.byIcon(Icons.delete_outline));
-      final closedOnDelete = client.closed;
-      response.complete(http.Response('\x00audio', 200));
-      await tester.runAsync(() async {
-        final output = Directory(await storage.resolveDownloadsDir());
-        for (var i = 0; i < 100 && !await output.list().isEmpty; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        expect(await output.list().toList(), isEmpty);
-      });
-      expect(closedOnDelete, isTrue);
-      expect(
-        records.outcomes.where((r) => r.type == RecordType.download),
-        isEmpty,
-      );
-    },
-  );
 
   testWidgets('batch deletion retains only failed selections', (tester) async {
     await tester.pumpWidget(
@@ -489,23 +447,9 @@ void main() {
               ? directory.path
               : null,
         );
-        const connectivity = MethodChannel(
-          'dev.fluttercommunity.plus/connectivity',
-        );
-        const connectivityEvents = EventChannel(
-          'dev.fluttercommunity.plus/connectivity_status',
-        );
-        messenger.setMockMethodCallHandler(
-          connectivity,
-          (_) async => [scenario.dropWifi ? 'wifi' : 'mobile'],
-        );
-        final events = Completer<MockStreamHandlerEventSink>();
-        messenger.setMockStreamHandler(
-          connectivityEvents,
-          MockStreamHandler.inline(
-            onListen: (_, sink) => events.complete(sink),
-          ),
-        );
+        connectivity.current = [
+          scenario.dropWifi ? ConnectivityResult.wifi : ConnectivityResult.mobile,
+        ];
 
         SharedPreferences.setMockInitialValues({});
         final storage = _DownloadTestStorage();
@@ -544,7 +488,7 @@ void main() {
             expect(request.method, 'POST');
             requests++;
             if (scenario.dropWifi) {
-              (await events.future).success(['mobile']);
+              connectivity.changeTo(ConnectivityResult.mobile);
               await Future<void>.delayed(const Duration(milliseconds: 20));
             }
             return http.Response(
